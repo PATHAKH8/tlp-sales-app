@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>TL PATHAK GROUP • Sales App (preview)</title>
+    <title>TL PATHAK GROUP • Sales App</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons CDN -->
@@ -191,7 +191,7 @@
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 select-none sm:select-text">
-<div style="background:#f59e0b;color:#1f2937;font:600 12px/1.4 system-ui;padding:6px 12px;text-align:center">Preview version — for checking only. The app everyone uses is at pathakh8.github.io/tlp-sales-app/</div>
+<div style="background:#f59e0b;color:#1f2937;font:600 12px/1.4 system-ui;padding:6px 12px;text-align:center">Preview version &mdash; for checking only. The app everyone uses is at pathakh8.github.io/tlp-sales-app/</div>
 
     <!-- Loading Backplane Overlay for Sync Initialization (Failsafe timeout of 1.5 seconds) -->
     <div id="cloud-connecting-overlay" class="fixed inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center text-center p-6 text-white transition-opacity duration-300">
@@ -293,6 +293,9 @@
                     </button>
                     <button id="nav-leads" onclick="showTab('leads')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="inbox" class="mr-3 h-5 w-5"></i> Leads <span id="leads-badge" class="ml-auto hidden bg-rose-600 text-white text-[10px] font-bold rounded-full px-2 py-0.5"></span>
+                    </button>
+                    <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="tag" class="mr-3 h-5 w-5"></i> Price list
                     </button>
                     <button id="nav-clients" onclick="showTab('clients')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="users" class="mr-3 h-5 w-5"></i> Clients
@@ -474,7 +477,11 @@
                 </section>
 
                 <!-- Leads: everything from the Lead Hub plus cards scanned here -->
-                <section id="tab-leads" class="hidden space-y-4 max-w-6xl mx-auto">
+                <section id="tab-prices" class="tab-content hidden">
+                <div id="price-screen" class="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 bg-slate-50 min-h-[70vh]"></div>
+            </section>
+
+            <section id="tab-leads" class="hidden space-y-4 max-w-6xl mx-auto">
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
                         <div class="flex items-start justify-between gap-2 flex-wrap">
                             <div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Leads</h2>
@@ -1086,7 +1093,7 @@
         function showTab(tabId) {
             activeTab = tabId;
             
-            ['dashboard', 'finder', 'leads', 'clients', 'admin'].forEach(tab => {
+            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'admin'].forEach(tab => {
                 const element = document.getElementById(`tab-${tab}`);
                 const navBtn = document.getElementById(`nav-${tab}`);
                 if (element) element.classList.add('hidden');
@@ -1106,7 +1113,7 @@
 
             const titleEl = document.getElementById('current-tab-title');
             if (titleEl) {
-                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : 'Admin';
+                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : 'Admin';
             }
             document.getElementById('top-search-bar').classList.toggle('hidden', tabId !== 'dashboard');
 
@@ -1115,6 +1122,8 @@
                 renderCatalog();
             } else if (tabId === 'finder') {
                 const q=document.getElementById('finder-tab-query'); if(q) setTimeout(()=>q.focus(),50);
+            } else if (tabId === 'prices') {
+                tlpRenderPrices();
             } else if (tabId === 'leads') {
                 tlpRenderLeads();
             } else if (tabId === 'admin') {
@@ -5717,7 +5726,7 @@ async function clickSyncButton() {
     // Quote "made by", remembered settings, editing a saved quotation, clients screen, access to parts, text reader
     // =====================================================================================================
     let tlpProfile = null, tlpTeamList = [], tlpPrefs = {};
-    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['leads', 'Leads'], ['clients', 'Clients']];
+    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients']];
     // Which parts this login may open. A blank list means all of them; administrators always see everything.
     function tlpCan(part) {
         if (!currentUser) return false;
@@ -6626,6 +6635,523 @@ async function clickSyncButton() {
         tlpInstallLeadsBase();
         if (tlpCan('leads')) { tlpLoadView(); tlpSwipeLeads(); tlpLoadHubLeads(); setInterval(() => { if (!document.hidden) tlpLoadHubLeads(true); }, 5 * 60000); }
     };
+    // ---------- The price list ----------
+    // One screen onto the machines already in the catalog: their selling price, cost (for the
+    // few allowed to see it), sub-category, photos and extra details, with every change kept.
+    let tlpPriceRows = [], tlpPriceView = { cat: '', sub: '', q: '', sort: 'high' }, tlpPriceOpen = '';
+    const tlpCanCost = () => !!(tlpIsAdmin() || (tlpProfile && tlpProfile.can_view_cost === true) || (currentUser && currentUser.can_view_cost === true));
+    const tlpCanSetPrice = () => !!(tlpIsAdmin() || (tlpProfile && tlpProfile.can_edit_prices === true) || (currentUser && currentUser.can_edit_prices === true));
+    const tlpPriceKey = p => (String(p.category || '') + '|' + String(p.name || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+    const tlpPriceRow = p => tlpPriceRows.find(r => String(r.product_key) === tlpPriceKey(p)) || null;
+    const tlpNum = v => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? n : null; };
+    const tlpRs = n => n === null || n === undefined || n === '' ? '' : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+    function tlpPriceOf(p) { const r = tlpPriceRow(p); const v = r && r.price !== '' && r.price !== undefined ? tlpNum(r.price) : null; return v !== null ? v : tlpNum(typeof getVisibleSellingPrice === 'function' ? getVisibleSellingPrice(p) : p.price); }
+    function tlpCostOf(p) { if (!tlpCanCost()) return null; const r = tlpPriceRow(p); const v = r && r.cost !== '' && r.cost !== undefined ? tlpNum(r.cost) : null; return v !== null ? v : tlpNum(p.purchasePrice); }
+    function tlpSubOf(p) { const r = tlpPriceRow(p); return String((r && r.subcategory) || p.subcategory || '').trim() || 'Not sorted yet'; }
+    function tlpUnitOf(p) { const r = tlpPriceRow(p); return String((r && r.unit) || 'piece'); }
+    function tlpPhotosOf(p) {
+        const r = tlpPriceRow(p), extra = r && r.photos ? String(r.photos).split(',').map(x => x.trim()).filter(Boolean) : [];
+        return extra.concat(Array.isArray(p.imageUrls) ? p.imageUrls : []).slice(0, 8);
+    }
+
+    async function tlpLoadPrices(quiet) {
+        try {
+            const r = await tlpApi({ action: 'db', table: 'prices', op: 'select' });
+            if (!r.error) tlpPriceRows = r.data || [];
+        } catch (e) {}
+        if (!quiet) tlpRenderPrices();
+    }
+
+    // ---------- What the machine could sell for, from your own numbers ----------
+    const tlpPct = (arr, q) => { if (!arr.length) return null; const a = arr.slice().sort((x, y) => x - y), i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return lo === hi ? a[lo] : a[lo] + (a[hi] - a[lo]) * (i - lo); };
+    function tlpQuotePrices(p) {
+        const name = String(p.name || '').toLowerCase().trim(); if (!name || typeof tlpQuotes === 'undefined') return [];
+        const out = [];
+        (tlpQuotes || []).forEach(q => {
+            const hay = (String(q.machine || '') + ' ' + String(q.items_text || '')).toLowerCase();
+            if (hay.indexOf(name) < 0) return;
+            const qty = tlpNum(q.qty) || 1, amt = tlpNum(q.amount) || tlpNum(q.grand_total);
+            if (!amt) return;
+            const unit = amt / qty; if (unit < 100) return;
+            out.push({ unit: unit, status: String(q.status || ''), lost: /lost/i.test(String(q.status || '')) });
+            if (/won/i.test(String(q.status || ''))) out.push({ unit: unit, status: 'Won', lost: false });   // a won price counts double
+        });
+        return out;
+    }
+    function tlpUsualMargin(p) {
+        const sub = tlpSubOf(p), m = [];
+        (typeof products !== 'undefined' ? products : []).forEach(x => {
+            if (tlpSubOf(x) !== sub) return;
+            const s = tlpPriceOf(x), c = tlpCostOf(x);
+            if (s && c && s > c) m.push((s - c) / c);
+        });
+        if (m.length < 3) return [0.35, 0.45];
+        return [tlpPct(m, 0.25), tlpPct(m, 0.75)];
+    }
+    function tlpRange(p) {
+        const cost = tlpCostOf(p), qs = tlpQuotePrices(p), prices = qs.map(x => x.unit);
+        const mg = tlpUsualMargin(p);
+        const costLow = cost ? Math.round(cost * (1 + mg[0])) : null, costHigh = cost ? Math.round(cost * (1 + mg[1])) : null;
+        if (prices.length < 3) {
+            if (!cost) return null;
+            return { thin: true, low: costLow, high: costHigh, likely: Math.round((costLow + costHigh) / 2), why: 'cost plus the margin you usually keep on ' + tlpSubOf(p).toLowerCase() + ' — only ' + prices.length + ' quotation' + (prices.length === 1 ? '' : 's') + ' so far, too few to read' };
+        }
+        let low = Math.round(tlpPct(prices, 0.25)), high = Math.round(tlpPct(prices, 0.75)), likely = Math.round(tlpPct(prices, 0.5));
+        const lostHigh = qs.filter(x => x.lost).map(x => x.unit);
+        if (lostHigh.length) high = Math.min(high, Math.round(Math.min.apply(null, lostHigh)));   // priced out of these, so the top is lower
+        if (cost) { low = Math.max(low, Math.round(cost * 1.05)); if (costHigh) high = Math.max(high, costHigh); }
+        if (high < low) high = low;
+        if (likely < low) likely = low; if (likely > high) likely = high;
+        const won = qs.filter(x => /won/i.test(x.status)).length / 2;
+        return { thin: false, low: low, high: high, likely: likely,
+            why: Math.round(prices.length - won) + ' quotations' + (won ? ', ' + won + ' won' : '') + (cost ? ' · cost plus your usual ' + Math.round(mg[0] * 100) + '–' + Math.round(mg[1] * 100) + '%' : '') + (lostHigh.length ? ' · ' + lostHigh.length + ' lost on price' : '') };
+    }
+
+    // ---------- The list ----------
+    const TLP_PR_CARD = 'bg-white rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(11,31,58,.09),0_6px_14px_-8px_rgba(11,31,58,.16)]';
+    function tlpPriceCats() {
+        const c = {};
+        (typeof products !== 'undefined' ? products : []).forEach(p => { const k = String(p.category || 'Other'); c[k] = (c[k] || 0) + 1; });
+        return Object.entries(c).sort((a, b) => b[1] - a[1]);
+    }
+    function tlpPriceList() {
+        const v = tlpPriceView, q = v.q.toLowerCase().trim();
+        let rows = (typeof products !== 'undefined' ? products : []).filter(p => {
+            if (v.cat && String(p.category || 'Other') !== v.cat) return false;
+            if (v.sub && tlpSubOf(p) !== v.sub) return false;
+            if (q && (String(p.name || '') + ' ' + String(p.category || '')).toLowerCase().indexOf(q) < 0) return false;
+            return true;
+        });
+        const price = p => tlpPriceOf(p) || 0;
+        rows.sort((a, b) => v.sort === 'high' ? price(b) - price(a) : v.sort === 'low' ? price(a) - price(b) : String(a.name).localeCompare(String(b.name)));
+        return rows;
+    }
+    function tlpRenderPrices() {
+        const box = document.getElementById('price-screen'); if (!box) return;
+        if (tlpPriceOpen) return tlpRenderPriceItem();
+        const cats = tlpPriceCats(), v = tlpPriceView;
+        if (!v.cat && cats.length) v.cat = cats[0][0];
+        const subs = {};
+        (typeof products !== 'undefined' ? products : []).filter(p => String(p.category || 'Other') === v.cat).forEach(p => { const s = tlpSubOf(p); subs[s] = (subs[s] || 0) + 1; });
+        const list = tlpPriceList(), e = tlpE;
+        box.innerHTML = `
+        <div class="bg-[#0b1f3a] px-4 pt-3">
+            <div class="flex items-center gap-2 pb-3">
+                <span class="w-7 h-7 border border-[#4f6c9b] rounded-md flex items-center justify-center shrink-0"><span class="text-[10px] font-extrabold text-[#ff5a72] tracking-tight">TL</span></span>
+                <span class="text-[15px] font-extrabold text-white">Price list</span>
+                <span class="flex-1"></span>
+                <button type="button" onclick="tlpPriceExport()" class="bg-[#1e3a8a] text-white rounded-lg px-3 py-1.5 text-[11px] font-bold">PDF</button>
+                ${tlpCanSetPrice() ? '<button type="button" onclick="tlpPriceNew()" aria-label="Add a machine" class="bg-[#c8102e] text-white rounded-lg w-8 h-8 text-lg leading-none">+</button>' : ''}
+            </div>
+            <input id="price-q" type="search" value="${e(v.q)}" oninput="tlpPriceFilter()" placeholder="Search ${(typeof products !== 'undefined' ? products.length : 0)} machines" class="w-full rounded-lg px-3 py-2.5 text-xs text-slate-700 mb-3">
+            <div class="flex gap-4 overflow-x-auto pb-0">
+                ${cats.map(([c, n]) => `<button type="button" onclick="tlpPriceCat('${e(c).replace(/'/g, "\\'")}')" class="shrink-0 pb-2 text-[12.5px] ${c === v.cat ? 'font-extrabold text-white border-b-[2.5px] border-[#c8102e]' : 'font-semibold text-[#93a7c4] border-b-[2.5px] border-transparent'}">${e(c)} <span class="${c === v.cat ? 'text-[#93a7c4]' : 'text-[#5d7399]'} font-semibold">${n}</span></button>`).join('')}
+            </div>
+        </div>
+        <div class="bg-white border-b border-slate-200 px-4 py-2 flex gap-1.5 flex-wrap">
+            ${Object.entries(subs).sort((a, b) => b[1] - a[1]).map(([s, n]) => `<button type="button" onclick="tlpPriceSub('${e(s).replace(/'/g, "\\'")}')" class="rounded-md px-2.5 py-1.5 text-[11px] ${s === v.sub ? 'bg-[#0b1f3a] text-white font-bold' : 'bg-slate-100 text-slate-600 font-semibold'}">${e(s)} ${n}</button>`).join('')}
+        </div>
+        <div class="px-4 pt-3">
+            <div class="flex items-baseline gap-2 mb-2.5">
+                <p class="text-[11px] font-bold text-slate-600">${list.length} machine${list.length === 1 ? '' : 's'}</p>
+                <span class="flex-1"></span>
+                <select onchange="tlpPriceView.sort=this.value;tlpRenderPrices()" class="text-[11px] text-[#1e3a8a] font-bold bg-transparent border-0">
+                    <option value="high" ${v.sort === 'high' ? 'selected' : ''}>Price high to low</option>
+                    <option value="low" ${v.sort === 'low' ? 'selected' : ''}>Price low to high</option>
+                    <option value="name" ${v.sort === 'name' ? 'selected' : ''}>Name A to Z</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pb-4">${list.slice(0, 60).map(tlpPriceCard).join('') || '<p class="col-span-2 text-xs text-slate-500 py-8 text-center">No machine matches.</p>'}</div>
+            ${list.length > 60 ? `<p class="text-[11px] text-slate-500 text-center pb-4">Showing 60 of ${list.length}. Use the search to narrow it down.</p>` : ''}
+        </div>`;
+    }
+    function tlpPriceCard(p) {
+        const e = tlpE, price = tlpPriceOf(p), cost = tlpCostOf(p), img = tlpPhotosOf(p)[0] || '';
+        const series = String(p.name || '').split(/\s+/)[0];
+        return `<button type="button" onclick="tlpPriceShow('${e(p.id)}')" class="${TLP_PR_CARD} text-left">
+            <div class="h-[92px] bg-slate-100 relative">
+                ${img ? `<img src="${e(img)}" alt="" class="w-full h-full object-cover" loading="lazy">` : ''}
+                <span class="absolute left-2 top-2 bg-[#0b1f3a]/90 text-white text-[8.5px] font-extrabold tracking-wider rounded px-1.5 py-0.5">${e(series.toUpperCase())}</span>
+                ${price ? '' : '<span class="absolute right-2 top-2 bg-amber-100 text-amber-800 text-[8.5px] font-extrabold rounded px-1.5 py-0.5">NO PRICE</span>'}
+            </div>
+            <div class="px-2.5 pt-2 pb-3">
+                <p class="text-[12px] font-extrabold text-[#0b1f3a] leading-tight line-clamp-2">${e(p.name)}</p>
+                <p class="text-[9.5px] text-slate-500 mt-0.5 truncate">${e(tlpSpecLine(p))}</p>
+                ${price ? `<p class="text-[17px] font-extrabold text-[#0b1f3a] tracking-tight mt-2">${tlpRs(price)}</p>`
+                    : `<span class="block mt-2 bg-[#1e3a8a] text-white rounded-lg py-2 text-[11px] font-bold text-center">Set price</span>`}
+                ${price && cost ? `<p class="text-[9px] text-slate-400 mt-0.5">cost ${tlpRs(cost)} · ${Math.round((price - cost) / cost * 100)}%</p>` : ''}
+            </div></button>`;
+    }
+    function tlpSpecLine(p) {
+        const s = p.specs || {};
+        const keys = Object.keys(s).slice(0, 2);
+        return keys.map(k => String(s[k])).filter(Boolean).join(' · ').slice(0, 44) || String(p.category || '');
+    }
+    function tlpPriceFilter() { const el = document.getElementById('price-q'); tlpPriceView.q = el ? el.value : ''; tlpRenderPrices(); const n = document.getElementById('price-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
+    function tlpPriceCat(c) { tlpPriceView.cat = c; tlpPriceView.sub = ''; tlpRenderPrices(); }
+    function tlpPriceSub(s) { tlpPriceView.sub = tlpPriceView.sub === s ? '' : s; tlpRenderPrices(); }
+    function tlpPriceShow(id) { tlpPriceOpen = String(id); tlpRenderPrices(); window.scrollTo(0, 0); }
+    function tlpPriceBack() { tlpPriceOpen = ''; tlpRenderPrices(); }
+
+    // ---------- One machine ----------
+    function tlpRenderPriceItem() {
+        const box = document.getElementById('price-screen'), e = tlpE;
+        const p = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === tlpPriceOpen);
+        if (!p) { tlpPriceOpen = ''; return tlpRenderPrices(); }
+        const price = tlpPriceOf(p), cost = tlpCostOf(p), pics = tlpPhotosOf(p), rng = tlpRange(p);
+        const specs = Object.entries(p.specs || {}).slice(0, 8);
+        const stock = p.stock && /in stock/i.test(String(p.stock)) ? 'Yes' : '—';
+        box.innerHTML = `
+        <div class="relative h-[208px] bg-slate-100 shrink-0">
+            ${pics[0] ? `<img src="${e(pics[0])}" alt="" class="w-full h-full object-cover">` : ''}
+            <button type="button" onclick="tlpPriceBack()" aria-label="Back to the price list" class="absolute left-3 top-3 bg-white/95 rounded-lg w-8 h-8 text-sm text-[#0b1f3a]">&#8592;</button>
+            <span class="absolute left-3 bottom-3 bg-[#0b1f3a]/90 text-white text-[9px] font-extrabold tracking-wider rounded-md px-2 py-1">${e(String(p.category || ''))} · ${e(tlpSubOf(p))}</span>
+        </div>
+        <div class="relative z-10 -mt-6 px-4 pb-6 space-y-3">
+
+            <div class="bg-white rounded-2xl p-4 shadow-[0_1px_2px_rgba(11,31,58,.09),0_10px_22px_-14px_rgba(11,31,58,.3)]">
+                <p class="text-[19px] font-extrabold text-[#0b1f3a] tracking-tight leading-tight">${e(p.name)}</p>
+                <p class="text-[11.5px] text-slate-500 mt-1">${e(tlpSpecLine(p))}</p>
+                <div class="flex items-end gap-3 mt-3 pt-3 border-t border-slate-100">
+                    <div class="flex-1">
+                        <p class="text-[9px] font-extrabold text-slate-400 tracking-widest">SELLING PRICE</p>
+                        <p class="text-[27px] font-extrabold text-[#0b1f3a] tracking-tight leading-none mt-1">${price ? tlpRs(price) : '—'}</p>
+                        <p class="text-[10px] text-slate-400 mt-1">per ${e(tlpUnitOf(p))}${tlpPriceWhen(p)}</p>
+                    </div>
+                    ${tlpCanSetPrice() ? `<button type="button" onclick="tlpPriceEdit('${e(p.id)}')" class="bg-[#0b1f3a] text-white rounded-lg px-4 py-2.5 text-[11.5px] font-bold shrink-0">Edit</button>` : ''}
+                </div>
+                <div class="flex gap-2 mt-3">
+                    ${tlpCanCost() ? `<div class="flex-1 bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[8.5px] font-extrabold text-slate-400 tracking-wider">COST 🔒</p><p class="text-[13px] font-bold text-[#0b1f3a] mt-0.5">${cost ? tlpRs(cost) : '—'}</p></div>
+                    <div class="flex-1 bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[8.5px] font-extrabold text-slate-400 tracking-wider">MARGIN</p><p class="text-[13px] font-bold text-emerald-700 mt-0.5">${price && cost ? Math.round((price - cost) / cost * 100) + '%' : '—'}</p></div>` : ''}
+                    <div class="flex-1 bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[8.5px] font-extrabold text-slate-400 tracking-wider">IN STOCK</p><p class="text-[13px] font-bold text-[#0b1f3a] mt-0.5">${stock}</p></div>
+                </div>
+            </div>
+
+            ${rng && tlpCanCost() ? `<div class="bg-[#0b1f3a] rounded-2xl p-4 text-white">
+                <div class="flex items-center gap-2">
+                    <p class="text-[9px] font-extrabold tracking-widest text-[#93a7c4]">SUGGESTED SELLING RANGE</p>
+                </div>
+                <p class="text-[22px] font-extrabold tracking-tight mt-2">${tlpRs(rng.low)} – ${tlpRs(rng.high)}</p>
+                <div class="relative h-[34px] mt-3">
+                    <span class="absolute left-0 right-0 top-[22px] h-1 bg-white/15 rounded-full"></span>
+                    <span class="absolute top-[22px] h-1 bg-blue-500 rounded-full" style="left:18%;width:52%"></span>
+                    ${price ? `<span class="absolute top-[15px] w-0.5 h-[18px] bg-white rounded" style="left:${tlpRangePos(price, rng)}%"></span>
+                    <span class="absolute top-0 text-[8.5px] font-extrabold tracking-wider" style="left:${Math.max(0, Math.min(72, tlpRangePos(price, rng) - 14))}%">YOUR PRICE</span>` : ''}
+                    <span class="absolute left-0 top-0 text-[8.5px] font-bold text-[#5d7399]">LOW</span>
+                    <span class="absolute right-0 top-0 text-[8.5px] font-bold text-[#5d7399]">HIGH</span>
+                </div>
+                <p class="text-[10px] text-[#93a7c4] mt-1.5 leading-relaxed">${e(rng.why)}</p>
+                <p class="text-[9.5px] text-amber-200/90 mt-2 leading-relaxed">A guide from your own history, not a market price. The price stays whatever you set.</p>
+            </div>` : ''}
+
+            <div class="bg-white rounded-2xl p-4 shadow-[0_1px_2px_rgba(11,31,58,.07)]">
+                <div class="flex items-center gap-2 mb-2.5"><p class="text-[9px] font-extrabold text-slate-400 tracking-widest">SPECIFICATION</p></div>
+                <div class="grid grid-cols-2 gap-2">
+                    ${specs.map(([k, val]) => `<div class="bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[9px] text-slate-400 font-bold">${e(k)}</p><p class="text-[12px] font-bold text-[#0b1f3a] mt-0.5 break-words">${e(String(val))}</p></div>`).join('') || '<p class="text-[11px] text-slate-500 col-span-2">No specification in the catalog for this machine.</p>'}
+                </div>
+                ${tlpPriceDetails(p)}
+            </div>
+
+            <div class="bg-white rounded-2xl px-4 py-3 shadow-[0_1px_2px_rgba(11,31,58,.07)] flex items-center gap-2 flex-wrap">
+                ${pics.map(u => `<a target="_blank" rel="noopener" href="${e(u)}" class="w-[42px] h-[42px] rounded-lg bg-slate-100 overflow-hidden block shrink-0"><img src="${e(u)}" alt="" class="w-full h-full object-cover" loading="lazy"></a>`).join('')}
+                ${tlpCanSetPrice() ? `<button type="button" onclick="tlpPricePhoto('${e(p.id)}')" class="w-[42px] h-[42px] rounded-lg border border-dashed border-slate-400 text-slate-600 text-lg leading-none shrink-0">+</button>` : ''}
+                <p class="text-[9.5px] text-slate-400 leading-tight">First photo is used<br>in quotations</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="tlpPriceToQuote('${e(p.id)}')" class="bg-[#c8102e] text-white rounded-xl py-3 text-[11.5px] font-bold">Add to quote</button>
+                <button type="button" onclick="tlpPriceHistory('${e(p.id)}')" class="bg-white border border-slate-300 text-slate-600 rounded-xl py-3 text-[11.5px] font-bold">History</button>
+                <button type="button" onclick="viewProductSpecs('${e(p.id)}')" class="bg-white border border-slate-300 text-slate-600 rounded-xl py-3 text-[11.5px] font-bold">Catalog</button>
+            </div>
+        </div>`;
+    }
+    const tlpRangePos = (price, r) => { const span = Math.max(1, r.high - r.low); return Math.max(2, Math.min(96, Math.round(18 + ((price - r.low) / span) * 52))); };
+    function tlpPriceWhen(p) { const r = tlpPriceRow(p); return r && r.updated_at ? ' · changed ' + new Date(r.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (r.created_by_name ? ' by ' + tlpE(r.created_by_name) : '') : ''; }
+    function tlpPriceDetails(p) {
+        const r = tlpPriceRow(p), d = r && r.details ? String(r.details).split('\n').filter(x => x.trim()) : [];
+        if (!d.length) return '';
+        return `<div class="mt-2.5 pt-2.5 border-t border-slate-100"><p class="text-[9px] font-extrabold text-slate-400 tracking-widest mb-1.5">ADDED HERE</p>
+            ${d.map(line => `<p class="text-[11px] text-slate-700">${tlpE(line)}</p>`).join('')}</div>`;
+    }
+
+    // ---------- Changing a price ----------
+    function tlpPriceEdit(id) {
+        const p = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(id)); if (!p) return;
+        const r = tlpPriceRow(p) || {}, e = tlpE;
+        const subs = [...new Set((typeof products !== 'undefined' ? products : []).filter(x => x.category === p.category).map(tlpSubOf))].sort();
+        const m = document.createElement('div');
+        m.className = 'fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center p-3';
+        m.innerHTML = `<div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 max-h-[92vh] overflow-y-auto">
+            <p class="font-extrabold text-sm text-[#0b1f3a]">${e(p.name)}</p>
+            <div class="flex gap-2">
+                <label class="flex-1"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">SELLING PRICE</span>
+                    <input id="pe-price" type="text" inputmode="numeric" value="${e(tlpPriceOf(p) || '')}" class="${TLP_IN} text-lg font-bold"></label>
+                <label style="width:110px"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">PER</span>
+                    <select id="pe-unit" class="${TLP_IN}">${['piece', 'set', 'metre', 'kg', 'lot'].map(u => `<option ${u === tlpUnitOf(p) ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+            </div>
+            ${tlpCanCost() ? `<label class="block"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">COST 🔒 — never printed, never shown to others</span>
+                <input id="pe-cost" type="text" inputmode="numeric" value="${e(tlpCostOf(p) || '')}" class="${TLP_IN}"></label>` : ''}
+            <label class="block"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">SUB-CATEGORY</span>
+                <input id="pe-sub" type="text" list="pe-subs" value="${e(tlpSubOf(p) === 'Not sorted yet' ? '' : tlpSubOf(p))}" placeholder="Pallet trucks" class="${TLP_IN}">
+                <datalist id="pe-subs">${subs.map(s => `<option value="${e(s)}"></option>`).join('')}</datalist></label>
+            <label class="block"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">EXTRA DETAILS — one line each, shown under the specification</span>
+                <textarea id="pe-det" rows="3" class="${TLP_IN}" style="font-family:inherit">${e((r.details || ''))}</textarea></label>
+            <label class="block"><span class="block text-[9.5px] font-extrabold text-slate-500 mb-1">WHY THE CHANGE (kept in the history)</span>
+                <input id="pe-note" type="text" placeholder="freight went up" class="${TLP_IN}"></label>
+            <div class="flex gap-2 pt-1">
+                <button type="button" class="${TLP_BTN} bg-[#0b1f3a] text-white flex-1" data-go>Save price</button>
+                <button type="button" class="${TLP_BTN} bg-white border border-slate-300 text-slate-700" data-no>Cancel</button>
+            </div></div>`;
+        document.body.appendChild(m);
+        const close = () => m.remove();
+        m.querySelector('[data-no]').onclick = close;
+        m.onclick = ev => { if (ev.target === m) close(); };
+        m.querySelector('[data-go]').onclick = async () => {
+            const g = i => { const el = document.getElementById(i); return el ? el.value.trim() : ''; };
+            const body = { product_key: tlpPriceKey(p), name: p.name, category: p.category, subcategory: g('pe-sub'),
+                price: tlpNum(g('pe-price')) || '', unit: g('pe-unit'), details: g('pe-det'), note: g('pe-note'),
+                photos: (r.photos || '') };
+            if (tlpCanCost()) body.cost = tlpNum(g('pe-cost')) || '';
+            close();
+            try {
+                const res = await tlpApi({ action: 'price_save', price: body });
+                if (res.error) throw new Error(res.error.message);
+                await tlpLoadPrices(true);
+                tlpRenderPrices();
+                showNotification('Price saved', 'success');
+            } catch (err) { showNotification(err.message, 'error'); }
+        };
+    }
+
+    function tlpPricePhoto(id) {
+        const p = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(id)); if (!p) return;
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+        inp.onchange = async () => {
+            const f = inp.files && inp.files[0]; if (!f) return;
+            showNotification('Saving the photo…', 'info');
+            try {
+                const dataUrl = await tlpPhotoToJpeg(f, 1400);
+                const up = await tlpApi({ action: 'price_photo', product_key: tlpPriceKey(p), image_base64: dataUrl.split(',')[1] });
+                if (up.error) throw new Error(up.error.message);
+                const r = tlpPriceRow(p) || {};
+                const photos = (r.photos ? String(r.photos).split(',').map(x => x.trim()).filter(Boolean) : []).concat([up.data.url]);
+                const res = await tlpApi({ action: 'price_save', price: { product_key: tlpPriceKey(p), name: p.name, category: p.category,
+                    subcategory: r.subcategory || tlpSubOf(p), price: r.price !== undefined ? r.price : (tlpPriceOf(p) || ''), cost: r.cost,
+                    unit: tlpUnitOf(p), details: r.details || '', photos: photos.join(',') } });
+                if (res.error) throw new Error(res.error.message);
+                await tlpLoadPrices(true); tlpRenderPrices();
+                showNotification('Photo added', 'success');
+            } catch (err) { showNotification('Could not save the photo: ' + err.message, 'error'); }
+        };
+        inp.click();
+    }
+
+    async function tlpPriceHistory(id) {
+        const p = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(id)); if (!p) return;
+        let rows = [];
+        try { const r = await tlpApi({ action: 'price_log', product_key: tlpPriceKey(p) }); rows = (r.data || []); } catch (e) {}
+        const e2 = tlpE;
+        const m = document.createElement('div');
+        m.className = 'fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center p-3';
+        m.innerHTML = `<div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-2 max-h-[80vh] overflow-y-auto">
+            <p class="font-extrabold text-sm text-[#0b1f3a]">Price history</p>
+            <p class="text-[11px] text-slate-500">${e2(p.name)}</p>
+            ${rows.length ? rows.map(r => `<div class="flex items-baseline gap-2 border-t border-slate-100 pt-2">
+                <span class="text-[13px] font-bold text-[#0b1f3a]">${tlpRs(r.price)}</span>
+                ${r.cost ? `<span class="text-[10px] text-slate-400">cost ${tlpRs(r.cost)}</span>` : ''}
+                <span class="flex-1"></span>
+                <span class="text-[10px] text-slate-500 text-right">${e2(new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }))}<br>${e2(r.changed_by_name || '')}${r.note ? '<br>' + e2(r.note) : ''}</span>
+            </div>`).join('') : '<p class="text-[11px] text-slate-500 pt-2">No change recorded yet.</p>'}
+            <button type="button" class="${TLP_BTN} bg-slate-900 text-white w-full mt-2" data-no>Close</button></div>`;
+        document.body.appendChild(m);
+        m.querySelector('[data-no]').onclick = () => m.remove();
+        m.onclick = ev => { if (ev.target === m) m.remove(); };
+    }
+
+    function tlpPriceToQuote(id) {
+        if (typeof tlpBasket === 'undefined') return showNotification('Quotations are not open for you.', 'error');
+        if (!tlpBasket.some(x => String(x) === String(id))) tlpBasket.push(id);
+        showNotification('Added. ' + tlpBasket.length + ' machine' + (tlpBasket.length > 1 ? 's' : '') + ' in the quote.', 'success');
+    }
+    function tlpPriceNew() {
+        showNotification('A machine is added in Admin → Product database, then priced here.', 'info');
+        if (typeof showTab === 'function') showTab('admin');
+    }
+
+    // ---------- The price list as a PDF ----------
+    function tlpPriceExport() {
+        const e = tlpE, cats = tlpPriceCats();
+        const subsOf = c => [...new Set((typeof products !== 'undefined' ? products : []).filter(p => String(p.category || 'Other') === c).map(tlpSubOf))].sort();
+        const comps = (typeof qpCompanies !== 'undefined' ? qpCompanies : []).filter(c => c && c.active !== false && c.name);
+        const m = document.createElement('div');
+        m.className = 'fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center p-3';
+        m.innerHTML = `<div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 max-h-[92vh] overflow-y-auto">
+            <p class="font-extrabold text-sm text-[#0b1f3a]">Price list PDF</p>
+            <div class="space-y-1.5">
+                <p class="text-[9.5px] font-extrabold text-slate-500 tracking-wider">WHICH CATEGORIES</p>
+                ${cats.map(([c, n], i) => `<div class="border border-slate-200 rounded-lg p-2">
+                    <label class="flex items-center gap-2"><input type="checkbox" class="pxc w-4 h-4" value="${e(c)}" ${i === 0 ? 'checked' : ''} onchange="this.closest('div').querySelectorAll('.pxs').forEach(x=>x.checked=this.checked)">
+                        <span class="flex-1 text-[12px] font-bold text-[#0b1f3a]">${e(c)}</span><span class="text-[11px] text-slate-500">${n}</span></label>
+                    <div class="pl-6 pt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                        ${subsOf(c).map(s => `<label class="flex items-center gap-1.5 text-[11px] text-slate-600"><input type="checkbox" class="pxs w-3.5 h-3.5" data-cat="${e(c)}" value="${e(s)}" ${i === 0 ? 'checked' : ''}> ${e(s)}</label>`).join('')}
+                    </div></div>`).join('')}
+            </div>
+            <div class="space-y-2">
+                <p class="text-[9.5px] font-extrabold text-slate-500 tracking-wider">HOW IT SHOULD LOOK</p>
+                <select id="px-co" class="${TLP_IN}">${comps.map(c => `<option value="${e(c.id)}">${e(c.name)}${c.branch ? ' — ' + e(c.branch) : ''}</option>`).join('') || '<option value="">Your company</option>'}</select>
+                <div class="flex gap-2 flex-wrap">
+                    <label class="flex items-center gap-1.5 text-[11.5px] text-slate-700"><input id="px-pics" type="checkbox" class="w-4 h-4"> With photos</label>
+                    <label class="flex items-center gap-1.5 text-[11.5px] text-slate-700"><input id="px-spec" type="checkbox" class="w-4 h-4" checked> Specifications</label>
+                    <label class="flex items-center gap-1.5 text-[11.5px] text-slate-700"><input id="px-nop" type="checkbox" class="w-4 h-4"> No prices</label>
+                </div>
+                <textarea id="px-note" rows="2" class="${TLP_IN}" style="font-family:inherit">Prices are ex-works Howrah. GST extra. Valid 30 days from the date above. Specifications may change without notice as machines are improved.</textarea>
+            </div>
+            <p class="text-[10.5px] text-[#1e1b4b] bg-indigo-50 border border-indigo-100 rounded-lg px-2.5 py-2">Cost and margin are never printed, whoever makes the PDF.</p>
+            <div class="flex gap-2 pt-1">
+                <button type="button" class="${TLP_BTN} bg-[#0b1f3a] text-white flex-1" data-go>Make PDF</button>
+                <button type="button" class="${TLP_BTN} bg-white border border-slate-300 text-slate-700" data-no>Cancel</button>
+            </div></div>`;
+        document.body.appendChild(m);
+        const close = () => m.remove();
+        m.querySelector('[data-no]').onclick = close;
+        m.onclick = ev => { if (ev.target === m) close(); };
+        m.querySelector('[data-go]').onclick = async () => {
+            const picked = {};
+            m.querySelectorAll('.pxs:checked').forEach(x => { const c = x.dataset.cat; (picked[c] = picked[c] || []).push(x.value); });
+            const opts = { company: (document.getElementById('px-co') || {}).value || '', pics: document.getElementById('px-pics').checked,
+                specs: document.getElementById('px-spec').checked, noPrice: document.getElementById('px-nop').checked,
+                note: document.getElementById('px-note').value.trim() };
+            close();
+            if (!Object.keys(picked).length) return showNotification('Tick at least one category.', 'error');
+            try { await tlpPricePdf(picked, opts); } catch (err) { showNotification('The PDF could not be made: ' + err.message, 'error'); }
+        };
+    }
+
+    async function tlpPricePdf(picked, o) {
+        showNotification('Making the PDF…', 'info');
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+        const hex = h => { h = h.replace('#', ''); return rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255); };
+        const NAVY = hex('#0b1f3a'), RED = hex('#c8102e'), BLUE = hex('#1e3a8a'), GREY = hex('#8794ad'), INK = hex('#44506b'), LINE = hex('#eef1f5'), BG = hex('#f7f8fa');
+        const doc = await PDFDocument.create();
+        const F = { reg: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
+        const W = 595.28, H = 841.89, M = 34;
+        const co = (typeof qpCompanies !== 'undefined' ? qpCompanies : []).find(c => String(c.id) === String(o.company)) || {};
+        const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        const who = (currentUser && (currentUser.name || currentUser.email)) || '';
+        const cut = (s, font, size, max) => { s = String(s || ''); while (s.length > 1 && font.widthOfTextAtSize(s, size) > max) s = s.slice(0, -1); return s; };
+
+        let page, y, pageNo = 0;
+        const pages = [];
+        function newPage() {
+            page = doc.addPage([W, H]); pages.push(page); pageNo++;
+            page.drawRectangle({ x: 0, y: H - 74, width: W, height: 74, color: NAVY });
+            page.drawRectangle({ x: M, y: H - 56, width: 26, height: 26, borderColor: hex('#4f6c9b'), borderWidth: 1.2 });
+            page.drawText('TL', { x: M + 5.5, y: H - 49, size: 11, font: F.bold, color: hex('#ff5a72') });
+            page.drawText('TL PATHAK GROUP', { x: M + 36, y: H - 42, size: 15, font: F.bold, color: rgb(1, 1, 1) });
+            page.drawText('MACHINES FOR FUTURE', { x: M + 36, y: H - 55, size: 6.5, font: F.bold, color: hex('#ff8fa0') });
+            page.drawText('PRICE LIST', { x: W - M - F.bold.widthOfTextAtSize('PRICE LIST', 9), y: H - 42, size: 9, font: F.bold, color: hex('#93a7c4') });
+            page.drawText(today, { x: W - M - F.reg.widthOfTextAtSize(today, 8), y: H - 55, size: 8, font: F.reg, color: hex('#dbe4f3') });
+            page.drawRectangle({ x: 0, y: H - 104, width: W, height: 30, color: BG });
+            const line1 = [co.name, co.address, co.city].filter(Boolean).join(', ');
+            page.drawText(cut(line1 || 'TL Pathak Group', F.bold, 8, W - 2 * M - 90), { x: M, y: H - 88, size: 8, font: F.bold, color: NAVY });
+            const line2 = [co.email || 'info@pathak.in', co.gstin ? 'GSTIN ' + co.gstin : '', co.phone || ''].filter(Boolean).join(' · ');
+            page.drawText(cut(line2, F.reg, 7.5, W - 2 * M - 90), { x: M, y: H - 98, size: 7.5, font: F.reg, color: INK });
+            y = H - 124;
+        }
+        const room = n => { if (y - n < 64) newPage(); };
+        newPage();
+
+        const list = (typeof products !== 'undefined' ? products : []);
+        const money = n => 'Rs ' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+        let count = 0, shown = 0;
+
+        for (const cat of Object.keys(picked)) {
+            const subs = picked[cat];
+            const inCat = list.filter(p => String(p.category || 'Other') === cat && subs.indexOf(tlpSubOf(p)) >= 0);
+            if (!inCat.length) continue;
+            room(50);
+            page.drawText(cat.toUpperCase(), { x: M, y: y, size: 11, font: F.bold, color: NAVY });
+            const tw = F.bold.widthOfTextAtSize(cat.toUpperCase(), 11);
+            page.drawRectangle({ x: M + tw + 10, y: y + 3, width: W - M * 2 - tw - 56, height: 1.5, color: RED });
+            page.drawText(inCat.length + ' machines', { x: W - M - F.reg.widthOfTextAtSize(inCat.length + ' machines', 7.5), y: y, size: 7.5, font: F.reg, color: GREY });
+            y -= 20;
+
+            for (const sub of subs) {
+                const rows = inCat.filter(p => tlpSubOf(p) === sub);
+                if (!rows.length) continue;
+                room(40);
+                page.drawText(sub.toUpperCase(), { x: M, y: y, size: 7.5, font: F.bold, color: BLUE });
+                y -= 13;
+                page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 1, color: NAVY });
+                y -= 4;
+
+                for (const p of rows) {
+                    const h = o.pics ? 44 : (o.specs ? 32 : 22);
+                    room(h + 6);
+                    const x0 = M, px = o.pics ? 42 : 0;
+                    if (o.pics) {
+                        const u = tlpPhotosOf(p)[0];
+                        let drawn = false;
+                        if (u && count < 40) {
+                            try {
+                                const res = await fetch(u); const buf = await res.arrayBuffer();
+                                const img = /\.png(\?|$)/i.test(u) ? await doc.embedPng(buf) : await doc.embedJpg(buf);
+                                page.drawImage(img, { x: x0, y: y - h + 8, width: 36, height: 36 });
+                                drawn = true; count++;
+                            } catch (err) {}
+                        }
+                        if (!drawn) page.drawRectangle({ x: x0, y: y - h + 8, width: 36, height: 36, color: LINE });
+                    }
+                    const nameX = x0 + px, specX = nameX + 168, priceR = W - M;
+                    page.drawText(cut(p.name, F.bold, 9, 160), { x: nameX, y: y - 6, size: 9, font: F.bold, color: NAVY });
+                    if (o.specs) {
+                        const sp = tlpSpecLine(p);
+                        page.drawText(cut(sp, F.reg, 7.5, priceR - specX - 80), { x: specX, y: y - 6, size: 7.5, font: F.reg, color: INK });
+                    }
+                    const price = tlpPriceOf(p);
+                    const txt = o.noPrice ? '' : (price ? money(price) : 'on request');
+                    if (txt) {
+                        const f = price ? F.bold : F.reg, s = price ? 11 : 8;
+                        page.drawText(txt, { x: priceR - f.widthOfTextAtSize(txt, s), y: y - 6, size: s, font: f, color: price ? NAVY : GREY });
+                    }
+                    if (o.specs && !o.pics) {
+                        const unit = 'per ' + tlpUnitOf(p);
+                        page.drawText(unit, { x: nameX, y: y - 16, size: 6.5, font: F.reg, color: GREY });
+                    }
+                    y -= h;
+                    page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: LINE });
+                    shown++;
+                }
+                y -= 8;
+            }
+            y -= 6;
+        }
+
+        pages.forEach((pg, i) => {
+            pg.drawText('Page ' + (i + 1) + ' of ' + pages.length, { x: W - M - F.reg.widthOfTextAtSize('Page ' + (i + 1) + ' of ' + pages.length, 7.5), y: H - 88, size: 7.5, font: F.reg, color: INK });
+            pg.drawRectangle({ x: M, y: 34, width: 2.5, height: 26, color: RED });
+            const note = o.note || '';
+            pg.drawText(cut(note, F.reg, 7, W - 2 * M - 14), { x: M + 9, y: 52, size: 7, font: F.reg, color: INK });
+            if (note.length > 120) pg.drawText(cut(note.slice(cut(note, F.reg, 7, W - 2 * M - 14).length), F.reg, 7, W - 2 * M - 14), { x: M + 9, y: 43, size: 7, font: F.reg, color: INK });
+            pg.drawText('Think Machines, Think Us. · pathak.in' + (who ? '  ·  prepared by ' + who : ''), { x: M, y: 22, size: 6.5, font: F.reg, color: GREY });
+        });
+
+        const bytes = await doc.save();
+        const name = 'TL-Pathak-price-list-' + new Date().toISOString().slice(0, 10) + '.pdf';
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        showNotification(shown + ' machines on ' + pages.length + ' page' + (pages.length > 1 ? 's' : ''), 'success');
+    }
+
+    // ---------- Wiring ----------
+    const tlpInstallPricesBase = tlpInstallSalesUi;
+    tlpInstallSalesUi = function () {
+        tlpInstallPricesBase();
+        if (tlpCan('prices')) tlpLoadPrices(true);
+    };
     window.addEventListener('load', async function () {
         try {
             const { data: { session }, error: sessionError } = await dataClient.auth.getSession();
@@ -6677,7 +7203,7 @@ async function clickSyncButton() {
       ['dashboard','home','Home',false],
       ['finder','search-check','Finder',false],
       ['leads','inbox','Leads',false],
-      ['clients','users','Clients',false],
+      ['prices','tag','Prices',false],
       ['admin','settings-2','Admin',true]
     ];
     nav.innerHTML=items.map(([tab,icon,label,admin])=>`<button type="button" data-tab="${tab}" data-admin="${admin}" onclick="showTab('${tab}')"><i data-lucide="${icon}"></i><span>${label}</span></button>`).join('');
