@@ -7040,6 +7040,16 @@ async function clickSyncButton() {
         const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
         const who = (currentUser && (currentUser.name || currentUser.email)) || '';
         const cut = (s, font, size, max) => { s = String(s || ''); while (s.length > 1 && font.widthOfTextAtSize(s, size) > max) s = s.slice(0, -1); return s; };
+        // Machine names are long. Break them over two lines on a word rather than chopping them.
+        const wrap2 = (s, font, size, max) => {
+            s = String(s || '').trim();
+            if (font.widthOfTextAtSize(s, size) <= max) return [s];
+            const words = s.split(/\s+/); let a = '', i = 0;
+            while (i < words.length && font.widthOfTextAtSize((a ? a + ' ' : '') + words[i], size) <= max) { a = (a ? a + ' ' : '') + words[i]; i++; }
+            if (!a) { a = cut(s, font, size, max); return [a, cut(s.slice(a.length).trim(), font, size, max)]; }
+            const b = words.slice(i).join(' ');
+            return b ? [a, cut(b, font, size, max)] : [a];
+        };
 
         let page, y, pageNo = 0;
         const pages = [];
@@ -7074,7 +7084,8 @@ async function clickSyncButton() {
             page.drawText(cat.toUpperCase(), { x: M, y: y, size: 11, font: F.bold, color: NAVY });
             const tw = F.bold.widthOfTextAtSize(cat.toUpperCase(), 11);
             page.drawRectangle({ x: M + tw + 10, y: y + 3, width: W - M * 2 - tw - 56, height: 1.5, color: RED });
-            page.drawText(inCat.length + ' machines', { x: W - M - F.reg.widthOfTextAtSize(inCat.length + ' machines', 7.5), y: y, size: 7.5, font: F.reg, color: GREY });
+            const cnt = inCat.length + (inCat.length === 1 ? ' machine' : ' machines');
+            page.drawText(cnt, { x: W - M - F.reg.widthOfTextAtSize(cnt, 7.5), y: y, size: 7.5, font: F.reg, color: GREY });
             y -= 20;
 
             for (const sub of subs) {
@@ -7087,7 +7098,9 @@ async function clickSyncButton() {
                 y -= 4;
 
                 for (const p of rows) {
-                    const h = o.pics ? 44 : (o.specs ? 32 : 22);
+                    const nameLines = wrap2(p.name, F.bold, 9, 160);
+                    const extraLine = nameLines.length > 1 ? 11 : 0;
+                    const h = (o.pics ? 44 : (o.specs ? 32 : 22)) + extraLine;
                     room(h + 6);
                     const x0 = M, px = o.pics ? 42 : 0;
                     if (o.pics) {
@@ -7104,7 +7117,7 @@ async function clickSyncButton() {
                         if (!drawn) page.drawRectangle({ x: x0, y: y - h + 8, width: 36, height: 36, color: LINE });
                     }
                     const nameX = x0 + px, specX = nameX + 168, priceR = W - M;
-                    page.drawText(cut(p.name, F.bold, 9, 160), { x: nameX, y: y - 6, size: 9, font: F.bold, color: NAVY });
+                    nameLines.forEach(function (ln, k) { page.drawText(ln, { x: nameX, y: y - 6 - k * 11, size: 9, font: F.bold, color: NAVY }); });
                     if (o.specs) {
                         const sp = tlpSpecLine(p);
                         page.drawText(cut(sp, F.reg, 7.5, priceR - specX - 80), { x: specX, y: y - 6, size: 7.5, font: F.reg, color: INK });
@@ -7117,7 +7130,7 @@ async function clickSyncButton() {
                     }
                     if (o.specs && !o.pics) {
                         const unit = 'per ' + tlpUnitOf(p);
-                        page.drawText(unit, { x: nameX, y: y - 16, size: 6.5, font: F.reg, color: GREY });
+                        page.drawText(unit, { x: nameX, y: y - 16 - extraLine, size: 6.5, font: F.reg, color: GREY });
                     }
                     y -= h;
                     page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: LINE });
@@ -7143,7 +7156,7 @@ async function clickSyncButton() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        showNotification(shown + ' machines on ' + pages.length + ' page' + (pages.length > 1 ? 's' : ''), 'success');
+        showNotification(shown + (shown === 1 ? ' machine' : ' machines') + ' on ' + pages.length + ' page' + (pages.length > 1 ? 's' : ''), 'success');
     }
 
     // ---------- Wiring ----------
