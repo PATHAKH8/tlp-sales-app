@@ -149,6 +149,15 @@ textarea.inp{min-height:70px;resize:vertical}
 .spec .inp{padding:8px 10px;font-size:15px}
 .spec button{color:var(--ink3);font-size:20px}
 .match{background:var(--blue-l);border-radius:12px;padding:12px;margin:4px 0 12px;font-size:14.5px;color:var(--blue-d)}
+.catbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:4px 0 12px}
+.catbox.ok{border-color:var(--ink);border-width:2px}
+.catrow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:9px 10px;margin-top:7px}
+.catrow.pick{border-color:var(--ink);border-width:2px;background:#fff}
+.catdiff{background:var(--warn-l);color:#6b3e00;border-radius:9px;padding:7px 9px;margin-top:6px;font-size:12.5px}
+.catdup{background:var(--red-l);color:var(--red-d);border-radius:10px;padding:9px 10px;margin-top:9px;font-size:13px}
+.vchip{display:inline-block;background:#eef1f6;color:var(--ink);border-radius:6px;padding:2px 6px;font-size:11.5px;font-weight:700;margin-left:6px}
+.vchip.nw{background:var(--warn-l);color:#6b3e00}
+.ckchip{display:inline-block;background:var(--warn-l);color:#6b3e00;border-radius:6px;padding:2px 6px;font-size:11.5px;font-weight:700;margin-left:6px}
 .match .row{margin-top:8px}
 
 /* sheet */
@@ -296,9 +305,7 @@ const CFG={api:lsGet('tlp_api')||'',session:lsGet('tlp_sess')||'',user:null};try
   if(u.searchParams.get('q'))window._startQ=u.searchParams.get('q');
   if(ch)history.replaceState(null,'',u.pathname+u.search+u.hash);
 }catch(e){}})();
-function myBranch(){if(MODE!=='sheet')return '';if(S.loaded)return S.branch||'';const u=CFG.user;return !u||u.role==='admin'||u.allBranches?'':(u.location||'-none-')}
-function myLoc(){const b=myBranch();return b&&b!=='-none-'?b:(b?'':lsGet('tlp_myloc')||'')}
-function branchOptions(sel,blank){const b=myBranch();if(!b)return locOptions(sel,blank);const l=locById(b);return l?`<option value="${esc(l.id)}" selected>${esc(l.name)}</option>`:`<option value="">No branch set — ask admin</option>`}
+function myLoc(){return lsGet('tlp_myloc')||''}
 
 /* ================= state ================= */
 let MODE=null; // 'claude' (hosted in Claude, live db) | 'sheet' (your Google Sheet via Apps Script) | 'none'
@@ -307,7 +314,7 @@ const S={items:[],locations:[],log:[],purchases:[],sales:[],clients:[],pricelist
 const names={};
 const ui={view:'home',q:window._startQ||'',fLoc:'all',fCat:'all',showSold:false,open:{},logLoc:'all',snapMode:'machine',buyMode:'sales',bq:''};
 let snap=newSnap(),inv=newInv();
-function newSnap(){return {photos:[],busy:false,err:'',active:false,manual:false,aiDone:false,groupTouched:false,form:{name:'',category:'Machine Tools',type:'',size:'',group:'',brand:'',model:'',serial:'',condition:'New',specs:[],locationId:myLoc(),qty:1,status:'In stock',notes:'',confidence:'',tip:''}}}
+function newSnap(){return {photos:[],busy:false,err:'',active:false,manual:false,aiDone:false,catalogKey:'',catalogName:'',groupTouched:false,form:{name:'',category:'Machine Tools',type:'',size:'',group:'',brand:'',model:'',serial:'',condition:'New',specs:[],locationId:myLoc(),qty:1,status:'In stock',notes:'',confidence:'',tip:''}}}
 function newInv(){return {photos:[],busy:false,err:'',active:false,aiDone:false,saving:false,f:{supplier:'',gstin:'',invoiceNo:'',date:new Date().toISOString().slice(0,10),locationId:myLoc(),lines:[],tax:0,freight:0,total:0,notes:'',confidence:''}}}
 const isAdmin=()=>MODE==='claude'?K.canEdit:MODE==='sheet'?!!(CFG.user&&CFG.user.role==='admin'):false;
 const canCost=()=>MODE==='claude'?K.canEdit:MODE==='sheet'?!!(CFG.user&&(CFG.user.role==='admin'||CFG.user.cost)):false;
@@ -462,7 +469,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -550,7 +557,7 @@ function tabsHTML(){
 }
 function render(){
   tabsHTML();
-  const ml=locById(myLoc());$('#locName').textContent=myBranch()?(ml?'🔒 '+ml.name:'🔒 No branch'):ml?ml.name:'I’m at…';
+  const ml=locById(myLoc());$('#locName').textContent=ml?ml.name:'I’m at…';
   if(ui.view==='snap'&&(snap.active||inv.active||sale.active))return;
   if(ui.view==='buy'&&pl.active)return;
   const ae=document.activeElement;if(ae&&['askQ','bq'].includes(ae.id))return;
@@ -565,7 +572,7 @@ function renderView(){
   if(MODE==='changepw'){v.innerHTML=changePwHTML();return}
   if(!S.loaded&&MODE){v.innerHTML=loadingHTML();return}
   if(!MODE){v.innerHTML=loadingHTML();return}
-  ({home:homeV,stock:stockV,snap:snapV,buy:buyV,log:logV,places:placesV}[ui.view]||homeV)(v);
+  ({home:homeV,stock:stockV,snap:snapV,buy:buyV,log:logV,places:placesV,confirm:confirmV}[ui.view]||homeV)(v);
 }
 function loadingHTML(){return `<div class="empty"><div class="spin" style="margin:0 auto 10px;color:var(--blue)"></div>Loading live stock…</div>`}
 
@@ -575,10 +582,14 @@ function homeV(v){
   const byLoc={};L.forEach(i=>{byLoc[i.locationId]=(byLoc[i.locationId]||0)+q(i)});const maxL=Math.max(1,...Object.values(byLoc));
   const byCat={};L.forEach(i=>{const c=i.category||'Other';byCat[c]=(byCat[c]||0)+q(i)});const maxC=Math.max(1,...Object.values(byCat));
   const recent=[...S.items].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,5);
-  const brNote=myBranch()==='-none-'?`<div class="card" style="border-left:4px solid var(--red)"><b>No branch set for your login</b><div class="muted">Ask your admin to choose your branch in ⚙ → Users. Until then you can’t see any stock.</div></div>`:myBranch()?`<div class="muted" style="margin:0 2px 10px">🔒 Showing <b>${esc(locNm(myBranch()))}</b> only. Other branches are visible to admins.</div>`:'';
   const sv=canCost()?buyTable().reduce((a,b)=>a+b.stockValue,0):0;
+  const toCheck=catToConfirm();
   v.innerHTML=`
-  ${brNote}<div class="stats">
+  ${catCanConfirm()&&toCheck.length?`<button class="card" data-go="confirm" style="display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:1px solid var(--warn);background:var(--warn-l);padding:12px;margin-bottom:12px">
+    <div style="flex:1;min-width:0"><b style="color:#6b3e00">${toCheck.length} machine${toCheck.length>1?'s':''} to confirm</b>
+    <div class="muted" style="font-size:12.5px;margin-top:2px;color:#6b3e00">Counted in stock already. Tie them to the catalogue so quotes can trust them.</div></div>
+    <span style="color:#6b3e00;font-size:18px">›</span></button>`:''}
+  <div class="stats">
     <div class="stat hero"><div class="v num">${units}</div><div class="l">Machines in stock</div></div>
     <div class="stat"><div class="v num">${free}</div><div class="l">Free to sell</div></div>
     <div class="stat"><div class="v num">${groups}</div><div class="l">Machine groups</div></div>
@@ -596,7 +607,7 @@ function homeV(v){
   ${recent.length?`<div class="h">Recently updated <button data-go="log">All moves</button></div><div class="grp">${recent.map(itemRow).join('')}</div>`:''}
   <div class="foot">TL Pathak Group · Think Machines, Think Us.${MODE==='sheet'?' · synced with your Google Sheet':''}</div>`;
 }
-function itemRow(i){return `<button class="it" data-item="${esc(i.id)}"><div class="th" style="${cssUrl(i.photos&&i.photos[0])}"></div><div class="tx"><b>${esc(i.name||groupOf(i))}</b><small>${esc(locNm(i.locationId))}${i.model?' · '+esc(i.model):''}${i.serial?' · SN '+esc(i.serial):''}</small></div>${stBadge(i.status)}<div class="qty">×${q(i)}</div></button>`}
+function itemRow(i){return `<button class="it" data-item="${esc(i.id)}"><div class="th" style="${cssUrl(i.photos&&i.photos[0])}"></div><div class="tx"><b>${esc(i.name||groupOf(i))}${catVariantChip(i)}${catNeedsCheck(i)?'<span class="ckchip">to confirm</span>':''}</b><small>${esc(locNm(i.locationId))}${i.model?' · '+esc(i.model):''}${i.serial?' · SN '+esc(i.serial):''}</small></div>${stBadge(i.status)}<div class="qty">×${q(i)}</div></button>`}
 
 /* ---- stock ---- */
 function stockV(v){
@@ -647,6 +658,7 @@ function machineHTML(){
   const bp=buyFor(f.group);
   return `${!snap.manual||snap.photos.length?`<div class="photos">${snap.photos.map((p,ix)=>`<div class="ph" style="${cssUrl(p.thumb)}"><button data-rmph="${ix}" aria-label="Remove">×</button></div>`).join('')}${snap.photos.length<3?`<label class="ph add" for="mPick">＋<br>Nameplate /<br>another angle</label>`:''}</div>`:''}
   ${ai}${!snap.busy&&!snap.aiDone&&!snap.err?aiNote():''}
+  ${catPickHTML()}
   ${snap.photos.length&&!snap.busy?`<div class="row" style="margin:-4px 0 12px"><button class="btn soft" id="reread">↻ Read ${snap.aiDone||snap.err?'again':'with AI'}${snap.photos.length>1?' (all photos)':''}</button></div>`:''}
   ${micAvail()?`<div class="row" style="margin:-4px 0 12px">${micBtn('snapAll','Speak details')}<span class="muted" style="font-size:12.5px">e.g. “6 feet all geared lathe, model AG-6, 2 pieces, blue”</span></div>`:''}
   ${match?`<div class="match">Already in stock here: <b>${esc(match.name||groupOf(match))}</b> × ${q(match)}<div class="row"><button class="btn" id="addToMatch">Add ${f.qty} to it → ${q(match)+(+f.qty||1)}</button></div></div>`:''}
@@ -666,7 +678,7 @@ function machineHTML(){
     <div class="fld"><span>Key specs</span><div>${f.specs.map((s,ix)=>`<div class="spec"><input class="inp" data-si="${ix}" data-sk="label" value="${esc(s.label)}" placeholder="Label"><input class="inp" data-si="${ix}" data-sk="value" value="${esc(s.value)}" placeholder="Value"><button data-rmspec="${ix}" aria-label="Remove">×</button></div>`).join('')}</div><button class="btn soft" id="addSpec" style="padding:8px 12px;font-size:14px">＋ Add spec</button></div>
   </div>
   <div class="card">
-    <label class="fld"><span>Location</span><select class="sel" data-f="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Location</span><select class="sel" data-f="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
     <div class="grid2"><div class="fld"><span>Quantity</span><div class="stepper"><button id="qm">−</button><input id="qv" inputmode="numeric" value="${esc(f.qty)}"><button id="qp">+</button></div></div>
     <label class="fld"><span>Status</span><select class="sel" data-f="status">${STATUS.filter(s=>s!=='Sold').map(s=>`<option ${s===f.status?'selected':''}>${esc(s)}</option>`).join('')}</select></label></div>
     <div class="fld"><span>Notes</span><div class="row"><input class="inp" data-f="notes" value="${esc(f.notes)}" placeholder="Bay no., accessories, paint colour…">${micBtn('snapNotes')}</div></div>
@@ -696,7 +708,7 @@ function invHTML(){
     <label class="fld"><span>Supplier</span><input class="inp" data-if="supplier" value="${esc(f.supplier)}"></label>
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-if="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-if="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Supplier GSTIN</span><input class="inp" data-if="gstin" value="${esc(f.gstin)}" style="text-transform:uppercase"></label>
-    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
   </div>
   <div class="h">Items <button id="addLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>`<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-li="${ix}" data-lk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -830,7 +842,7 @@ function actionSheet(a){
     <button class="btn block" id="doEdit">Save changes</button>${back}`);
 }
 function locSheet(id){const l=id?locById(id):null;openSheet(`<div class="sh-t">${l?'Edit location':'Add location'}</div><div class="sh-s">Shows on every phone.</div><label class="fld"><span>Name</span><input class="inp" id="lN" value="${esc(l?.name||'')}" placeholder="e.g. Dankuni Warehouse"></label><div class="grid2"><label class="fld"><span>Type</span><select class="sel" id="lK"><option value="showroom" ${l?.kind!=='warehouse'?'selected':''}>Showroom</option><option value="warehouse" ${l?.kind==='warehouse'?'selected':''}>Warehouse</option></select></label><label class="fld"><span>City</span><input class="inp" id="lC" value="${esc(l?.city||'')}"></label></div><button class="btn block" id="saveLoc" data-id="${esc(id||'')}">Save</button>${l?`<button class="btn ghost block" style="margin-top:8px;color:var(--red)" id="delLoc" data-id="${esc(id)}">Delete location</button>`:''}`)}
-function pickMyLoc(){if(myBranch()){toast(myBranch()==='-none-'?'Your admin has not set your branch yet':'You work at '+locNm(myBranch())+' — only an admin can change this');return}openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
+function pickMyLoc(){openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
 function openSettings(){
   if(MODE==='claude'){openSheet(`<div class="sh-t">About this app</div><div class="sh-s">Running inside Claude — stock is shared live with everyone you share this page with.</div>
     <div class="card"><dl class="kv" style="margin:0"><dt>Your access</dt><dd>${K.canEdit?'Admin (sees buy prices)':K.canWrite?'Staff (can change stock)':'View only'}</dd><dt>AI photo reading</dt><dd>${K.sample===null?'Not available here':K.aiImages===false?'Not in this app view':'Ready'}</dd></dl></div>
@@ -999,7 +1011,7 @@ async function saveSnap(){
   const f=snap.form;f.qty=Math.max(1,parseInt($('#qv')?.value)||1);if(!f.group)f.group=[f.type,f.size].filter(Boolean).join(' · ');
   if(!f.name&&!f.group){toast('Give the machine a name or group');return}if(!f.locationId){toast('Choose the location');return}
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
-  const item={name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
+  const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
   if(await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,2)},'Saved ✓ '+item.name+' × '+item.qty)){snap=newSnap();renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
 async function addToMatch(){const m=findMatch();if(!m)return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,2)},'Added '+add+' → now '+(q(m)+add))){snap=newSnap();renderView()}}
@@ -1073,7 +1085,7 @@ function saleHTML(){
   <div class="card">
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-sf="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-sf="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Billed by (our company)</span><input class="inp" data-sf="seller" value="${esc(f.seller)}" placeholder="Pathak Industries Kol / Pathak Engineers…"></label>
-    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
   </div>
   <div class="h">Items sold <button id="addSLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>{const av=l.group?stockAt(l.group,f.locationId):0,mg=margin(l);return `<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-sli="${ix}" data-slk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmsline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -1368,7 +1380,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.cost&&u.role!=='admin'?' · sees buy prices':''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.cost&&u.role!=='admin'?' · sees buy prices':''}${u.location?' · '+esc(shortLoc(u.location)):''}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1380,16 +1392,14 @@ function userForm(u){
   ${n?`<label class="fld"><span>Email</span><input class="inp" id="uEmail" type="email" autocapitalize="off"></label>`:`<input type="hidden" id="uEmail" value="${esc(u.email)}">`}
   <label class="fld"><span>Name</span><input class="inp" id="uName" value="${esc(u.name||'')}" placeholder="e.g. Ravi Kumar"></label>
   <div class="grid2"><label class="fld"><span>Role</span><select class="sel" id="uRole"><option value="staff" ${u.role==='staff'?'selected':''}>Staff</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>${USERS_LINKED?'':`<option value="viewer" ${u.role==='viewer'?'selected':''}>View only</option>`}</select></label>
-  <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
-  <label class="chk" style="margin-bottom:8px" id="uAllRow"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
+  <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','Any')}</select></label></div>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, purchase bills &amp; price lists</label>
   ${n?'':`<label class="chk" style="margin-bottom:12px"><input type="checkbox" id="uActive" ${u.active||u.pending||u.noStock?'checked':''}> ${u.pending?'Approve this account':'Account active (untick to block sign-in)'}</label>`}
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,cost:$('#uCost').checked,active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
-  if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
 }
 function showTemp(email,pw,users){
@@ -1509,6 +1519,201 @@ let namesBusy=false;
 async function resolveNames(){if(!K.user||!K.user.profiles||namesBusy)return;const ids=[...new Set([...S.items.flatMap(i=>[i.addedBy,i.updatedBy]),...S.log.map(l=>l.by),...S.purchases.map(p=>p.by),...S.sales.map(p=>p.by)].filter(x=>x&&typeof x==='string'&&!(x in names)))];if(!ids.length)return;namesBusy=true;try{const ps=await K.user.profiles(ids);ids.forEach(id=>{names[id]=(ps&&ps[id]&&ps[id].name)||'Someone'});render()}catch(e){}namesBusy=false}
 const h0=location.hash.slice(1);if(VIEWS.includes(h0))ui.view=h0;if(window._startQ)ui.view='stock';
 renderView();
+/* ================= THE TIE TO THE QUOTE MAKER CATALOGUE =================
+   A machine on the floor is tied to a machine in the catalogue by one key:
+   category + name, in lower case. The catalogue's own row numbers change every
+   time it loads, so they can never be used. Everything below hangs on that key. */
+
+const CATL = { list: [], variants: [], rules: {}, at: '', loaded: false, err: '' };
+
+function catCacheRead() {
+  try { const o = JSON.parse(lsGet('tlp_catalogue') || 'null'); if (o && o.list) Object.assign(CATL, o, { loaded: true }); } catch (e) {}
+}
+async function loadCatalogue(force) {
+  if (MODE !== 'sheet') return;
+  if (CATL.loaded && !force) return;
+  try {
+    const j = await SB.get({ action: 'catalogue' });
+    const d = j.data || {};
+    CATL.list = d.catalog || []; CATL.variants = d.variants || []; CATL.rules = d.rules || {};
+    CATL.at = d.at || ''; CATL.loaded = true; CATL.err = '';
+    lsSet('tlp_catalogue', JSON.stringify({ list: CATL.list, variants: CATL.variants, rules: CATL.rules, at: CATL.at }));
+  } catch (e) {
+    CATL.err = String(e && e.message || e);
+    if (!CATL.loaded) catCacheRead();
+  }
+}
+
+const catNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+const CAT_STOP = { the: 1, and: 1, for: 1, with: 1, machine: 1, machines: 1, type: 1, new: 1, used: 1, model: 1, nos: 1 };
+function catWords(s) { return catNorm(s).split(' ').filter(w => w.length > 1 && !CAT_STOP[w]); }
+
+/* How close is this machine to that catalogue entry? Words shared, size numbers count double. */
+function catScore(words, entry) {
+  if (!words.length) return 0;
+  const hay = catWords(entry.name + ' ' + entry.category + ' ' + entry.subcategory);
+  if (!hay.length) return 0;
+  let hit = 0;
+  words.forEach(w => { if (hay.indexOf(w) >= 0) hit += /^\d/.test(w) ? 2 : 1; });
+  return hit / (words.length + 1);
+}
+function catSuggest(f, limit) {
+  const words = catWords([f.name, f.group, f.type, f.size, f.brand, f.model].join(' '));
+  return CATL.list.map(c => ({ c: c, score: catScore(words, c) }))
+    .filter(x => x.score > 0.15).sort((a, b) => b.score - a.score).slice(0, limit || 3);
+}
+function catByKey(key) { return CATL.list.find(c => c.key === String(key || '').toLowerCase()) || null; }
+function catDeciding(category) { return CATL.rules[category] || CATL.rules[String(category || '').trim()] || []; }
+
+/* The one spec that makes it a different machine to sell. Returns [{label, mine, theirs}] */
+function catSpecDiff(entry, specs) {
+  if (!entry) return [];
+  const mine = {}; (specs || []).forEach(s => { if (s && s.label) mine[catNorm(s.label)] = String(s.value || '').trim(); });
+  const theirs = {}; Object.keys(entry.specs || {}).forEach(k => { theirs[catNorm(k)] = String(entry.specs[k] || '').trim(); });
+  return catDeciding(entry.category).map(label => {
+    const k = catNorm(label);
+    return { label: label, mine: mine[k] || '', theirs: theirs[k] || '' };
+  }).filter(d => d.mine && d.theirs && catNorm(d.mine) !== catNorm(d.theirs));
+}
+function catKnownVariant(key, label, value) {
+  return CATL.variants.some(v => v.familyKey === String(key || '').toLowerCase()
+    && catNorm(v.label) === catNorm(label) && catNorm(v.value) === catNorm(value));
+}
+function catVariantChip(item) {
+  const entry = catByKey(item.catalogKey);
+  if (!entry) return '';
+  const diff = catSpecDiff(entry, item.specs);
+  if (!diff.length) return '';
+  const d = diff[0];
+  return `<span class="vchip${catKnownVariant(item.catalogKey, d.label, d.mine) ? '' : ' nw'}">${esc(d.label.toLowerCase())} ${esc(d.mine)}</span>`;
+}
+function catNeedsCheck(i) { return live(i) && (i.matchStatus || (i.catalogKey ? 'ok' : 'check')) !== 'ok'; }
+// An admin sees every machine waiting. A branch in-charge sees their own branch's.
+function catMyBranch() { return (CFG.user && CFG.user.location) || ''; }
+function catCanConfirm() { return isAdmin() || !!catMyBranch(); }
+function catCanConfirmItem(i) { return isAdmin() || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())); }
+function catToConfirm() { return S.items.filter(i => catNeedsCheck(i) && catCanConfirmItem(i)); }
+
+/* ---- the step while adding: which machine is this? ---- */
+function catPickHTML() {
+  if (MODE !== 'sheet') return '';
+  const f = snap.form;
+  if (f.catalogKey) {
+    const e = catByKey(f.catalogKey), diff = e ? catSpecDiff(e, f.specs) : [];
+    return `<div class="catbox ok">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div><b>${esc(f.catalogName || (e && e.name) || 'Catalogue machine')}</b>
+        <div class="muted" style="font-size:12.5px;margin-top:2px">Tied to the catalogue${e ? ' · ' + esc(e.category) : ''}</div></div>
+        <button class="btn soft" data-catclear="1" style="padding:6px 10px;font-size:12.5px">Change</button>
+      </div>
+      ${diff.length ? `<div class="catdiff">${esc(diff[0].label)} <b>${esc(diff[0].mine)}</b> — catalogue has <b>${esc(diff[0].theirs)}</b>${
+        catKnownVariant(f.catalogKey, diff[0].label, diff[0].mine) ? ' · known variant' : `<button class="btn soft" data-catvar="1" style="margin-left:8px;padding:5px 9px;font-size:12px">Save as new variant</button>`}</div>` : ''}
+    </div>`;
+  }
+  if (!CATL.loaded) return `<div class="catbox"><div class="muted">Catalogue not loaded yet. The machine can still be saved — you can tie it later.</div></div>`;
+  const hits = catSuggest(f, 3);
+  if (!hits.length) return `<div class="catbox"><b>Which machine is this?</b>
+    <div class="muted" style="font-size:13px;margin:4px 0 8px">Nothing in the catalogue looks like it yet. Save it anyway — it still counts in stock and waits in “to confirm”.</div></div>`;
+  return `<div class="catbox"><b>Which machine is this?</b>
+    <div class="muted" style="font-size:12.5px;margin:3px 0 8px">Pick the catalogue machine so quotes and prices line up.</div>
+    ${hits.map((h, ix) => {
+      const diff = catSpecDiff(h.c, f.specs);
+      return `<div class="catrow${ix === 0 ? ' pick' : ''}">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700">${esc(h.c.name)}</div>
+          <div class="muted" style="font-size:12px">${esc(h.c.category)}${h.c.subcategory ? ' · ' + esc(h.c.subcategory) : ''}</div>
+          ${diff.length ? `<div class="catdiff">${esc(diff[0].label)} <b>${esc(diff[0].mine)}</b> vs <b>${esc(diff[0].theirs)}</b></div>` : ''}
+        </div>
+        <button class="btn${ix === 0 ? '' : ' soft'}" data-catpick="${esc(h.c.key)}" style="padding:8px 12px;font-size:13px">${diff.length ? 'This, new variant' : 'This one'}</button>
+      </div>`;
+    }).join('')}
+    <button class="btn ghost block" data-catnone="1" style="margin-top:8px">Not sure — save it for checking</button></div>`;
+}
+
+/* ---- the confirm queue (admin) ---- */
+function confirmV(v) {
+  const list = catToConfirm();
+  v.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <button class="btn soft" data-go="home" style="padding:7px 11px">← Back</button>
+      <div class="muted">${list.length} waiting</div>
+    </div>
+    <h2 style="margin:0 0 4px">Machines to confirm</h2>
+    <p class="muted" style="margin:0 0 12px;font-size:13.5px">Every one of these already counts in stock. Confirming only ties it to the catalogue, so quotes can trust it.${isAdmin()?'':' You are seeing the machines at your own branch.'}</p>
+    ${list.length ? list.map(i => confirmCard(i)).join('') : `<div class="empty">Nothing waiting. Every machine is tied to the catalogue.</div>`}`;
+}
+function confirmCard(i) {
+  const hits = catSuggest({ name: i.name, group: groupOf(i), type: i.type, size: i.size, brand: i.brand, model: i.model }, 3);
+  const dup = S.items.find(x => x.id !== i.id && live(x) && x.locationId === i.locationId && x.serial && i.serial && catNorm(x.serial) === catNorm(i.serial));
+  return `<div class="card" style="padding:13px">
+    <div class="row" style="align-items:flex-start;gap:11px">
+      ${i.photos && i.photos.length ? `<div class="th" style="${cssUrl(i.photos[0])};width:76px;height:62px;border-radius:11px;flex:none"></div>` : ''}
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:800">${esc(i.name || groupOf(i))}</div>
+        <div class="muted" style="font-size:12.5px;margin-top:2px">${esc(locNm(i.locationId))} · ${q(i)} nos · added by ${esc(who(i.addedBy))} ${esc(ago(i.createdAt))}</div>
+        ${i.specsText || (i.specs || []).length ? `<div class="muted" style="font-size:12.5px;margin-top:3px">${esc(i.specsText || (i.specs || []).map(s => s.label + ': ' + s.value).join(' · '))}</div>` : ''}
+        ${i.serial ? `<div class="muted" style="font-size:12.5px">Serial ${esc(i.serial)}</div>` : ''}
+      </div>
+    </div>
+    ${dup ? `<div class="catdup">Possible double entry — same serial at the same branch, added by ${esc(who(dup.addedBy))}.
+      <button class="btn soft" data-catmerge="${esc(dup.id)}" data-catdrop="${esc(i.id)}" style="margin-left:8px;padding:5px 10px;font-size:12px">Merge</button></div>` : ''}
+    ${hits.length ? hits.map((h, ix) => {
+      const diff = catSpecDiff(h.c, i.specs);
+      return `<div class="catrow${ix === 0 ? ' pick' : ''}" style="margin-top:8px">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700">${esc(h.c.name)}</div>
+          <div class="muted" style="font-size:12px">${esc(h.c.category)}${h.c.subcategory ? ' · ' + esc(h.c.subcategory) : ''}</div>
+          ${diff.length ? `<div class="catdiff">${esc(diff[0].label)} <b>${esc(diff[0].mine)}</b> vs <b>${esc(diff[0].theirs)}</b></div>` : ''}
+        </div>
+        <button class="btn${ix === 0 ? '' : ' soft'}" data-catfix="${esc(i.id)}" data-catkey="${esc(h.c.key)}" style="padding:8px 12px;font-size:13px">${diff.length ? 'New variant' : 'This one'}</button>
+      </div>`;
+    }).join('') : `<div class="muted" style="margin-top:8px;font-size:13px">Nothing in the catalogue looks like this machine. Add it to the catalogue sheet first, then come back — or leave it here, it still counts in stock.</div>`}
+    ${hits.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Choosing a machine whose spec differs adds that variant to the catalogue once — the next one like it matches by itself.</div>` : ''}
+  </div>`;
+}
+
+/* ---- what happens when the buttons are tapped ---- */
+async function catPick(key, fromItemId) {
+  const e = catByKey(key);
+  if (!e) { toast('That machine is no longer in the catalogue'); return; }
+  const item = fromItemId ? S.items.find(x => x.id === fromItemId) : null;
+  const specs = item ? item.specs : snap.form.specs;
+  const diff = catSpecDiff(e, specs);
+  if (diff.length) {
+    const d = diff[0];
+    if (!catKnownVariant(key, d.label, d.mine) && catCanConfirm()) {
+      await act('saveVariant', { variant: { familyKey: key, label: d.label, value: d.mine, name: e.name, category: e.category } }, 'Variant saved: ' + d.label + ' ' + d.mine);
+      CATL.variants.push({ familyKey: key, label: d.label, value: d.mine, name: e.name, category: e.category });
+      lsSet('tlp_catalogue', JSON.stringify({ list: CATL.list, variants: CATL.variants, rules: CATL.rules, at: CATL.at }));
+    }
+  }
+  if (item) {
+    if (await act('matchItem', { id: item.id, catalogKey: key, catalogName: e.name }, 'Confirmed: ' + e.name)) renderView();
+  } else {
+    snap.form.catalogKey = key; snap.form.catalogName = e.name;
+    if (!snap.form.category && e.category) snap.form.category = e.category;
+    renderView();
+  }
+}
+async function catSaveVariantNow() {
+  const f = snap.form, e = catByKey(f.catalogKey), diff = e ? catSpecDiff(e, f.specs) : [];
+  if (!diff.length) return;
+  const d = diff[0];
+  if (await act('saveVariant', { variant: { familyKey: f.catalogKey, label: d.label, value: d.mine, name: e.name, category: e.category } }, 'Variant saved')) {
+    CATL.variants.push({ familyKey: f.catalogKey, label: d.label, value: d.mine, name: e.name, category: e.category });
+    renderView();
+  }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+  if (d.catpick) { catPick(d.catpick, ''); return; }
+  if (d.catclear) { snap.form.catalogKey = ''; snap.form.catalogName = ''; renderView(); return; }
+  if (d.catnone) { snap.form.catalogKey = ''; snap.form.catalogName = ''; snap.form.catSkipped = true; toast('Saved for checking — it still counts in stock'); renderView(); return; }
+  if (d.catvar) { catSaveVariantNow(); return; }
+  if (d.catfix && d.catkey) { catPick(d.catkey, d.catfix); return; }
+  if (d.catmerge && d.catdrop) { if (await act('mergeItems', { keepId: d.catmerge, dropId: d.catdrop }, 'Merged')) renderView(); return; }
+});
+
+
 (async()=>{
   if(CFG.api&&CFG.session&&CFG.user){if(CFG.user.mustChange){MODE='changepw';renderView();return}startSheet();return}
   if(typeof window.claude==='undefined'||!window.claude||!window.claude.use){
@@ -1533,3 +1738,5 @@ renderView();
 })();
 </script>
 </body>
+
+</html>
