@@ -297,6 +297,9 @@
                     <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="tag" class="mr-3 h-5 w-5"></i> Price list
                     </button>
+                    <button id="nav-imleads" onclick="showTab('imleads')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="inbox" class="mr-3 h-5 w-5"></i> IndiaMART leads <span id="im-badge" class="ml-auto hidden bg-rose-600 text-white text-[11px] font-bold rounded-full px-2 py-0.5"></span>
+                    </button>
                     <button id="nav-clients" onclick="showTab('clients')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="users" class="mr-3 h-5 w-5"></i> Clients
                     </button>
@@ -513,6 +516,23 @@
                 </section>
 
                 <!-- Clients -->
+                <section id="tab-imleads" class="hidden space-y-4 max-w-6xl mx-auto">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                        <div class="flex items-start gap-3"><div class="flex-1"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">My IndiaMART leads</h2>
+                        <p id="im-status" class="text-xs text-slate-500 mt-1">Enquiries, calls and bought BuyLeads assigned to you by the Lead Hub.</p></div>
+                        <button onclick="tlpImLoad()" class="text-xs font-semibold border border-slate-300 rounded-lg px-3 py-2 hover:bg-slate-50">Refresh</button></div>
+                        <div id="im-connect" class="hidden mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900">
+                            <b>Connect your leads:</b> open the personal link the Lead Hub sent you on WhatsApp (it ends with <code>#imleads</code>). Or paste your key here:
+                            <div class="flex gap-2 mt-2"><input id="im-key" placeholder="Your Lead Hub key" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"><button onclick="tlpImConnect()" class="bg-blue-600 text-white text-sm font-semibold rounded-lg px-4">Connect</button></div>
+                        </div>
+                        <div class="flex gap-2 mt-3 flex-wrap">
+                            <input id="im-search" type="search" placeholder="Search name, product, city" oninput="tlpImRender()" class="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            <select id="im-filter" onchange="tlpImRender()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="open">Open (not won/lost)</option><option>New</option><option>Contacted</option><option>Follow-up</option><option>Quoted</option><option>Negotiation</option><option>Won</option><option>Lost</option><option value="due">Follow-up due</option><option value="all">All</option></select>
+                            <select id="im-owner" onchange="tlpImRender()" class="hidden border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+                        </div>
+                    </div>
+                    <div id="im-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+                </section>
                 <section id="tab-clients" class="hidden space-y-4 max-w-6xl mx-auto">
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1093,7 +1113,7 @@
         function showTab(tabId) {
             activeTab = tabId;
             
-            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'admin'].forEach(tab => {
+            ['dashboard', 'finder', 'prices', 'leads', 'imleads', 'clients', 'admin'].forEach(tab => {
                 const element = document.getElementById(`tab-${tab}`);
                 const navBtn = document.getElementById(`nav-${tab}`);
                 if (element) element.classList.add('hidden');
@@ -1113,7 +1133,7 @@
 
             const titleEl = document.getElementById('current-tab-title');
             if (titleEl) {
-                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : 'Admin';
+                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'imleads' ? 'IndiaMART leads' : tabId === 'clients' ? 'Clients' : 'Admin';
             }
             document.getElementById('top-search-bar').classList.toggle('hidden', tabId !== 'dashboard');
 
@@ -1126,6 +1146,8 @@
                 tlpRenderPrices();
             } else if (tabId === 'leads') {
                 tlpRenderLeads();
+            } else if (tabId === 'imleads') {
+                tlpImLoad();
             } else if (tabId === 'admin') {
                 renderAdminCatalogList();
                 renderUploadedFilesList();
@@ -8695,6 +8717,227 @@ async function qpPreview() {
 }
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal') && /^qp-(qty|rate|extras)$/.test(e.target.id || '')) qpUpdateTotals(); });
 
+</script>
+
+<script>
+/* ===== Simple lead sheet (shared by the Lead Hub and the TL Pathak sales app) =====
+   LK.open(lead, opts) draws into opts.el. opts.api = { kit(id,product), shared(id,kind,product), junk(id), update(id,fields), search(q) } → Promises.
+   opts: me, team[], canAssign, onChange(lead), quote(lead), close(), toast(msg). No double slash in this file (the Lead Hub page forbids it). */
+var LK = (function () {
+  var S = {};
+  function e(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ph(m) { var d = String(m || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; if (d.length === 12 && d.indexOf('0') === 0) d = d.slice(1); return d; }
+  function wa(num, text) { return 'https:' + String.fromCharCode(47, 47) + 'wa.me/' + ph(num) + (text ? '?text=' + encodeURIComponent(text) : ''); }
+  function ist(days) { var d = new Date(Date.now() + 19800000 + days * 864e5); return d.toISOString().slice(0, 10); }
+  function ago(s) { s = String(s || ''); var t = new Date(s.replace(' ', 'T') + '+05:30').getTime(); if (!t) return s; var m = (Date.now() - t) / 60000;
+    return m < 60 ? Math.max(1, Math.round(m)) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : m < 2880 ? 'Yesterday' : s.slice(0, 10); }
+  function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  var ST = ['New', 'Contacted', 'Quoted', 'Negotiation', 'Won', 'Lost'];
+  var KIND = { catalogue: ['📖', 'Catalogue'], video: ['🎥', 'Video'], specs: ['📋', 'Specs'], photos: ['📸', 'Photos'] };
+  var CSS = '.lk{font-size:14px;color:#14213d}.lk *{box-sizing:border-box}.lk h2{margin:6px 0 2px;font-size:19px;line-height:1.25}.lk .lk-sub{color:#667085;font-size:12.5px}' +
+    '.lk .lk-chip{display:inline-block;border-radius:20px;padding:3px 9px;font-size:11.5px;font-weight:700;margin:0 4px 4px 0;background:#eef2fb;color:#0b3d91}.lk .lk-chip.r{background:#fdecec;color:#d7262e}.lk .lk-chip.o{background:#fff3e0;color:#9a5b00}.lk .lk-chip.g{background:#e7f6ee;color:#12805c}' +
+    '.lk .lk-msg{background:#f6f7fb;border-radius:12px;padding:9px 11px;font-size:13px;margin:10px 0;color:#344054;white-space:pre-wrap;cursor:pointer}' +
+    '.lk .lk-big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.lk .lk-big a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:13px;padding:13px 0;font-weight:800;font-size:15px;text-decoration:none;color:#fff}' +
+    '.lk .lk-call{background:#0b3d91}.lk .lk-wa{background:#1FA855}.lk .lk-l{font-size:11.5px;font-weight:800;color:#667085;letter-spacing:.4px;margin:14px 0 6px;text-transform:uppercase}' +
+    '.lk .lk-hist{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:9px 11px;font-size:12.5px;margin:8px 0;cursor:pointer}.lk .lk-hist div{margin-top:4px}' +
+    '.lk .lk-prod{display:flex;gap:9px;align-items:center;border:1px solid #e4e7ec;border-radius:12px;padding:8px;margin-bottom:7px}.lk .lk-im{width:48px;height:48px;border-radius:9px;background:#e8edf6 center/cover;flex:0 0 48px;display:flex;align-items:center;justify-content:center;font-size:22px}' +
+    '.lk .lk-pn{font-weight:700;font-size:13.5px}.lk .lk-ps{font-size:12px;font-weight:700;margin-top:2px}.lk .lk-ps.ok{color:#12805c}.lk .lk-ps.no{color:#98a2b3}.lk .lk-ch{font-size:12px;color:#0b3d91;font-weight:700;cursor:pointer;white-space:nowrap}' +
+    '.lk .lk-share{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.lk .lk-share button{background:#fff;border:1px solid #e4e7ec;border-radius:12px;text-align:center;padding:9px 2px;font:700 12px/1.3 inherit;color:#14213d;cursor:pointer}' +
+    '.lk .lk-share button b{display:block;font-size:21px;margin-bottom:2px}.lk .lk-share button:disabled{opacity:.35;cursor:default}' +
+    '.lk .lk-seg{display:flex;gap:6px;flex-wrap:wrap}.lk .lk-seg button{border:1px solid #d0d5dd;background:#fff;border-radius:20px;padding:6px 11px;font:600 12.5px inherit;color:#14213d;cursor:pointer}.lk .lk-seg button.on{background:#0b3d91;color:#fff;border-color:#0b3d91}' +
+    '.lk .lk-seg.q button{background:#f0faf3;border-color:#bfe5cb;color:#12805c}.lk .lk-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #eef0f4;padding:10px 0;font-size:13.5px}' +
+    '.lk .lk-row select,.lk .lk-row input{border:1px solid #d0d5dd;border-radius:8px;padding:6px 8px;font:inherit;max-width:60%}.lk textarea{width:100%;border:1px solid #d0d5dd;border-radius:10px;padding:8px;font:inherit;font-size:13px;min-height:54px}' +
+    '.lk .lk-more{color:#0b3d91;font-weight:700;font-size:13px;margin-top:10px;cursor:pointer}.lk .lk-det{font-size:12.5px;color:#475467;margin-top:6px}.lk .lk-det div{margin:3px 0}' +
+    '.lk .lk-junk{background:#fff;border:1px solid #f3c1c3;color:#d7262e;border-radius:10px;padding:9px 12px;font:700 13px inherit;cursor:pointer;width:100%;margin-top:10px}' +
+    '.lk .lk-x{float:right;background:#f2f4f7;border:0;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:#475467}.lk .lk-find{width:100%;border:1px solid #d0d5dd;border-radius:9px;padding:8px;font:inherit;margin:4px 0}' +
+    '.lk .lk-pick{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #eef0f4;padding:8px 4px;font:inherit;font-size:13px;color:#14213d;cursor:pointer}.lk .lk-wait{color:#98a2b3;font-size:12.5px;padding:8px 0}';
+  function css() { if (document.getElementById('lk-css')) return; var s = document.createElement('style'); s.id = 'lk-css'; s.textContent = CSS; document.head.appendChild(s); }
+
+  function open(lead, opts) {
+    css(); S = { l: lead, o: opts, kit: null, pick: '', moreOn: false, histOn: false, findOn: false, junkArm: false, msgOn: false };
+    draw(); load('');
+  }
+  function load(product) {
+    S.kit = null; draw();
+    S.o.api.kit(S.l.id, product).then(function (k) { S.kit = k && k.ok ? k : { ok: false, err: (k && (k.msg || k.error)) || 'Could not load' }; draw(); })
+      .catch(function () { S.kit = { ok: false, err: 'Could not reach the Lead Hub' }; draw(); });
+  }
+  function tierChip(l) { var t = l.tier || ''; return '<span class="lk-chip ' + (t === 'Hot' ? 'r' : t === 'Junk' ? '' : 'o') + '">' + (t === 'Hot' ? '🔥 ' : '') + e(t || 'Lead') + (l.score != null && l.score !== '' ? ' ' + e(l.score) : '') + '</span>'; }
+  function draw() {
+    var l = S.l, o = S.o, k = S.kit, h = '';
+    var place = [l.city, l.state].filter(Boolean).join(', ');
+    h += '<button class="lk-x" data-lk="close" title="Close">✕</button>';
+    h += '<div>' + tierChip(l) + '<span class="lk-chip">' + e(l.status || 'New') + '</span><span class="lk-chip o">' + e(l.source || 'IndiaMART') + (l.account ? ' · ' + e(String(l.account).split(' ')[0]) : '') + '</span>' + (l.owner ? '<span class="lk-chip g">👤 ' + e(l.owner) + '</span>' : '<span class="lk-chip o">Pool</span>') + '</div>';
+    h += '<h2>' + e(l.product || 'Enquiry') + '</h2><div class="lk-sub">' + e([l.name, l.company, place].filter(Boolean).join(' · ')) + ' · ' + e(ago(l.time)) + '</div>';
+    var msg = String(l.message || '').trim();
+    if (msg) h += '<div class="lk-msg" data-lk="msg">“' + e(S.msgOn || msg.length < 170 ? msg : msg.slice(0, 160) + '…') + '”</div>';
+    var greet = 'Namaste ' + first(l.name) + ' ji 🙏 This is ' + (o.me || 'TL Pathak Group') + ' from TL Pathak Group, about your enquiry for ' + (l.product || 'machinery') + '.';
+    h += '<div class="lk-big"><a class="lk-call" href="tel:' + e(l.mobile) + '" data-lk="call">📞 Call</a><a class="lk-wa" target="_blank" rel="noopener" href="' + e(wa(l.mobile, greet)) + '" data-lk="wa">💬 WhatsApp</a></div>';
+    if (k && k.ok && k.history && (k.history.earlier || k.history.quotes.length)) {
+      var hs = k.history; var top = hs.quotes.length ? 'Quoted ' + hs.quotes[0].machine + ' · ' + hs.quotes[0].date : hs.leads.length ? 'Asked for ' + hs.leads[0].product + ' · ' + hs.leads[0].time : '';
+      h += '<div class="lk-hist" data-lk="hist">🔁 <b>' + (hs.earlier ? 'Enquiry no. ' + (hs.earlier + 1) + ' from this buyer' : 'Known customer') + '</b>' + (top ? ' · ' + e(top) : '') + (S.histOn ? '' : ' ▸');
+      if (S.histOn) { hs.quotes.forEach(function (q) { h += '<div>🧾 ' + e(q.no) + ' · ' + e(q.machine) + ' · ' + e(q.date) + (q.total ? ' · ₹' + Number(q.total).toLocaleString('en-IN') : '') + (q.status ? ' · ' + e(q.status) : '') + (q.pdf ? ' · <a target="_blank" rel="noopener" href="' + e(q.pdf) + '">PDF</a>' : '') + '</div>'; });
+        hs.leads.forEach(function (x) { h += '<div>📩 ' + e(x.time) + ' · ' + e(x.product) + ' · ' + e(x.status) + (x.owner ? ' · ' + e(x.owner) : '') + '</div>'; }); }
+      h += '</div>';
+    }
+    h += '<div class="lk-l">Share with buyer (WhatsApp)</div>';
+    if (!k) h += '<div class="lk-wait">Finding the machine in your catalogue…</div>';
+    else if (!k.ok) h += '<div class="lk-wait">⚠ ' + e(k.err) + '</div>';
+    else {
+      var P = k.product, st = k.stock;
+      if (P) {
+        var stock = st && st.total ? '<div class="lk-ps ok">✅ In stock · ' + st.where.map(function (w) { return e(w.loc.replace(/ (showroom|warehouse|main warehouse)$/i, '')) + ' ' + w.qty; }).join(' · ') + (st.free < st.total ? ' (' + st.free + ' free)' : '') + '</div>' : '<div class="lk-ps no">Not in stock right now</div>';
+        var img = st && st.photo ? st.photo : '';
+        h += '<div class="lk-prod"><div class="lk-im" style="' + (img ? 'background-image:url(&quot;' + e(img) + '&quot;)' : '') + '">' + (img ? '' : '⚙️') + '</div><div style="flex:1;min-width:0"><div class="lk-pn">' + e(P.name) + '</div>' + stock + '</div><span class="lk-ch" data-lk="find">change</span></div>';
+      } else h += '<div class="lk-prod"><div class="lk-im">❓</div><div style="flex:1"><div class="lk-pn">No machine matched in the catalogue</div><div class="lk-ps no">Pick one to share its video, specs and photos</div></div><span class="lk-ch" data-lk="find">pick</span></div>';
+      if (S.findOn) {
+        h += '<input class="lk-find" id="lkFind" placeholder="Search the catalogue…" value="' + e(S.q || '') + '">';
+        var opts2 = (S.found || k.others || []); h += opts2.length ? opts2.map(function (n) { return '<button class="lk-pick" data-lkpick="' + e(n) + '">' + e(n) + '</button>'; }).join('') : '<div class="lk-wait">Type a machine name</div>';
+      }
+      h += '<div class="lk-share">' + Object.keys(KIND).map(function (kd) { return '<button data-lkshare="' + kd + '" ' + (k.msgs[kd] ? '' : 'disabled') + '><b>' + KIND[kd][0] + '</b>' + KIND[kd][1] + '</button>'; }).join('') + '</div>';
+      if (k.msgs.quick && k.msgs.quick.length) h += '<div class="lk-l">Quick reply</div><div class="lk-seg q">' + k.msgs.quick.map(function (q, i) { return '<button data-lkquick="' + i + '">' + e(q.label) + '</button>'; }).join('') + '</div>';
+    }
+    h += '<div class="lk-l">Status</div><div class="lk-seg">' + ST.map(function (s) { return '<button data-lkst="' + s + '" class="' + (s === (l.status || 'New') ? 'on' : '') + '">' + s + '</button>'; }).join('') + '</div>';
+    var fu = String(l.followUp || '').slice(0, 10);
+    h += '<div class="lk-l">Follow up' + (fu ? ' · ' + e(fu) : '') + '</div><div class="lk-seg">' + [[1, 'Tomorrow'], [3, '3 days'], [7, '1 week']].map(function (d) { var v = ist(d[0]); return '<button data-lkfu="' + v + '" class="' + (fu === v ? 'on' : '') + '">' + d[1] + '</button>'; }).join('') +
+      '<input type="date" id="lkFu" value="' + e(fu) + '" style="border:1px solid #d0d5dd;border-radius:20px;padding:4px 9px;font:inherit;font-size:12.5px">' + (fu ? '<button data-lkfu="">Clear</button>' : '') + '</div>';
+    h += '<div class="lk-row" style="margin-top:12px"><span>Owner</span>' + (o.canAssign ? '<select id="lkOw"><option value="">Pool (anyone can take)</option>' + (o.team || []).concat(l.owner && (o.team || []).indexOf(l.owner) < 0 ? [l.owner] : []).map(function (n) { return '<option ' + (n === l.owner ? 'selected' : '') + '>' + e(n) + '</option>'; }).join('') + '</select>' : '<b>' + e(l.owner || 'Pool') + '</b>') + '</div>';
+    h += '<div class="lk-row" style="display:block"><div style="margin-bottom:6px">Note</div><textarea id="lkNote" placeholder="add a note… (saves by itself)">' + e(l.notes || '') + '</textarea></div>';
+    if (o.quote) h += '<div class="lk-row" data-lk="quote" style="cursor:pointer"><span>📄 Make quote</span><b>›</b></div>';
+    h += '<button class="lk-junk" data-lk="junk">' + (S.junkArm ? 'Tap again to mark as junk' : (l.tier === 'Junk' ? '🗑 Marked as junk' : '🗑 Not interested / Junk')) + '</button>';
+    h += '<div class="lk-more" data-lk="more">' + (S.moreOn ? 'Less ▾' : 'More ▸ score, contact details, history') + '</div>';
+    if (S.moreOn) {
+      h += '<div class="lk-det"><div>📞 ' + e(l.mobile || '—') + (l.email ? ' · ✉ <a href="mailto:' + e(l.email) + '">' + e(l.email) + '</a>' : '') + '</div>';
+      if (l.reason) h += '<div><b>Score ' + e(l.score) + ' (' + e(l.tier) + '):</b> ' + e(l.reason) + '</div>';
+      if (l.aiSummary) h += '<div>AI: ' + e(l.aiSummary) + '</div>';
+      h += '<div>Received ' + e(l.time) + (l.accountsSeen || l.account ? ' · via ' + e(l.accountsSeen || l.account) : '') + '</div>';
+      if (l.lastAction) h += '<div>Last: ' + e(l.lastAction) + '</div>';
+      var tr = (k && k.ok && k.trail) || [];
+      if (tr.length) h += '<div style="margin-top:6px"><b>History</b>' + tr.slice().reverse().map(function (x) { return '<div>' + e(String(x.at || '').slice(5, 16)) + ' · ' + e(x.action) + (x.what ? ' ' + e(x.what) : '') + (x.to ? ' → ' + e(x.to) : '') + (x.by ? ' · ' + e(x.by) : '') + '</div>'; }).join('') + '</div>';
+      h += '</div>';
+    }
+    o.el.innerHTML = '<div class="lk">' + h + '</div>'; bind();
+  }
+  function toast(m) { if (S.o.toast) S.o.toast(m); }
+  function upd(fields, msg) {
+    Object.assign(S.l, fields); draw(); if (S.o.onChange) S.o.onChange(S.l);
+    return S.o.api.update(S.l.id, fields).then(function (r) { toast(r && r.ok ? (msg || 'Saved ✓') : ((r && r.msg) || 'Not saved — check internet')); });
+  }
+  function logShare(kind) {
+    var P = S.kit && S.kit.product; S.o.api.shared(S.l.id, kind, P ? P.name : '').then(function (r) { if (r && r.status && r.status !== S.l.status) { S.l.status = r.status; draw(); if (S.o.onChange) S.o.onChange(S.l); } });
+    S.l.lastAction = kind + ' sent'; if (!S.l.status || S.l.status === 'New') { S.l.status = 'Contacted'; draw(); if (S.o.onChange) S.o.onChange(S.l); }
+  }
+  function bind() {
+    var root = S.o.el, l = S.l;
+    root.querySelectorAll('[data-lk]').forEach(function (b) { b.onclick = function (ev) {
+      var a = b.getAttribute('data-lk');
+      if (a === 'close') { if (S.o.close) S.o.close(); }
+      else if (a === 'msg') { S.msgOn = !S.msgOn; draw(); }
+      else if (a === 'hist') { S.histOn = !S.histOn; draw(); }
+      else if (a === 'more') { S.moreOn = !S.moreOn; draw(); }
+      else if (a === 'find') { S.findOn = !S.findOn; S.found = null; draw(); var f = document.getElementById('lkFind'); if (f) f.focus(); }
+      else if (a === 'call') { logShare('call'); }
+      else if (a === 'wa') { logShare('whatsapp'); }
+      else if (a === 'quote') { if (S.o.quote) S.o.quote(l); }
+      else if (a === 'junk') { if (!S.junkArm) { S.junkArm = true; draw(); setTimeout(function () { S.junkArm = false; draw(); }, 4000); return; }
+        S.junkArm = false; S.l.tier = 'Junk'; S.l.status = 'Lost'; draw(); if (S.o.onChange) S.o.onChange(S.l); S.o.api.junk(l.id).then(function (r) { toast(r && r.ok ? 'Marked as junk ✓' : 'Not saved'); }); }
+    }; });
+    root.querySelectorAll('[data-lkshare]').forEach(function (b) { b.onclick = function () { var kd = b.getAttribute('data-lkshare'), t = S.kit && S.kit.msgs[kd]; if (!t) return; window.open(wa(l.mobile, t), '_blank'); logShare(kd); toast(KIND[kd][1] + ' — opening WhatsApp'); }; });
+    root.querySelectorAll('[data-lkquick]').forEach(function (b) { b.onclick = function () { var q = S.kit.msgs.quick[+b.getAttribute('data-lkquick')]; window.open(wa(l.mobile, q.text), '_blank'); logShare('reply: ' + q.label); }; });
+    root.querySelectorAll('[data-lkst]').forEach(function (b) { b.onclick = function () { var s = b.getAttribute('data-lkst'); if (s !== l.status) upd({ status: s }, 'Status: ' + s + ' ✓'); }; });
+    root.querySelectorAll('[data-lkfu]').forEach(function (b) { b.onclick = function () { var v = b.getAttribute('data-lkfu'); upd({ followUp: v }, v ? 'Follow-up ' + v + ' ✓' : 'Follow-up cleared'); }; });
+    root.querySelectorAll('[data-lkpick]').forEach(function (b) { b.onclick = function () { S.findOn = false; load(b.getAttribute('data-lkpick')); }; });
+    var fu = document.getElementById('lkFu'); if (fu) fu.onchange = function () { upd({ followUp: fu.value }, 'Follow-up ' + fu.value + ' ✓'); };
+    var ow = document.getElementById('lkOw'); if (ow) ow.onchange = function () { upd({ owner: ow.value }, ow.value ? 'Given to ' + ow.value + ' ✓' : 'Back in the Pool'); };
+    var nt = document.getElementById('lkNote'); if (nt) nt.onblur = function () { if (nt.value !== String(l.notes || '')) upd({ notes: nt.value }, 'Note saved ✓'); };
+    var fd = document.getElementById('lkFind'); if (fd) { var tmr = 0; fd.oninput = function () { S.q = fd.value; clearTimeout(tmr); tmr = setTimeout(function () { if (!S.q.trim()) { S.found = null; draw(); return; }
+      S.o.api.search(S.q).then(function (r) { S.found = (r && r.items) || []; draw(); var f2 = document.getElementById('lkFind'); if (f2) { f2.focus(); f2.setSelectionRange(f2.value.length, f2.value.length); } }); }, 350); }; }
+  }
+  return { open: open };
+})();
+
+/* ===== IndiaMART leads from the TL Pathak Lead Hub (each salesperson's personal key; managers see all) ===== */
+const TLP_HUB = 'https://script.google.com/macros/s/AKfycbx0b0hQGUpDpiAg711Rt6_ipyiqegwQnpDBAdjmvYsN61khQgNoRITGIglfx9jnWQuSFQ/exec';
+let tlpIm = { leads: [], me: null, at: 0 };
+(function () { // personal link: ...?hubkey=XXXX#imleads → remember the key, clean the address bar
+  try { const p = new URLSearchParams(location.search), k = p.get('hubkey');
+    if (k) { localStorage.setItem('tlp_hubkey', k); p.delete('hubkey'); history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '') + location.hash); }
+    if (location.hash === '#imleads') { let n = 0; const t = setInterval(() => { n++; if (typeof currentUser !== 'undefined' && currentUser) { clearInterval(t); showTab('imleads'); } else if (n > 120) clearInterval(t); }, 500); }
+  } catch (e) {}
+  setTimeout(() => { if (localStorage.getItem('tlp_hubkey')) tlpImLoad(true); }, 4000);
+  setInterval(() => { if (localStorage.getItem('tlp_hubkey') && !document.hidden) tlpImLoad(true); }, 5 * 60000);
+})();
+function imEsc(v) { return String(v == null ? '' : v).replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c])); }
+async function tlpImCall(body) {
+  const r = await fetch(TLP_HUB, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+function tlpImConnect() { const k = document.getElementById('im-key').value.trim(); if (!k) return; localStorage.setItem('tlp_hubkey', k); tlpImLoad(); }
+async function tlpImLoad(quiet) {
+  const key = localStorage.getItem('tlp_hubkey'); const st = document.getElementById('im-status'), con = document.getElementById('im-connect');
+  if (!key) { if (con) con.classList.remove('hidden'); if (st) st.textContent = 'Not connected yet.'; return; }
+  if (!quiet && st) st.textContent = 'Loading your leads…';
+  try {
+    const r = await tlpImCall({ action: 'myLeads', key });
+    if (!r.ok) { if (con) con.classList.remove('hidden'); if (st) st.textContent = r.msg || 'Could not load leads.'; return; }
+    if (con) con.classList.add('hidden');
+    tlpIm = { leads: r.leads || [], me: r.me, team: r.team || [], at: Date.now() };
+    const own = document.getElementById('im-owner');
+    if (own) { own.classList.toggle('hidden', !r.me.seeAll); if (r.me.seeAll) { const cur = own.value; own.innerHTML = '<option value="">Everyone</option>' + tlpIm.team.map(n => `<option ${n === cur ? 'selected' : ''}>${imEsc(n)}</option>`).join('') + '<option value="Unassigned">Unassigned</option>'; } }
+    const nNew = tlpIm.leads.filter(l => l.status === 'New').length; const b = document.getElementById('im-badge');
+    if (b) { b.textContent = nNew; b.classList.toggle('hidden', !nNew); }
+    if (st) st.textContent = (r.me.seeAll ? 'All team leads' : 'Leads assigned to ' + r.me.name) + ' · ' + tlpIm.leads.length + ' in the last 4 months · updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    tlpImRender();
+  } catch (e) { if (st) st.textContent = 'Could not reach the Lead Hub — check your internet and tap Refresh.'; }
+}
+function tlpImRender() {
+  const el = document.getElementById('im-list'); if (!el) return;
+  const q = (document.getElementById('im-search').value || '').toLowerCase(), f = document.getElementById('im-filter').value, ow = (document.getElementById('im-owner') || {}).value || '';
+  const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const L = tlpIm.leads.filter(l => (f === 'all' || (f === 'open' ? ['Won', 'Lost'].indexOf(l.status) < 0 : f === 'due' ? (l.followUp && l.followUp <= today && ['Won', 'Lost'].indexOf(l.status) < 0) : l.status === f))
+    && (!ow || (l.owner || 'Unassigned') === ow)
+    && (!q || [l.name, l.company, l.product, l.city, l.state, l.mobile, l.message].join(' ').toLowerCase().includes(q)));
+  const tierCol = { Hot: 'bg-rose-600', Warm: 'bg-amber-500', Cold: 'bg-blue-500', Junk: 'bg-slate-400' };
+  el.innerHTML = L.map(l => { const d = String(l.mobile || '').replace(/\D/g, ''); const intl = d.length === 10 ? '91' + d : d;
+    const me = (tlpIm.me && tlpIm.me.name) || 'TL Pathak Group';
+    const hi = encodeURIComponent('Namaste ' + (String(l.name || '').split(' ')[0] || '') + ' ji 🙏 This is ' + me + ' from TL Pathak Group, about your enquiry for ' + (l.product || 'machinery') + '.');
+    const due = l.followUp && l.followUp <= today && ['Won', 'Lost'].indexOf(l.status) < 0;
+    return `<div onclick="tlpImOpen('${imEsc(l.id)}')" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm cursor-pointer hover:border-blue-300">
+      <div class="flex items-start gap-3"><div class="${tierCol[l.tier] || 'bg-slate-400'} text-white font-extrabold rounded-xl w-11 h-11 flex items-center justify-center shrink-0">${imEsc(l.score)}</div>
+      <div class="flex-1 min-w-0"><div class="font-bold text-slate-900">${imEsc(l.product || 'Enquiry')}</div>
+      <div class="text-sm text-slate-700">${imEsc(l.name)}${l.company ? ' · ' + imEsc(l.company) : ''}</div>
+      <div class="text-xs text-slate-500 mt-0.5">📍 ${imEsc([l.city, l.state].filter(Boolean).join(', '))} · ${imEsc(String(l.time).slice(0, 16))}</div>
+      <div class="flex gap-1 flex-wrap mt-1"><span class="text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-full px-2 py-0.5">${imEsc(l.status || 'New')}</span>${due ? `<span class="text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full px-2 py-0.5">⏰ follow up ${imEsc(l.followUp)}</span>` : ''}${tlpIm.me && tlpIm.me.seeAll ? `<span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded-full px-2 py-0.5">👤 ${imEsc(l.owner || 'Pool')}</span>` : ''}</div></div></div>
+      ${d ? `<div class="grid grid-cols-2 gap-2 mt-3"><a onclick="event.stopPropagation()" href="tel:+${intl}" class="text-center bg-blue-900 text-white text-sm font-bold rounded-xl py-2.5">📞 Call</a><a onclick="event.stopPropagation()" target="_blank" href="https:\/\/wa.me/${intl}?text=${hi}" class="text-center bg-emerald-600 text-white text-sm font-bold rounded-xl py-2.5">💬 WhatsApp</a></div>` : ''}</div>`; }).join('') || '<div class="text-sm text-slate-500 text-center py-10 col-span-full">No leads here.</div>';
+  if (window.lucide) lucide.createIcons();
+}
+/* tap a lead → the simple lead sheet (same as the Lead Hub): share catalogue / video / specs / photos, stock, history, quick replies */
+function tlpImOpen(id) {
+  const l = tlpIm.leads.find(x => String(x.id) === String(id)); if (!l) return; const key = localStorage.getItem('tlp_hubkey');
+  let w = document.getElementById('im-sheet'); if (!w) { w = document.createElement('div'); w.id = 'im-sheet'; w.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center';
+    w.innerHTML = '<div id="im-sheet-card" style="background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px 22px"></div>';
+    w.addEventListener('click', e => { if (e.target === w) tlpImClose(); }); document.body.appendChild(w); }
+  w.style.display = 'flex'; document.body.style.overflow = 'hidden';
+  const call = b => tlpImCall(Object.assign({ key }, b));
+  LK.open(l, { el: document.getElementById('im-sheet-card'), me: (tlpIm.me && tlpIm.me.name) || '', team: tlpIm.team || [], canAssign: !!(tlpIm.me && tlpIm.me.seeAll),
+    toast: m => showNotification(m, /not|fail|could/i.test(m) ? 'error' : 'success'), close: tlpImClose, quote: x => { tlpImClose(); tlpImQuote(x.id); },
+    onChange: x => { Object.assign(l, x); tlpImRender(); },
+    api: { kit: (i, p) => call({ action: 'myLeadKit', id: i, product: p || '' }), shared: (i, k, p) => call({ action: 'myLeadShared', id: i, kind: k, product: p || '' }),
+      junk: i => call({ action: 'myLeadJunk', id: i }), update: (i, f) => call({ action: 'myLeadUpdate', id: i, fields: f }), search: q => call({ action: 'myProdSearch', q }) } });
+}
+function tlpImClose() { const w = document.getElementById('im-sheet'); if (w) w.style.display = 'none'; document.body.style.overflow = ''; }
+async function tlpImSave(id, fields) {
+  const key = localStorage.getItem('tlp_hubkey'); const l = tlpIm.leads.find(x => String(x.id) === String(id)); if (l) Object.assign(l, fields);
+  try { const r = await tlpImCall({ action: 'myLeadUpdate', key, id, fields }); showNotification(r.ok ? 'Saved' : (r.msg || 'Not saved'), r.ok ? 'success' : 'error'); }
+  catch (e) { showNotification('Not saved — no connection', 'error'); }
+  tlpImRender();
+}
+function tlpImQuote(id) {
+  const l = tlpIm.leads.find(x => String(x.id) === String(id)); if (!l) return;
+  tlpLeadToQuote({ id: 'local-im-' + l.id, company: l.company, name: l.name, phone: l.mobile, email: l.email, address: [l.city, l.state].filter(Boolean).join(', '),
+    requirement: (l.product || '') + (l.message ? ' — ' + String(l.message).slice(0, 200) : '') });
+  if (['New', 'Contacted', 'Follow-up'].indexOf(l.status) >= 0) tlpImSave(id, { status: 'Quoted' });
+}
 </script>
 </body>
 </html>
