@@ -167,10 +167,10 @@ function handle_(p, isPost) {
         case 'sell': res = sell_(p.id, +p.qty || 1, p.note || '', by); break;
         case 'reserve': res = reserve_(p.id, !!p.on, p.name || '', by); break;
         case 'deleteItem': if (!admin) throw new Error('Admins only'); res = deleteItem_(p.id, by); break;
-        case 'matchItem': if (!admin) throw new Error('Only an admin confirms which machine this is'); res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by); break;
-        case 'unmatchItem': if (!admin) throw new Error('Admins only'); res = matchItem_(p.id, '', '', by); break;
-        case 'saveVariant': if (!admin) throw new Error('Only an admin adds a variant'); res = saveVariant_(p.variant || {}, by); break;
-        case 'mergeItems': if (!admin) throw new Error('Admins only'); res = mergeItems_(p.keepId, p.dropId, by); break;
+        case 'matchItem': res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by, me); break;
+        case 'unmatchItem': res = matchItem_(p.id, '', '', by, me); break;
+        case 'saveVariant': if (!canConfirmAny_(me)) throw new Error('Only an admin or a branch in-charge adds a variant'); res = saveVariant_(p.variant || {}, by); break;
+        case 'mergeItems': res = mergeItems_(p.keepId, p.dropId, by, me); break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'savePurchase': if (!cost) throw new Error('Your login cannot see buy prices'); res = savePurchase_(p.rec || {}, p.photos || [], by); break;
@@ -332,8 +332,17 @@ function byKey_(key) {
     lines: Object.keys(lines).map(k => lines[k]), unconfirmed: unconfirmed };
 }
 
-function matchItem_(id, catalogKey, catalogName, by) {
+// An admin may confirm any machine. A branch in-charge may confirm the machines at their own branch.
+function canConfirmAny_(me) { return !!(me && (me.role === 'admin' || me.location)); }
+function canConfirm_(me, item) {
+  if (!me) return false;
+  if (me.role === 'admin') return true;
+  return !!(me.location && item && String(item.locationId || '') === String(me.location));
+}
+
+function matchItem_(id, catalogKey, catalogName, by, me) {
   const r = findItem_(id), it = toItem_(r);
+  if (!canConfirm_(me, it)) throw new Error('You can confirm only the machines at your own branch.');
   it.catalogKey = String(catalogKey || '').trim().toLowerCase();
   it.catalogName = String(catalogName || '');
   it.matchStatus = it.catalogKey ? 'ok' : 'check';
@@ -368,10 +377,11 @@ function saveVariant_(v, by) {
 }
 
 // Two people added the same machine. Keep one row, add the other's quantity to it, drop the second.
-function mergeItems_(keepId, dropId, by) {
+function mergeItems_(keepId, dropId, by, me) {
   if (!keepId || !dropId || keepId === dropId) throw new Error('Pick two different machines.');
   const kr = findItem_(keepId), keep = toItem_(kr);
   const dr = findItem_(dropId), drop = toItem_(dr);
+  if (!canConfirm_(me, keep) || !canConfirm_(me, drop)) throw new Error('You can merge only the machines at your own branch.');
   if (keep.locationId !== drop.locationId) throw new Error('These two are at different branches. Move one first.');
   keep.qty = keep.qty + drop.qty;
   if (!keep.serial && drop.serial) keep.serial = drop.serial;

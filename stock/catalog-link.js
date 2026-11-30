@@ -67,7 +67,11 @@ function catVariantChip(item) {
   return `<span class="vchip${catKnownVariant(item.catalogKey, d.label, d.mine) ? '' : ' nw'}">${esc(d.label.toLowerCase())} ${esc(d.mine)}</span>`;
 }
 function catNeedsCheck(i) { return live(i) && (i.matchStatus || (i.catalogKey ? 'ok' : 'check')) !== 'ok'; }
-function catToConfirm() { return S.items.filter(catNeedsCheck); }
+// An admin sees every machine waiting. A branch in-charge sees their own branch's.
+function catMyBranch() { return (CFG.user && CFG.user.location) || ''; }
+function catCanConfirm() { return isAdmin() || !!catMyBranch(); }
+function catCanConfirmItem(i) { return isAdmin() || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())); }
+function catToConfirm() { return S.items.filter(i => catNeedsCheck(i) && catCanConfirmItem(i)); }
 
 /* ---- the step while adding: which machine is this? ---- */
 function catPickHTML() {
@@ -113,7 +117,7 @@ function confirmV(v) {
       <div class="muted">${list.length} waiting</div>
     </div>
     <h2 style="margin:0 0 4px">Machines to confirm</h2>
-    <p class="muted" style="margin:0 0 12px;font-size:13.5px">Every one of these already counts in stock. Confirming only ties it to the catalogue, so quotes can trust it.</p>
+    <p class="muted" style="margin:0 0 12px;font-size:13.5px">Every one of these already counts in stock. Confirming only ties it to the catalogue, so quotes can trust it.${isAdmin()?'':' You are seeing the machines at your own branch.'}</p>
     ${list.length ? list.map(i => confirmCard(i)).join('') : `<div class="empty">Nothing waiting. Every machine is tied to the catalogue.</div>`}`;
 }
 function confirmCard(i) {
@@ -155,7 +159,7 @@ async function catPick(key, fromItemId) {
   const diff = catSpecDiff(e, specs);
   if (diff.length) {
     const d = diff[0];
-    if (!catKnownVariant(key, d.label, d.mine) && isAdmin()) {
+    if (!catKnownVariant(key, d.label, d.mine) && catCanConfirm()) {
       await act('saveVariant', { variant: { familyKey: key, label: d.label, value: d.mine, name: e.name, category: e.category } }, 'Variant saved: ' + d.label + ' ' + d.mine);
       CATL.variants.push({ familyKey: key, label: d.label, value: d.mine, name: e.name, category: e.category });
       lsSet('tlp_catalogue', JSON.stringify({ list: CATL.list, variants: CATL.variants, rules: CATL.rules, at: CATL.at }));
