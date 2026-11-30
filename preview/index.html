@@ -6826,6 +6826,7 @@ async function clickSyncButton() {
                     <div class="flex-1 bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[8.5px] font-extrabold text-slate-400 tracking-wider">MARGIN</p><p class="text-[13px] font-bold text-emerald-700 mt-0.5">${price && cost ? Math.round((price - cost) / cost * 100) + '%' : '—'}</p></div>` : ''}
                     <div class="flex-1 bg-slate-50 rounded-lg px-2.5 py-2"><p class="text-[8.5px] font-extrabold text-slate-400 tracking-wider">IN STOCK</p><p class="text-[13px] font-bold text-[#0b1f3a] mt-0.5">${stock}</p></div>
                 </div>
+                <div id="floor-${e(p.id)}" class="mt-3"></div>
             </div>
 
             ${rng && tlpCanCost() ? `<div class="bg-[#0b1f3a] rounded-2xl p-4 text-white">
@@ -6865,6 +6866,7 @@ async function clickSyncButton() {
                 <button type="button" onclick="viewProductSpecs('${e(p.id)}')" class="bg-white border border-slate-300 text-slate-600 rounded-xl py-3 text-[11.5px] font-bold">Catalog</button>
             </div>
         </div>`;
+        if (typeof tlpFloorInto === 'function') tlpFloorInto('floor-' + p.id, p);
     }
     const tlpRangePos = (price, r) => { const span = Math.max(1, r.high - r.low); return Math.max(2, Math.min(96, Math.round(18 + ((price - r.low) / span) * 52))); };
     function tlpPriceWhen(p) { const r = tlpPriceRow(p); return r && r.updated_at ? ' · changed ' + new Date(r.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (r.created_by_name ? ' by ' + tlpE(r.created_by_name) : '') : ''; }
@@ -7165,6 +7167,217 @@ async function clickSyncButton() {
         tlpInstallPricesBase();
         if (tlpCan('prices')) tlpLoadPrices(true);
     };
+/* ================= THE TIE TO THE STOCK APP =================
+   The catalog's row numbers change every time it loads, so stock is tied to a
+   machine by one key: category + name in lower case — the same key the price
+   list uses. This file keeps the shared Catalog tab fresh and reads the floor. */
+
+// TLP_STOCK_API is declared in the leads module — one address for the whole app.
+function tlpCatKey(category, name) {
+    return (String(category || '') + '|' + String(name || '')).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+let tlpVariants = [], tlpSpecRules = {}, tlpVariantsAt = 0;
+
+// The stock app signs in with the same token this app uses, because both read one Users tab.
+async function tlpStockGet(action, extra) {
+    const token = localStorage.getItem('tlp_session_token') || '';
+    const url = TLP_STOCK_API + '?' + new URLSearchParams({ action: action, session: token, ...(extra || {}) });
+    const r = await fetch(url, { redirect: 'follow' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Stock app did not answer');
+    return j.data;
+}
+
+// ---------- keeping the shared list fresh ----------
+// Written whenever this app loads the catalog, so the people adding stock always
+// match against today's machines. Quiet: nobody is told, nothing is blocked.
+async function tlpCatPush() {
+    try {
+        if (!Array.isArray(products) || !products.length) return;
+        if (!(tlpCan('admin') || (tlpUser && tlpUser.role === 'admin'))) return;
+        const items = products.map(p => ({
+            name: p.name, category: p.category || '', subcategory: p.subcategory || '',
+            specs: (p.specs && typeof p.specs === 'object') ? p.specs : {}
+        })).filter(p => p.name);
+        if (!items.length) return;
+        const stamp = items.length + ':' + items.map(p => tlpCatKey(p.category, p.name)).join('|');
+        let hash = 0;
+        for (let i = 0; i < stamp.length; i++) { hash = ((hash << 5) - hash + stamp.charCodeAt(i)) | 0; }
+        const mark = String(hash) + ':' + Math.floor(Date.now() / 86400000);
+        if (localStorage.getItem('tlp_catalog_pushed') === mark) return;
+        const r = await tlpApi({ action: 'catalog_snapshot', items: items });
+        if (!r.error) localStorage.setItem('tlp_catalog_pushed', mark);
+    } catch (e) {}
+}
+
+async function tlpLoadVariants(force) {
+    if (!force && tlpVariantsAt && Date.now() - tlpVariantsAt < 300000) return;
+    try {
+        const [v, r] = await Promise.all([
+            tlpApi({ action: 'db', table: 'variants' }),
+            tlpApi({ action: 'db', table: 'spec_rules' })
+        ]);
+        if (!v.error && Array.isArray(v.data)) tlpVariants = v.data;
+        if (!r.error && Array.isArray(r.data)) {
+            tlpSpecRules = {};
+            r.data.forEach(row => {
+                const c = String(row.category || '').trim();
+                if (c) tlpSpecRules[c] = String(row.labels || '').split(',').map(s => s.trim()).filter(Boolean);
+            });
+        }
+        tlpVariantsAt = Date.now();
+    } catch (e) {}
+}
+
+// ---------- what is on the floor for one machine ----------
+const tlpFloorSeen = {};
+async function tlpFloor(p, force) {
+    const key = tlpCatKey(p.category, p.name);
+    if (!force && tlpFloorSeen[key] !== undefined) return tlpFloorSeen[key];
+    try {
+        const d = await tlpStockGet('byKey', { key: key });
+        tlpFloorSeen[key] = d || null;
+    } catch (e) { tlpFloorSeen[key] = { error: String(e && e.message || e) }; }
+    return tlpFloorSeen[key];
+}
+
+// Asked-for values come from the catalog machine itself; the floor lines carry their own.
+function tlpFloorLines(p, d) {
+    const want = {};
+    Object.keys((p && p.specs) || {}).forEach(k => { want[k.trim().toLowerCase()] = String(p.specs[k] || '').trim(); });
+    return (d.lines || []).map(L => {
+        const diff = (L.specs || []).filter(s => s.value && want[s.label.trim().toLowerCase()]
+            && s.value.trim().toLowerCase() !== want[s.label.trim().toLowerCase()].trim().toLowerCase())
+            .map(s => ({ label: s.label, floor: s.value, asked: want[s.label.trim().toLowerCase()] }));
+        return { line: L, diff: diff };
+    }).sort((a, b) => a.diff.length - b.diff.length);
+}
+
+// One honest block: exactly this machine, a variant that is not the same, or nothing.
+function tlpFloorHTML(p, d) {
+    if (!d) return '';
+    if (d.error) return `<p class="text-[10px] text-slate-400">Stock app not reachable right now.</p>`;
+    const rows = tlpFloorLines(p, d);
+    const bits = [];
+    rows.forEach(r => {
+        const L = r.line, where = Object.keys(L.byLocation || {}).map(k => tlpE(k) + ' ' + L.byLocation[k]).join(' · ');
+        if (!r.diff.length) {
+            bits.push(`<div class="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-2.5 py-2">
+                <p class="text-[10px] font-black text-emerald-800">EXACTLY THIS MACHINE</p>
+                <p class="text-[11px] text-slate-800 mt-0.5">${where || 'in stock'} · <b class="text-emerald-700">${L.free} free</b></p></div>`);
+        } else {
+            const d0 = r.diff[0];
+            bits.push(`<div class="rounded-lg border-l-4 border-amber-500 bg-amber-50 px-2.5 py-2">
+                <p class="text-[10px] font-black text-amber-800">NOT THE SAME &mdash; ${tlpE(d0.label.toUpperCase())} ${tlpE(d0.floor)} VS ${tlpE(d0.asked)}</p>
+                <p class="text-[11px] text-slate-800 mt-0.5">${where || 'in stock'} · <b>${L.free} free</b></p>
+                <p class="text-[9.5px] text-amber-900 mt-1">Offer it only if the customer can use it, and write the ${tlpE(d0.label.toLowerCase())} in the quote.</p></div>`);
+        }
+    });
+    if (d.unconfirmed) bits.push(`<div class="rounded-lg border-l-4 border-slate-300 bg-slate-50 px-2.5 py-2">
+        <p class="text-[10px] font-black text-slate-600">NOT CONFIRMED YET</p>
+        <p class="text-[11px] text-slate-700 mt-0.5">${d.unconfirmed} similar machine${d.unconfirmed > 1 ? 's' : ''} on the floor, waiting for the office to confirm the model.</p></div>`);
+    if (!bits.length) return `<p class="text-[10.5px] text-slate-500">Not on the floor right now.</p>`;
+    return `<div class="space-y-1.5">${bits.join('')}</div>`;
+}
+
+// Drops the block into any element, once the answer is back.
+async function tlpFloorInto(elId, p) {
+    const el = document.getElementById(elId); if (!el) return;
+    el.innerHTML = '<span class="text-[10px] text-slate-400">Checking the floor…</span>';
+    const d = await tlpFloor(p);
+    const again = document.getElementById(elId); if (!again) return;
+    again.innerHTML = tlpFloorHTML(p, d);
+}
+
+// ---------- which specs decide a variant (admin) ----------
+function tlpSpecRulesHTML() {
+    const cats = [...new Set(products.map(p => p.category).filter(Boolean))].sort();
+    if (!cats.length) return '<p class="text-sm text-slate-500">The catalog has not loaded yet.</p>';
+    return `<p class="text-[11px] text-slate-600 mb-3 leading-relaxed">Two machines of one family are different machines to sell only when one of these specs differs &mdash; for a lathe, the spindle bore. Everything else (paint, motor make, starter) stays a detail. The stock app uses this list when someone adds a machine.</p>
+    <div class="space-y-2">${cats.map(c => {
+        const v = (tlpSpecRules[c] || []).join(', ');
+        return `<div class="flex items-center gap-2">
+            <span class="w-32 shrink-0 text-xs font-bold text-slate-700 truncate">${tlpE(c)}</span>
+            <input id="sr-${tlpE(c).replace(/[^A-Za-z0-9]/g, '')}" value="${tlpE(v)}" placeholder="e.g. Swing, Centre distance, Spindle bore"
+                class="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1.5 text-xs">
+        </div>`;
+    }).join('')}</div>
+    <button type="button" onclick="tlpSaveSpecRules()" class="mt-3 bg-slate-900 text-white rounded-lg px-4 py-2 text-xs font-bold">Save the deciding specs</button>`;
+}
+async function tlpSaveSpecRules() {
+    const cats = [...new Set(products.map(p => p.category).filter(Boolean))].sort();
+    let saved = 0;
+    for (const c of cats) {
+        const el = document.getElementById('sr-' + c.replace(/[^A-Za-z0-9]/g, ''));
+        if (!el) continue;
+        const labels = el.value.split(',').map(s => s.trim()).filter(Boolean).join(', ');
+        const had = (tlpSpecRules[c] || []).join(', ');
+        if (labels === had) continue;
+        const existing = tlpVariantsRuleRow(c);
+        const payload = { category: c, labels: labels, updated_by_name: (tlpUser && (tlpUser.full_name || tlpUser.email)) || '', updated_at: new Date().toISOString() };
+        const r = existing
+            ? await tlpApi({ action: 'db', table: 'spec_rules', op: 'update', filters: [['id', existing.id]], payload: payload })
+            : await tlpApi({ action: 'db', table: 'spec_rules', op: 'insert', payload: { id: 'sr' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...payload } });
+        if (r.error) { showNotification(r.error.message, 'error'); return; }
+        saved++;
+    }
+    tlpSpecRulesRows = null;
+    await tlpLoadVariants(true);
+    showNotification(saved ? 'Saved for ' + saved + ' categor' + (saved > 1 ? 'ies' : 'y') : 'Nothing changed', 'success');
+    const box = document.getElementById('spec-rules'); if (box) box.innerHTML = tlpSpecRulesHTML();
+}
+let tlpSpecRulesRows = null;
+function tlpVariantsRuleRow(category) {
+    if (!tlpSpecRulesRows) return null;
+    return tlpSpecRulesRows.find(r => String(r.category || '').trim() === category) || null;
+}
+async function tlpLoadSpecRuleRows() {
+    const r = await tlpApi({ action: 'db', table: 'spec_rules' });
+    tlpSpecRulesRows = (!r.error && Array.isArray(r.data)) ? r.data : [];
+}
+
+const tlpInstallStockLinkBase = tlpInstallSalesUi;
+tlpInstallSalesUi = function () {
+    tlpInstallStockLinkBase();
+    tlpLoadVariants(false);
+    tlpLoadSpecRuleRows();
+    setTimeout(tlpCatPush, 4000);
+};
+
+// The panel lives in Admin, under the product database, because it belongs to the catalog.
+function tlpSpecRulesPanel() {
+    const tab = document.getElementById('tab-admin'); if (!tab) return;
+    let card = document.getElementById('spec-rules-card');
+    if (!card) {
+        card = document.createElement('div');
+        card.id = 'spec-rules-card';
+        card.className = 'bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-md';
+        card.innerHTML = `<div class="flex items-center gap-2.5 mb-3">
+                <div class="bg-slate-100 text-slate-700 p-2.5 rounded-xl"><i data-lucide="git-compare" class="w-5 h-5"></i></div>
+                <h2 class="font-bold text-sm sm:text-base text-slate-800">What makes a machine a different variant</h2>
+            </div><div id="spec-rules"></div>`;
+        tab.appendChild(card);
+    }
+    const box = document.getElementById('spec-rules');
+    if (box) box.innerHTML = tlpSpecRulesHTML();
+    if (window.lucide && lucide.createIcons) lucide.createIcons();
+}
+const tlpRenderAdminStockBase = tlpRenderAdmin;
+tlpRenderAdmin = function () {
+    tlpRenderAdminStockBase();
+    if (typeof tlpCan === 'function' && !tlpCan('admin')) return;
+    tlpLoadVariants(false).then(tlpSpecRulesPanel);
+};
+
+// The panel is drawn again whenever Admin is opened, because the catalog may have
+// finished loading since the last time.
+if (typeof showTab === 'function') {
+    const tlpShowTabStockBase = showTab;
+    showTab = function (t) {
+        tlpShowTabStockBase(t);
+        if (t === 'admin' && typeof tlpCan === 'function' && tlpCan('admin')) setTimeout(tlpSpecRulesPanel, 50);
+    };
+}
     window.addEventListener('load', async function () {
         try {
             const { data: { session }, error: sessionError } = await dataClient.auth.getSession();
