@@ -305,7 +305,9 @@ const CFG={api:lsGet('tlp_api')||'',session:lsGet('tlp_sess')||'',user:null};try
   if(u.searchParams.get('q'))window._startQ=u.searchParams.get('q');
   if(ch)history.replaceState(null,'',u.pathname+u.search+u.hash);
 }catch(e){}})();
-function myLoc(){return lsGet('tlp_myloc')||''}
+function myBranch(){if(MODE!=='sheet')return '';if(S.loaded)return S.branch||'';const u=CFG.user;return !u||u.role==='admin'||u.allBranches?'':(u.location||'-none-')}
+function myLoc(){const b=myBranch();return b&&b!=='-none-'?b:(b?'':lsGet('tlp_myloc')||'')}
+function branchOptions(sel,blank){const b=myBranch();if(!b)return locOptions(sel,blank);const l=locById(b);return l?`<option value="${esc(l.id)}" selected>${esc(l.name)}</option>`:`<option value="">No branch set — ask admin</option>`}
 
 /* ================= state ================= */
 let MODE=null; // 'claude' (hosted in Claude, live db) | 'sheet' (your Google Sheet via Apps Script) | 'none'
@@ -469,7 +471,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -557,7 +559,7 @@ function tabsHTML(){
 }
 function render(){
   tabsHTML();
-  const ml=locById(myLoc());$('#locName').textContent=ml?ml.name:'I’m at…';
+  const ml=locById(myLoc());$('#locName').textContent=myBranch()?(ml?'🔒 '+ml.name:'🔒 No branch'):ml?ml.name:'I’m at…';
   if(ui.view==='snap'&&(snap.active||inv.active||sale.active))return;
   if(ui.view==='buy'&&pl.active)return;
   const ae=document.activeElement;if(ae&&['askQ','bq'].includes(ae.id))return;
@@ -582,6 +584,7 @@ function homeV(v){
   const byLoc={};L.forEach(i=>{byLoc[i.locationId]=(byLoc[i.locationId]||0)+q(i)});const maxL=Math.max(1,...Object.values(byLoc));
   const byCat={};L.forEach(i=>{const c=i.category||'Other';byCat[c]=(byCat[c]||0)+q(i)});const maxC=Math.max(1,...Object.values(byCat));
   const recent=[...S.items].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,5);
+  const brNote=myBranch()==='-none-'?`<div class="card" style="border-left:4px solid var(--red)"><b>No branch set for your login</b><div class="muted">Ask your admin to choose your branch in ⚙ → Users. Until then you can’t see any stock.</div></div>`:myBranch()?`<div class="muted" style="margin:0 2px 10px">🔒 Showing <b>${esc(locNm(myBranch()))}</b> only. Other branches are visible to admins.</div>`:'';
   const sv=canCost()?buyTable().reduce((a,b)=>a+b.stockValue,0):0;
   const toCheck=catToConfirm();
   v.innerHTML=`
@@ -589,7 +592,7 @@ function homeV(v){
     <div style="flex:1;min-width:0"><b style="color:#6b3e00">${toCheck.length} machine${toCheck.length>1?'s':''} to confirm</b>
     <div class="muted" style="font-size:12.5px;margin-top:2px;color:#6b3e00">Counted in stock already. Tie them to the catalogue so quotes can trust them.</div></div>
     <span style="color:#6b3e00;font-size:18px">›</span></button>`:''}
-  <div class="stats">
+  ${brNote}<div class="stats">
     <div class="stat hero"><div class="v num">${units}</div><div class="l">Machines in stock</div></div>
     <div class="stat"><div class="v num">${free}</div><div class="l">Free to sell</div></div>
     <div class="stat"><div class="v num">${groups}</div><div class="l">Machine groups</div></div>
@@ -678,7 +681,7 @@ function machineHTML(){
     <div class="fld"><span>Key specs</span><div>${f.specs.map((s,ix)=>`<div class="spec"><input class="inp" data-si="${ix}" data-sk="label" value="${esc(s.label)}" placeholder="Label"><input class="inp" data-si="${ix}" data-sk="value" value="${esc(s.value)}" placeholder="Value"><button data-rmspec="${ix}" aria-label="Remove">×</button></div>`).join('')}</div><button class="btn soft" id="addSpec" style="padding:8px 12px;font-size:14px">＋ Add spec</button></div>
   </div>
   <div class="card">
-    <label class="fld"><span>Location</span><select class="sel" data-f="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Location</span><select class="sel" data-f="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
     <div class="grid2"><div class="fld"><span>Quantity</span><div class="stepper"><button id="qm">−</button><input id="qv" inputmode="numeric" value="${esc(f.qty)}"><button id="qp">+</button></div></div>
     <label class="fld"><span>Status</span><select class="sel" data-f="status">${STATUS.filter(s=>s!=='Sold').map(s=>`<option ${s===f.status?'selected':''}>${esc(s)}</option>`).join('')}</select></label></div>
     <div class="fld"><span>Notes</span><div class="row"><input class="inp" data-f="notes" value="${esc(f.notes)}" placeholder="Bay no., accessories, paint colour…">${micBtn('snapNotes')}</div></div>
@@ -708,7 +711,7 @@ function invHTML(){
     <label class="fld"><span>Supplier</span><input class="inp" data-if="supplier" value="${esc(f.supplier)}"></label>
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-if="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-if="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Supplier GSTIN</span><input class="inp" data-if="gstin" value="${esc(f.gstin)}" style="text-transform:uppercase"></label>
-    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
   </div>
   <div class="h">Items <button id="addLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>`<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-li="${ix}" data-lk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -842,7 +845,7 @@ function actionSheet(a){
     <button class="btn block" id="doEdit">Save changes</button>${back}`);
 }
 function locSheet(id){const l=id?locById(id):null;openSheet(`<div class="sh-t">${l?'Edit location':'Add location'}</div><div class="sh-s">Shows on every phone.</div><label class="fld"><span>Name</span><input class="inp" id="lN" value="${esc(l?.name||'')}" placeholder="e.g. Dankuni Warehouse"></label><div class="grid2"><label class="fld"><span>Type</span><select class="sel" id="lK"><option value="showroom" ${l?.kind!=='warehouse'?'selected':''}>Showroom</option><option value="warehouse" ${l?.kind==='warehouse'?'selected':''}>Warehouse</option></select></label><label class="fld"><span>City</span><input class="inp" id="lC" value="${esc(l?.city||'')}"></label></div><button class="btn block" id="saveLoc" data-id="${esc(id||'')}">Save</button>${l?`<button class="btn ghost block" style="margin-top:8px;color:var(--red)" id="delLoc" data-id="${esc(id)}">Delete location</button>`:''}`)}
-function pickMyLoc(){openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
+function pickMyLoc(){if(myBranch()){toast(myBranch()==='-none-'?'Your admin has not set your branch yet':'You work at '+locNm(myBranch())+' — only an admin can change this');return}openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
 function openSettings(){
   if(MODE==='claude'){openSheet(`<div class="sh-t">About this app</div><div class="sh-s">Running inside Claude — stock is shared live with everyone you share this page with.</div>
     <div class="card"><dl class="kv" style="margin:0"><dt>Your access</dt><dd>${K.canEdit?'Admin (sees buy prices)':K.canWrite?'Staff (can change stock)':'View only'}</dd><dt>AI photo reading</dt><dd>${K.sample===null?'Not available here':K.aiImages===false?'Not in this app view':'Ready'}</dd></dl></div>
@@ -1085,7 +1088,7 @@ function saleHTML(){
   <div class="card">
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-sf="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-sf="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Billed by (our company)</span><input class="inp" data-sf="seller" value="${esc(f.seller)}" placeholder="Pathak Industries Kol / Pathak Engineers…"></label>
-    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${locOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
   </div>
   <div class="h">Items sold <button id="addSLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>{const av=l.group?stockAt(l.group,f.locationId):0,mg=margin(l);return `<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-sli="${ix}" data-slk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmsline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -1380,7 +1383,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.cost&&u.role!=='admin'?' · sees buy prices':''}${u.location?' · '+esc(shortLoc(u.location)):''}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.cost&&u.role!=='admin'?' · sees buy prices':''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1392,14 +1395,16 @@ function userForm(u){
   ${n?`<label class="fld"><span>Email</span><input class="inp" id="uEmail" type="email" autocapitalize="off"></label>`:`<input type="hidden" id="uEmail" value="${esc(u.email)}">`}
   <label class="fld"><span>Name</span><input class="inp" id="uName" value="${esc(u.name||'')}" placeholder="e.g. Ravi Kumar"></label>
   <div class="grid2"><label class="fld"><span>Role</span><select class="sel" id="uRole"><option value="staff" ${u.role==='staff'?'selected':''}>Staff</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>${USERS_LINKED?'':`<option value="viewer" ${u.role==='viewer'?'selected':''}>View only</option>`}</select></label>
-  <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','Any')}</select></label></div>
+  <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
+  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, purchase bills &amp; price lists</label>
   ${n?'':`<label class="chk" style="margin-bottom:12px"><input type="checkbox" id="uActive" ${u.active||u.pending||u.noStock?'checked':''}> ${u.pending?'Approve this account':'Account active (untick to block sign-in)'}</label>`}
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,cost:$('#uCost').checked,active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
+  if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
 }
 function showTemp(email,pw,users){
