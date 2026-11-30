@@ -127,8 +127,9 @@ function handle_(p, isPost) {
     if (a === 'changePassword') return out_(changePw_(me, String(p.old || ''), String(p.password || '')), cb);
     if (me.mustChange) return out_({ ok: false, error: 'CHANGE_PASSWORD' }, cb);
     if (a === 'me') return out_({ ok: true, user: pub_(me) }, cb);
-    if (a === 'myLocation') { if (p.location) P.setProperty('LOC_' + me.email, String(p.location)); return out_({ ok: true }, cb); }
     const admin = me.role === 'admin', viewer = me.role === 'viewer', cost = admin || !!me.cost;
+    const br = (admin || me.allBranches) ? '' : (me.location || '-none-');   // '' = sees every branch
+    if (a === 'myLocation') { if (!br && p.location) P.setProperty('LOC_' + me.email, String(p.location)); return out_({ ok: true, location: br || String(p.location || '') }, cb); }
     if (a === 'users') { if (!admin) return out_({ ok: false, error: 'Admins only' }, cb); return out_({ ok: true, linked: linked_(), users: allUsers_().map(pub_) }, cb); }
     if (a === 'saveUser' || a === 'resetPassword') {
       if (!admin) return out_({ ok: false, error: 'Admins only' }, cb);
@@ -141,9 +142,9 @@ function handle_(p, isPost) {
     }
     if (!isPost) {
       if (a === 'ver') return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb);
-      if (a === 'all') return out_({ ok: true, data: state_(cost) }, cb);
+      if (a === 'all') return out_({ ok: true, data: state_(cost, br) }, cb);
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
-      if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', p.location || '') }, cb);
+      if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', br || p.location || '') }, cb);
       if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
       if (a === 'byKey') return out_({ ok: true, data: byKey_(String(p.key || '')) }, cb);
       return out_({ ok: false, error: 'Unknown action' }, cb);
@@ -159,6 +160,7 @@ function handle_(p, isPost) {
     try {
       const by = String(me.name || me.email).slice(0, 40);
       let res = {};
+      if (br) guardBranch_(a, p, br);
       switch (a) {
         case 'addItem': res = addItem_(p.item || {}, p.photos || [], by); break;
         case 'adjust': res = adjust_(p.id, +p.delta || 0, by, p.photos); break;
@@ -183,7 +185,7 @@ function handle_(p, isPost) {
       }
       bump_();
       SpreadsheetApp.flush();
-      return out_({ ok: true, res: res, data: state_(cost) });
+      return out_({ ok: true, res: res, data: state_(cost, br) });
     } finally { lock.releaseLock(); }
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) }, cb);
@@ -227,13 +229,23 @@ function log_(o) {
   const rec = Object.assign({ at: Date.now() }, o, { fromName: o.from ? locName_(o.from) : '', toName: o.to ? locName_(o.to) : '' });
   sh.appendRow(LOG_COLS.map(c => rec[c] === undefined ? '' : rec[c]));
 }
-function state_(admin) {
-  const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_);
-  const lg = rows_(SH_LOG, LOG_COLS).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
-  const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0' };
-  st.sales = sales_(); st.clients = clients_();
-  if (admin) { st.purchases = purchases_(); st.priceLists = priceLists_(); }
+function state_(admin, br) {
+  const mine = x => !br || String(x.locationId || '') === br;
+  const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
+  const lg = rows_(SH_LOG, LOG_COLS).filter(r => !br || String(r.from) === br || String(r.to) === br).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
+  const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '' };
+  st.sales = sales_().filter(mine);
+  const ck = {}; st.sales.forEach(x => ck[x.clientKey] = 1);
+  st.clients = clients_().filter(c => !br || ck[c.key]);
+  if (admin) { st.purchases = purchases_().filter(mine); st.priceLists = priceLists_(); }
   return st;
+}
+/* branch-locked staff: may only add to, change or move stock out of their own branch */
+function guardBranch_(a, p, br) {
+  const no = () => { throw new Error('You can only change stock at your own branch'); };
+  if (a === 'addItem') { p.item = p.item || {}; p.item.locationId = br; return; }
+  if (a === 'savePurchase' || a === 'saveSale') { p.rec = p.rec || {}; p.rec.locationId = br; return; }
+  if (['adjust','updateItem','move','sell','reserve'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
 }
 function groupOf_(i) { return i.group || [i.type, i.size].filter(Boolean).join(' · ') || i.name || 'Ungrouped'; }
 function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
@@ -699,14 +711,14 @@ function userFrom_(raw) {
     const admin = String(raw.role || '').toLowerCase() === 'admin';
     return { id: String(raw.id || ''), email: norm_(raw.email), name: raw.full_name || raw.email, role: admin ? 'admin' : 'staff', cost: admin || tru_(raw.can_view_cost),
       active: tru_(raw.approved) && (admin || hasStock_(raw.access)), pending: !tru_(raw.approved), noStock: tru_(raw.approved) && !admin && !hasStock_(raw.access),
-      location: P.getProperty('LOC_' + norm_(raw.email)) || '', mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
+      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
       _salt: raw.salt, _hash: raw.password_hash, _raw: raw };
   }
   return { id: norm_(raw.email), email: norm_(raw.email), name: raw.name || raw.email, role: raw.role || 'staff', cost: raw.role === 'admin', active: tru_(raw.active),
     pending: !tru_(raw.active) && P.getProperty('PEND_' + norm_(raw.email)) === '1',
-    location: raw.location || '', mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
+    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
 }
-function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
+function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
 function allUsers_() { return linked_() ? appUsers_().rows.map(userFrom_) : rows_(SH_USR, USR_COLS).map(userFrom_); }
 function findUser_(email) { const e = norm_(email); return e ? allUsers_().find(u => u.email === e) || null : null; }
 /* hashing: linked mode uses the dashboard's exact scheme so passwords match in both apps */
@@ -731,6 +743,7 @@ function upsertUser_(u, newTempPassword) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email');
   const ex = findUser_(email), now = Date.now();
   if (u.location !== undefined) { if (u.location) P.setProperty('LOC_' + email, u.location); else P.deleteProperty('LOC_' + email); }
+  if (u.allBranches !== undefined) { if (u.allBranches === true || u.allBranches === 'true') P.setProperty('ALLB_' + email, '1'); else P.deleteProperty('ALLB_' + email); }
   if (linked_()) {
     const t = appUsers_();
     if (!ex) {
