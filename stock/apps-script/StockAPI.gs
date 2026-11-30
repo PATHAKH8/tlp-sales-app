@@ -36,7 +36,9 @@ const ROLES = ['admin','staff','viewer'];
 const SH_SINV = 'Sales_Invoices', SH_SAL = 'Sales', SH_CLI = 'Clients';
 const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn','qty','unit','rate','amount','gst','landedPerUnit','locationName'];
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
-  'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt'];
+  'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
+  // the tie to the Quote Maker catalog. catalogKey is "category|name" in lower case, the same key the price list uses.
+  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt'];
 const LOC_COLS = ['id','name','kind','city','createdAt'];
 const LOG_COLS = ['at','by','action','itemId','itemName','qty','from','to','note','fromName','toName'];
 const CATS = ["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -142,6 +144,8 @@ function handle_(p, isPost) {
       if (a === 'all') return out_({ ok: true, data: state_(cost) }, cb);
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
       if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', p.location || '') }, cb);
+      if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
+      if (a === 'byKey') return out_({ ok: true, data: byKey_(String(p.key || '')) }, cb);
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
     if (viewer) return out_({ ok: false, error: 'Your account is view-only' });
@@ -163,6 +167,10 @@ function handle_(p, isPost) {
         case 'sell': res = sell_(p.id, +p.qty || 1, p.note || '', by); break;
         case 'reserve': res = reserve_(p.id, !!p.on, p.name || '', by); break;
         case 'deleteItem': if (!admin) throw new Error('Admins only'); res = deleteItem_(p.id, by); break;
+        case 'matchItem': if (!admin) throw new Error('Only an admin confirms which machine this is'); res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by); break;
+        case 'unmatchItem': if (!admin) throw new Error('Admins only'); res = matchItem_(p.id, '', '', by); break;
+        case 'saveVariant': if (!admin) throw new Error('Only an admin adds a variant'); res = saveVariant_(p.variant || {}, by); break;
+        case 'mergeItems': if (!admin) throw new Error('Admins only'); res = mergeItems_(p.keepId, p.dropId, by); break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'savePurchase': if (!cost) throw new Error('Your login cannot see buy prices'); res = savePurchase_(p.rec || {}, p.photos || [], by); break;
@@ -196,7 +204,10 @@ function toItem_(r) {
     model: String(r.model || ''), serial: String(r.serial || ''), condition: r.condition, specs: specs, locationId: r.locationId,
     qty: +r.qty || 0, status: r.status || 'In stock', reservedFor: r.reservedFor, notes: r.notes,
     photos: r.photos ? String(r.photos).split(' ').filter(Boolean) : [], addedBy: r.addedBy, updatedBy: r.updatedBy,
-    createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0 };
+    createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0,
+    catalogKey: String(r.catalogKey || ''), catalogName: String(r.catalogName || ''),
+    matchStatus: String(r.matchStatus || '') || (r.catalogKey ? 'ok' : 'check'),
+    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0 };
 }
 function locs_() { return rows_(SH_LOC, LOC_COLS).map(r => ({ id: String(r.id), name: r.name, kind: r.kind || 'showroom', city: r.city })); }
 function locName_(id) { const l = locs_().find(x => x.id === id); return l ? l.name : ''; }
@@ -241,6 +252,139 @@ function savePhotos_(arr, label, inv) {
   return urls;
 }
 
+/* ---------------- the tie to the Quote Maker catalog ---------------- */
+// Run this once from the editor after updating the code: it adds the new column names to the
+// right of the Stock tab. Nothing already in the sheet is touched or moved.
+function migrate() {
+  const sh = ss_().getSheetByName(SH_ITEMS);
+  if (!sh) return 'No Stock tab yet. Run setup() first.';
+  const width = Math.max(sh.getLastColumn(), 1);
+  const head = sh.getRange(1, 1, 1, width).getValues()[0].map(h => String(h || ''));
+  for (let i = 0; i < head.length; i++) {
+    if (head[i] && head[i] !== ITEM_COLS[i]) return 'Stopped: column ' + (i + 1) + ' is "' + head[i] + '" but the code expects "' + ITEM_COLS[i] + '". Nothing was changed.';
+  }
+  const add = ITEM_COLS.filter(c => head.indexOf(c) === -1);
+  if (add.length) {
+    sh.getRange(1, head.length + 1, 1, add.length).setValues([add])
+      .setFontWeight('bold').setBackground('#0D2F6E').setFontColor('#ffffff');
+  }
+  bump_();
+  return add.length ? ('Added: ' + add.join(', ')) : 'Already up to date.';
+}
+
+function appSS_() { const id = P.getProperty('APP_SHEET_ID'); return id ? SpreadsheetApp.openById(id) : ss_(); }
+// The Quote Maker sheet grows columns over time, so these tabs are read by heading, not by position.
+function appRows_(name) {
+  let sh = null;
+  try { sh = appSS_().getSheetByName(name); } catch (e) { return []; }
+  if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getRange(1, 1, sh.getLastRow(), Math.max(sh.getLastColumn(), 1)).getValues();
+  const head = v[0].map(h => String(h || '').trim());
+  return v.slice(1).map(r => { const o = {}; head.forEach((h, i) => { if (h) o[h] = r[i]; }); return o; })
+    .filter(o => Object.keys(o).some(k => o[k] !== '' && o[k] !== null));
+}
+function catKey_(category, name) { return (String(category || '') + '|' + String(name || '')).trim().toLowerCase().replace(/\s+/g, ' '); }
+function parseSpecs_(x) { try { const o = JSON.parse(x || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+
+// Everything the app needs to say "this machine on the floor is that machine in the catalog".
+function catalogue_() {
+  const cat = appRows_('Catalog').map(r => ({
+    key: String(r.key || ''), name: String(r.name || ''), category: String(r.category || ''),
+    subcategory: String(r.subcategory || ''), specs: parseSpecs_(r.specs)
+  })).filter(c => c.key);
+  const variants = appRows_('Variants').map(r => ({
+    id: String(r.id || ''), familyKey: String(r.family_key || ''), label: String(r.spec_label || ''),
+    value: String(r.spec_value || ''), name: String(r.name || ''), category: String(r.category || '')
+  })).filter(v => v.familyKey && v.label);
+  const rules = {};
+  appRows_('SpecRules').forEach(r => {
+    const c = String(r.category || '').trim();
+    if (c) rules[c] = String(r.labels || '').split(',').map(x => x.trim()).filter(Boolean);
+  });
+  const at = cat.length ? String(appRows_('Catalog')[0].updated_at || '') : '';
+  return { catalog: cat, variants: variants, rules: rules, at: at, linked: !!P.getProperty('APP_SHEET_ID') };
+}
+
+// What is on the floor for one catalog machine, split by the specs that decide a variant.
+function byKey_(key) {
+  key = String(key || '').trim().toLowerCase();
+  if (!key) return { key: '', lines: [], unconfirmed: 0 };
+  const cg = catalogue_(), locs = locs_(), ln = id => (locs.find(l => l.id === id) || {}).name || 'Unassigned';
+  const entry = cg.catalog.filter(c => c.key === key)[0] || null;
+  const labels = (entry && cg.rules[entry.category]) || [];
+  const lines = {}; let unconfirmed = 0;
+  rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(isLive_).forEach(i => {
+    const own = {};
+    (i.specs || []).forEach(sp => { if (sp && sp.label) own[String(sp.label).trim().toLowerCase()] = String(sp.value || ''); });
+    if (i.catalogKey !== key) {
+      // not tied to this machine yet, but it reads like it
+      if (i.matchStatus !== 'ok' && groupOf_(i).toLowerCase().indexOf(String(entry ? entry.name : '').toLowerCase().split(' ')[0] || '~') >= 0) unconfirmed += i.qty;
+      return;
+    }
+    const picked = labels.map(l => ({ label: l, value: own[l.trim().toLowerCase()] || '' }));
+    const id = picked.map(p => p.label + '=' + p.value).join('|') || 'plain';
+    const L = lines[id] = lines[id] || { specs: picked, total: 0, free: 0, byLocation: {}, confirmed: i.matchStatus === 'ok' };
+    L.total += i.qty;
+    if (i.status === 'In stock') L.free += i.qty;
+    const nm = ln(i.locationId); L.byLocation[nm] = (L.byLocation[nm] || 0) + i.qty;
+  });
+  return { key: key, name: entry ? entry.name : '', category: entry ? entry.category : '', labels: labels,
+    lines: Object.keys(lines).map(k => lines[k]), unconfirmed: unconfirmed };
+}
+
+function matchItem_(id, catalogKey, catalogName, by) {
+  const r = findItem_(id), it = toItem_(r);
+  it.catalogKey = String(catalogKey || '').trim().toLowerCase();
+  it.catalogName = String(catalogName || '');
+  it.matchStatus = it.catalogKey ? 'ok' : 'check';
+  it.matchedBy = by; it.matchedAt = it.catalogKey ? Date.now() : '';
+  it.updatedAt = Date.now(); it.updatedBy = by;
+  writeItem_(r._row, it);
+  log_({ by: by, action: it.catalogKey ? 'match' : 'unmatch', itemId: it.id, itemName: it.name, qty: it.qty, note: it.catalogName });
+  bump_();
+  return { catalogKey: it.catalogKey, matchStatus: it.matchStatus };
+}
+
+// A variant is the same family with one deciding spec different. It is written to the Quote Maker
+// sheet, never to the master catalog sheets.
+function saveVariant_(v, by) {
+  const familyKey = String(v.familyKey || '').trim().toLowerCase();
+  const label = String(v.label || '').trim(), value = String(v.value || '').trim();
+  if (!familyKey || !label || !value) throw new Error('A variant needs the machine, the spec and its value.');
+  const ss = appSS_();
+  let sh = ss.getSheetByName('Variants');
+  const COLS = ['id','family_key','spec_label','spec_value','name','category','created_by','created_by_name','created_at'];
+  if (!sh) { sh = ss.insertSheet('Variants'); sh.appendRow(COLS); sh.setFrozenRows(1); sh.getRange(1,1,1,COLS.length).setFontWeight('bold'); }
+  const head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(h => String(h || '').trim());
+  const already = appRows_('Variants').some(r => String(r.family_key || '').toLowerCase() === familyKey
+    && String(r.spec_label || '').toLowerCase() === label.toLowerCase() && String(r.spec_value || '').toLowerCase() === value.toLowerCase());
+  if (!already) {
+    const o = { id: 'vr' + Date.now().toString(36), family_key: familyKey, spec_label: label, spec_value: value,
+      name: String(v.name || ''), category: String(v.category || ''), created_by: '', created_by_name: by, created_at: new Date().toISOString() };
+    sh.appendRow(head.map(h => o[h] === undefined ? '' : o[h]));
+  }
+  bump_();
+  return { ok: true, familyKey: familyKey, label: label, value: value, already: already };
+}
+
+// Two people added the same machine. Keep one row, add the other's quantity to it, drop the second.
+function mergeItems_(keepId, dropId, by) {
+  if (!keepId || !dropId || keepId === dropId) throw new Error('Pick two different machines.');
+  const kr = findItem_(keepId), keep = toItem_(kr);
+  const dr = findItem_(dropId), drop = toItem_(dr);
+  if (keep.locationId !== drop.locationId) throw new Error('These two are at different branches. Move one first.');
+  keep.qty = keep.qty + drop.qty;
+  if (!keep.serial && drop.serial) keep.serial = drop.serial;
+  if (!keep.photos.length) keep.photos = drop.photos;
+  if (!keep.catalogKey && drop.catalogKey) { keep.catalogKey = drop.catalogKey; keep.catalogName = drop.catalogName; keep.matchStatus = drop.matchStatus; }
+  keep.updatedAt = Date.now(); keep.updatedBy = by;
+  writeItem_(kr._row, keep);
+  deleteItem_(dropId, by);
+  log_({ by: by, action: 'merge', itemId: keep.id, itemName: keep.name, qty: drop.qty, note: 'merged ' + dropId });
+  bump_();
+  return { id: keep.id, qty: keep.qty };
+}
+
 /* ---------------- actions ---------------- */
 function addItem_(it, photos, by) {
   const now = Date.now();
@@ -250,7 +394,10 @@ function addItem_(it, photos, by) {
     type: it.type || '', size: it.size || '', group: it.group || it.name || '', brand: it.brand || '', model: it.model || '',
     serial: it.serial || '', condition: COND.indexOf(it.condition) >= 0 ? it.condition : 'New', specs: it.specs || [],
     locationId: it.locationId || '', qty: Math.max(1, +it.qty || 1), status: it.status || 'In stock', reservedFor: '',
-    notes: it.notes || '', photos: savePhotos_(photos, it.name), addedBy: by, updatedBy: by, createdAt: now, updatedAt: now, soldAt: ''
+    notes: it.notes || '', photos: savePhotos_(photos, it.name), addedBy: by, updatedBy: by, createdAt: now, updatedAt: now, soldAt: '',
+    catalogKey: String(it.catalogKey || ''), catalogName: String(it.catalogName || ''),
+    matchStatus: it.catalogKey ? (it.matchStatus === 'ok' ? 'ok' : 'ok') : 'check',
+    matchedBy: it.catalogKey ? by : '', matchedAt: it.catalogKey ? now : ''
   };
   if (!item.locationId) throw new Error('Location missing');
   writeItem_(0, item);
