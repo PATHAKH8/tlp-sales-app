@@ -480,7 +480,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -609,7 +609,7 @@ function homeV(v){
   </div>
   <button class="cta" data-go="snap"><div class="ic">${IC.cam}</div><div><b>Snap a machine</b><span>Photo → AI reads type, size &amp; nameplate → added to stock</span></div></button>
   <button class="cta" data-gosale="1" style="background:linear-gradient(120deg,var(--ok),#146A3A);margin-top:-2px"><div class="ic">${IC.sell}</div><div><b>Snap a sales invoice</b><span>AI reads client details &amp; machines sold → stock out + client saved</span></div></button>
-  ${canCost()?`<button class="cta" data-goinv="1" style="background:linear-gradient(120deg,var(--blue),var(--blue-d));margin-top:-2px"><div class="ic">${IC.buy}</div><div><b>Snap a purchase invoice</b><span>AI reads supplier, items &amp; rates → buy prices + stock in</span></div></button>`:''}
+  ${canBill()?`<button class="cta" data-goinv="1" style="background:linear-gradient(120deg,var(--blue),var(--blue-d));margin-top:-2px"><div class="ic">${IC.buy}</div><div><b>Snap a purchase invoice</b><span>AI reads supplier, items &amp; rates → buy prices + stock in</span></div></button>`:''}
   <div class="h">By location <button data-go="places">All places</button></div>
   <div class="card" style="padding:4px 14px">${sortedLocs().length?sortedLocs().map(l=>`<button class="bar-row" data-loc="${esc(l.id)}"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div class="num">${byLoc[l.id]||0}</div><div class="bar"><i style="width:${((byLoc[l.id]||0)/maxL*100).toFixed(0)}%"></i></div></button>`).join(''):`<div class="empty">No locations yet.</div>`}</div>
   <div class="h">By category</div>
@@ -645,8 +645,8 @@ function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg
 
 /* ---- snap ---- */
 function snapV(v){
-  const seg=`<div class="seg"><button data-smode="machine" class="${ui.snapMode==='machine'?'on':''}">📷 Machine</button><button data-smode="sale" class="${ui.snapMode==='sale'?'on':''}">Sales bill</button>${canCost()?`<button data-smode="inv" class="${ui.snapMode==='inv'?'on':''}">Purchase bill</button>`:''}</div>`;
-  if(ui.snapMode==='inv'&&canCost()){v.innerHTML=seg+invHTML();return}
+  const seg=`<div class="seg"><button data-smode="machine" class="${ui.snapMode==='machine'?'on':''}">📷 Machine</button><button data-smode="sale" class="${ui.snapMode==='sale'?'on':''}">Sales bill</button>${canBill()?`<button data-smode="inv" class="${ui.snapMode==='inv'?'on':''}">Purchase bill</button>`:''}</div>`;
+  if(ui.snapMode==='inv'&&canBill()){v.innerHTML=seg+invHTML();return}
   if(ui.snapMode==='sale'){v.innerHTML=seg+saleHTML();return}
   v.innerHTML=seg+machineHTML();
 }
@@ -695,7 +695,7 @@ function machineHTML(){
     <label class="fld"><span>Status</span><select class="sel" data-f="status">${STATUS.filter(s=>s!=='Sold').map(s=>`<option ${s===f.status?'selected':''}>${esc(s)}</option>`).join('')}</select></label></div>
     <div class="fld"><span>Notes</span><div class="row"><input class="inp" data-f="notes" value="${esc(f.notes)}" placeholder="Bay no., accessories, paint colour…">${micBtn('snapNotes')}</div></div>
   </div>
-  ${canCost()?billHTML():''}
+  ${canBill()?billHTML():''}
   <button class="btn red block" id="saveSnap" ${snap.busy||(snap.bill&&snap.bill.busy)?'disabled':''} style="padding:15px;font-size:17px">Save to stock${snap.bill&&snap.bill.on&&!snap.bill.savedId?' + bill':''}</button>
   <button class="btn ghost block" id="cancelSnap" style="margin-top:8px">Cancel</button>`;
 }
@@ -706,7 +706,7 @@ function invHTML(){
   if(!inv.active)return `<div class="card snap-hero">
       <label class="bigcam" for="iPick" style="background:var(--blue);box-shadow:0 12px 30px rgba(20,70,160,.35),0 0 0 10px var(--blue-l)" aria-label="Photograph invoice">${IC.buy.replace('<svg','<svg width="60" height="60"')}</label>
       <h2>Snap a purchase invoice</h2>
-      <p>Photograph each page flat and in good light. AI reads the supplier, GSTIN, items, rates and totals. The invoice is stored for you, and its rates become your <b>buy prices</b>. <span class="lock">ADMIN ONLY</span></p>
+      <p>Photograph each page flat and in good light. AI reads the supplier, GSTIN, items, rates and totals. The invoice is stored for you, and its rates become your <b>buy prices</b>.${canCost()?'':' After saving, only you and admins can open it.'}</p>
       <div class="row" style="justify-content:center;flex-wrap:wrap"><label class="btn ghost" for="iCam">Open camera</label><button class="btn ghost" id="invManual">Type it in</button></div>
     </div>${aiNote()}`;
   const f=inv.f;let ai='';
@@ -759,12 +759,14 @@ async function saveInv(){
 
 /* ---- buy (admin) ---- */
 function buyV(v){
-  const modes=canCost()?[['sales','Sales'],['inv','Buys'],['lists','Lists'],['prices','Costs'],['clients','Clients']]:[['sales','Sales'],['clients','Clients']];
+  const modes=canCost()?[['sales','Sales'],['inv','Buys'],['lists','Lists'],['prices','Costs'],['clients','Clients']]:canBill()?[['sales','Sales'],['inv','Buys'],['clients','Clients']]:[['sales','Sales'],['clients','Clients']];
   if(!modes.some(m=>m[0]===ui.buyMode))ui.buyMode='sales';
   const seg=`<div class="seg">${modes.map(([k,l])=>`<button data-bmode="${k}" class="${ui.buyMode===k?'on':''}">${l}</button>`).join('')}</div>`;
   const t=ui.bq.toLowerCase().trim();
   const ph={sales:'Client, invoice no., machine, serial…',inv:'Supplier, invoice no., item…',clients:'Name, phone, GSTIN, city…',prices:'Machine group, supplier…',lists:'Search all price lists: model, size, maker…'}[ui.buyMode];
-  const head=`${seg}<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A919C" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bq" placeholder="${ph}" value="${esc(ui.bq)}" autocomplete="off"></div>`;
+  let head=`${seg}<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A919C" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bq" placeholder="${ph}" value="${esc(ui.bq)}" autocomplete="off"></div>`;
+  const see=S.see||{buys:true,sales:true},mineNote=(ui.buyMode==='inv'&&!see.buys)||((ui.buyMode==='sales'||ui.buyMode==='clients')&&!see.sales);
+  if(mineNote&&MODE==='sheet')head+=`<div class="muted" style="margin:-4px 2px 10px;font-size:12.5px">🔒 You see only the ${ui.buyMode==='clients'?'clients from bills':'bills'} you entered. Admins see all.</div>`;
   if(ui.buyMode==='sales')return salesV(v,head,t);
   if(ui.buyMode==='clients')return clientsV(v,head,t);
   if(ui.buyMode==='lists')return listsV(v,head,t);
@@ -1397,7 +1399,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.cost&&u.role!=='admin'?' · sees buy prices':''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+(u.salesAll?' · sees all sales':' · own bills only'):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1411,12 +1413,14 @@ function userForm(u){
   <div class="grid2"><label class="fld"><span>Role</span><select class="sel" id="uRole"><option value="staff" ${u.role==='staff'?'selected':''}>Staff</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>${USERS_LINKED?'':`<option value="viewer" ${u.role==='viewer'?'selected':''}>View only</option>`}</select></label>
   <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
-  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, purchase bills &amp; price lists</label>
+  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices &amp; everyone’s purchase bills, price lists</label>
+  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uSales" ${u.salesAll||u.role==='admin'?'checked':''}> Sees everyone’s sales bills &amp; full client list</label>
+  <div class="muted" style="font-size:12.5px;margin:-2px 0 10px">Everyone can <b>add</b> purchase and sales bills. Without these ticks they see only the bills they entered themselves.</div>
   ${n?'':`<label class="chk" style="margin-bottom:12px"><input type="checkbox" id="uActive" ${u.active||u.pending||u.noStock?'checked':''}> ${u.pending?'Approve this account':'Account active (untick to block sign-in)'}</label>`}
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,salesAll:$('#uRole').value==='admin'||$('#uSales').checked,active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
   if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
@@ -1762,12 +1766,13 @@ document.addEventListener('click', async e => {
    this machine is; tick other lines to add them to stock too, or keep the bill
    and snap the next machine from it. The bill is saved once. */
 function newBill(){return {on:false,photos:[],busy:false,err:'',aiDone:false,savedId:'',used:[],pick:-1,ext:{},rate:'',gst:18,f:{supplier:'',gstin:'',invoiceNo:'',date:new Date().toISOString().slice(0,10),tax:0,freight:0,total:0,notes:''},lines:[]}}
+function canBill(){return canPhoto()}
 function canPhoto(){return MODE==='claude'?!!K.canWrite:MODE==='sheet'&&!!CFG.user&&CFG.user.role!=='viewer'}
 function billQty(l){const n=Math.round(num(l.qty));if(n>1&&(+snap.form.qty||1)===1&&!snap.form.serial)snap.form.qty=n}
 function billLeft(b){return b.lines.map((l,ix)=>ix).filter(ix=>!b.used.includes(ix))}
 function billHTML(){
   const b=snap.bill;
-  if(!b.on)return `<button class="btn soft block" id="billOn" style="margin-bottom:10px">🧾 Add purchase bill for this machine <span class="lock">ADMIN</span></button>`;
+  if(!b.on)return `<button class="btn soft block" id="billOn" style="margin-bottom:10px">🧾 Add purchase bill for this machine</button>`;
   const f=b.f,multi=b.lines.length>1,left=billLeft(b);
   let st='';
   if(b.busy)st=`<div class="ai-box busy"><div class="spin"></div><div><b>Reading the bill…</b></div></div>`;

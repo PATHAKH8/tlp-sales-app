@@ -142,7 +142,7 @@ function handle_(p, isPost) {
     }
     if (!isPost) {
       if (a === 'ver') return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb);
-      if (a === 'all') return out_({ ok: true, data: state_(cost, br) }, cb);
+      if (a === 'all') return out_({ ok: true, data: state_(cost, br, me) }, cb);
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
       if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', br || p.location || '') }, cb);
       if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
@@ -177,8 +177,8 @@ function handle_(p, isPost) {
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
-        case 'linkBillLine': if (!cost) throw new Error('Your login cannot see buy prices'); res = linkBillLine_(p.id, +p.line, String(p.group || ''), br); break;
-        case 'savePurchase': if (!cost) throw new Error('Your login cannot see buy prices'); res = savePurchase_(p.rec || {}, p.photos || [], by); break;
+        case 'linkBillLine': res = linkBillLine_(p.id, +p.line, String(p.group || ''), br, cost ? '' : by); break;
+        case 'savePurchase': res = savePurchase_(p.rec || {}, p.photos || [], by); break;   // anyone (not view-only) may record a bill; seeing bills is controlled in state_
         case 'saveSale': res = saveSale_(p.rec || {}, p.photos || [], by); break;
         case 'deleteSale': if (!admin) throw new Error('Admins only'); res = deleteSale_(p.id); break;
         case 'savePriceList': if (!cost) throw new Error('Your login cannot see buy prices'); res = savePriceList_(p.rec || {}, p.photos || [], by); break;
@@ -188,7 +188,7 @@ function handle_(p, isPost) {
       }
       bump_();
       SpreadsheetApp.flush();
-      return out_({ ok: true, res: res, data: state_(cost, br) });
+      return out_({ ok: true, res: res, data: state_(cost, br, me) });
     } finally { lock.releaseLock(); }
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) }, cb);
@@ -232,15 +232,20 @@ function log_(o) {
   const rec = Object.assign({ at: Date.now() }, o, { fromName: o.from ? locName_(o.from) : '', toName: o.to ? locName_(o.to) : '' });
   sh.appendRow(LOG_COLS.map(c => rec[c] === undefined ? '' : rec[c]));
 }
-function state_(admin, br) {
+/* what a login sees: branch (br) first, then bills —
+   buy-price logins see every purchase bill, 'sales' logins every sales bill & client; others only the bills they entered */
+function state_(admin, br, me) {
+  const myBy = me ? String(me.name || me.email).slice(0, 40) : '', salesAll = !me || me.role === 'admin' || !!me.salesAll;
   const mine = x => !br || String(x.locationId || '') === br;
   const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
   const lg = rows_(SH_LOG, LOG_COLS).filter(r => !br || String(r.from) === br || String(r.to) === br).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
   const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '' };
-  st.sales = sales_().filter(mine);
+  st.sales = sales_().filter(mine).filter(x => salesAll || String(x.by) === myBy);
   const ck = {}; st.sales.forEach(x => ck[x.clientKey] = 1);
-  st.clients = clients_().filter(c => !br || ck[c.key]);
-  if (admin) { st.purchases = purchases_().filter(mine); st.priceLists = priceLists_(); }
+  st.clients = clients_().filter(c => (salesAll && !br) || ck[c.key]);
+  st.purchases = purchases_().filter(mine).filter(x => admin || String(x.by) === myBy);
+  st.see = { buys: !!admin, sales: salesAll };
+  if (admin) st.priceLists = priceLists_();
   return st;
 }
 /* branch-locked staff: may only add to, change or move stock out of their own branch */
@@ -505,11 +510,12 @@ function addPhotos_(id, photos, by) {
   return { photos: it.photos.length };
 }
 /* a machine snapped from a multi-item bill: tie that bill line to the machine's group, so its buy price shows on the machine */
-function linkBillLine_(id, n, group, br) {
+function linkBillLine_(id, n, group, br, onlyBy) {
   if (!group) return {};
   const ir = rows_(SH_INV, INV_COLS).find(x => String(x.id) === String(id));
   if (!ir) throw new Error('Bill not found — refresh');
   if (br && String(ir.locationId) !== br) throw new Error('You can only change bills at your own branch');
+  if (onlyBy && String(ir.by) !== onlyBy) throw new Error('You can only change bills you entered');
   let lines = []; try { lines = JSON.parse(ir.linesJson || '[]'); } catch (e) {}
   if (!lines[n]) throw new Error('Bill line not found');
   lines[n].group = group;
@@ -747,14 +753,14 @@ function userFrom_(raw) {
     const admin = String(raw.role || '').toLowerCase() === 'admin';
     return { id: String(raw.id || ''), email: norm_(raw.email), name: raw.full_name || raw.email, role: admin ? 'admin' : 'staff', cost: admin || tru_(raw.can_view_cost),
       active: tru_(raw.approved) && (admin || hasStock_(raw.access)), pending: !tru_(raw.approved), noStock: tru_(raw.approved) && !admin && !hasStock_(raw.access),
-      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
+      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', salesAll: admin || P.getProperty('SALES_' + norm_(raw.email)) === '1', mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
       _salt: raw.salt, _hash: raw.password_hash, _raw: raw };
   }
   return { id: norm_(raw.email), email: norm_(raw.email), name: raw.name || raw.email, role: raw.role || 'staff', cost: raw.role === 'admin', active: tru_(raw.active),
     pending: !tru_(raw.active) && P.getProperty('PEND_' + norm_(raw.email)) === '1',
-    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
+    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', salesAll: raw.role === 'admin' || P.getProperty('SALES_' + norm_(raw.email)) === '1', mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
 }
-function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
+function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, salesAll: !!u.salesAll, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
 function allUsers_() { return linked_() ? appUsers_().rows.map(userFrom_) : rows_(SH_USR, USR_COLS).map(userFrom_); }
 function findUser_(email) { const e = norm_(email); return e ? allUsers_().find(u => u.email === e) || null : null; }
 /* hashing: linked mode uses the dashboard's exact scheme so passwords match in both apps */
@@ -779,6 +785,7 @@ function upsertUser_(u, newTempPassword) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email');
   const ex = findUser_(email), now = Date.now();
   if (u.location !== undefined) { if (u.location) P.setProperty('LOC_' + email, u.location); else P.deleteProperty('LOC_' + email); }
+  if (u.salesAll !== undefined) { if (u.salesAll === true || u.salesAll === 'true') P.setProperty('SALES_' + email, '1'); else P.deleteProperty('SALES_' + email); }
   if (u.allBranches !== undefined) { if (u.allBranches === true || u.allBranches === 'true') P.setProperty('ALLB_' + email, '1'); else P.deleteProperty('ALLB_' + email); }
   if (linked_()) {
     const t = appUsers_();
