@@ -176,6 +176,8 @@ function handle_(p, isPost) {
         case 'mergeItems': res = mergeItems_(p.keepId, p.dropId, by, me); break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
+        case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
+        case 'linkBillLine': if (!cost) throw new Error('Your login cannot see buy prices'); res = linkBillLine_(p.id, +p.line, String(p.group || ''), br); break;
         case 'savePurchase': if (!cost) throw new Error('Your login cannot see buy prices'); res = savePurchase_(p.rec || {}, p.photos || [], by); break;
         case 'saveSale': res = saveSale_(p.rec || {}, p.photos || [], by); break;
         case 'deleteSale': if (!admin) throw new Error('Admins only'); res = deleteSale_(p.id); break;
@@ -246,7 +248,7 @@ function guardBranch_(a, p, br) {
   const no = () => { throw new Error('You can only change stock at your own branch'); };
   if (a === 'addItem') { p.item = p.item || {}; p.item.locationId = br; return; }
   if (a === 'savePurchase' || a === 'saveSale') { p.rec = p.rec || {}; p.rec.locationId = br; return; }
-  if (['adjust','updateItem','move','sell','reserve'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
+  if (['adjust','updateItem','move','sell','reserve','addPhotos'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
 }
 function groupOf_(i) { return i.group || [i.type, i.size].filter(Boolean).join(' · ') || i.name || 'Ungrouped'; }
 function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
@@ -254,7 +256,7 @@ function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
 /* ---------------- photos ---------------- */
 function savePhotos_(arr, label, inv) {
   const f = inv === 'sale' ? folder_('SALE_FOLDER', 'TL Pathak Sales Invoices') : inv ? folder_('INV_FOLDER', 'TL Pathak Purchase Invoices') : folder_(), urls = [];
-  (arr || []).slice(0, inv ? 6 : 2).forEach((d, ix) => {
+  (arr || []).slice(0, 6).forEach((d, ix) => {
     const m = String(d).match(/^data:(image\/[a-z]+);base64,(.+)$/);
     if (!m) return;
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (label || 'machine').replace(/[^\w\- ]/g, '').slice(0, 40) + '_' + Date.now() + '_' + ix + '.jpg');
@@ -493,6 +495,27 @@ function reserve_(id, on, name, by) {
   it.updatedAt = Date.now(); it.updatedBy = by;
   writeItem_(r._row, it);
   log_({ by: by, action: 'reserve', itemId: id, itemName: it.name, qty: it.qty, from: it.locationId, note: on ? (name || 'reserved') : 'Released' });
+  return {};
+}
+function addPhotos_(id, photos, by) {
+  const r = findItem_(id), it = toItem_(r);
+  if (it.photos.length >= 8) throw new Error('This machine already has 8 photos');
+  it.photos = it.photos.concat(savePhotos_(photos.slice(0, 8 - it.photos.length), it.name)).slice(0, 8);
+  it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  return { photos: it.photos.length };
+}
+/* a machine snapped from a multi-item bill: tie that bill line to the machine's group, so its buy price shows on the machine */
+function linkBillLine_(id, n, group, br) {
+  if (!group) return {};
+  const ir = rows_(SH_INV, INV_COLS).find(x => String(x.id) === String(id));
+  if (!ir) throw new Error('Bill not found — refresh');
+  if (br && String(ir.locationId) !== br) throw new Error('You can only change bills at your own branch');
+  let lines = []; try { lines = JSON.parse(ir.linesJson || '[]'); } catch (e) {}
+  if (!lines[n]) throw new Error('Bill line not found');
+  lines[n].group = group;
+  const ish = ss_().getSheetByName(SH_INV); ish.getRange(ir._row, INV_COLS.indexOf('linesJson') + 1).setValue(JSON.stringify(lines));
+  const pr = rows_(SH_PUR, PUR_COLS).filter(x => String(x.invoiceId) === String(id));
+  if (pr[n]) ss_().getSheetByName(SH_PUR).getRange(pr[n]._row, PUR_COLS.indexOf('group') + 1).setValue(group);
   return {};
 }
 function deleteItem_(id, by) {

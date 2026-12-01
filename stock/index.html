@@ -229,6 +229,10 @@ label.btn,label.bigcam,label.ph{cursor:pointer}
 .buyline{background:var(--warn-l);border-radius:10px;padding:9px 12px;font-size:14px;margin-bottom:10px;color:#5a3700}
 .pages{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
 .pages a{flex:none;width:120px;height:160px;border-radius:10px;background:#ddd center/cover;border:1px solid var(--line)}
+.ph8 a,.ph8 label{flex:none;width:96px!important;height:80px!important;border-radius:10px}
+.bl{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:9px 10px;margin-top:7px;background:#fff}
+.bl.pick{border:2px solid var(--blue)}
+.bl.used{opacity:.5}
 .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl th{text-align:left;color:var(--ink2);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
 .tbl td{padding:7px 4px;border-bottom:1px solid #EEF0EA;vertical-align:top}
@@ -258,7 +262,9 @@ label.btn,label.bigcam,label.ph{cursor:pointer}
 <div id="sheet" class="sheet hidden"><div class="sheet-bg" id="sheetBg"></div><div class="sheet-card" id="sheetCard"></div></div>
 <div id="toast"></div>
 <!-- Photo inputs: opened by <label for>, which works inside the Claude app where scripted clicks and direct camera access can be blocked -->
-<input type="file" id="mPick" class="vh" accept="image/*">
+<input type="file" id="mPick" class="vh" accept="image/*" multiple>
+<input type="file" id="bPick" class="vh" accept="image/*" multiple>
+<input type="file" id="xPick" class="vh" accept="image/*" multiple>
 <input type="file" id="mCam" class="vh" accept="image/*" capture="environment">
 <input type="file" id="mGal" class="vh" accept="image/*" multiple>
 <input type="file" id="iPick" class="vh" accept="image/*" multiple>
@@ -316,7 +322,7 @@ const S={items:[],locations:[],log:[],purchases:[],sales:[],clients:[],pricelist
 const names={};
 const ui={view:'home',q:window._startQ||'',fLoc:'all',fCat:'all',showSold:false,open:{},logLoc:'all',snapMode:'machine',buyMode:'sales',bq:''};
 let snap=newSnap(),inv=newInv();
-function newSnap(){return {photos:[],busy:false,err:'',active:false,manual:false,aiDone:false,catalogKey:'',catalogName:'',groupTouched:false,form:{name:'',category:'Machine Tools',type:'',size:'',group:'',brand:'',model:'',serial:'',condition:'New',specs:[],locationId:myLoc(),qty:1,status:'In stock',notes:'',confidence:'',tip:''}}}
+function newSnap(){return {bill:newBill(),photos:[],busy:false,err:'',active:false,manual:false,aiDone:false,catalogKey:'',catalogName:'',groupTouched:false,form:{name:'',category:'Machine Tools',type:'',size:'',group:'',brand:'',model:'',serial:'',condition:'New',specs:[],locationId:myLoc(),qty:1,status:'In stock',notes:'',confidence:'',tip:''}}}
 function newInv(){return {photos:[],busy:false,err:'',active:false,aiDone:false,saving:false,f:{supplier:'',gstin:'',invoiceNo:'',date:new Date().toISOString().slice(0,10),locationId:myLoc(),lines:[],tax:0,freight:0,total:0,notes:'',confidence:''}}}
 const isAdmin=()=>MODE==='claude'?K.canEdit:MODE==='sheet'?!!(CFG.user&&CFG.user.role==='admin'):false;
 const canCost=()=>MODE==='claude'?K.canEdit:MODE==='sheet'?!!(CFG.user&&(CFG.user.role==='admin'||CFG.user.cost)):false;
@@ -436,6 +442,8 @@ const CB={
           await this.addOrInc({name:l.desc||l.group,group:l.group,category:l.category||'Machine Tools',locationId:rec.locationId,notes:'From invoice '+(rec.invoiceNo||'')+' · '+(rec.supplier||'')},Math.round(num(l.qty)),by,[]);
         this.log({action:'purchase',itemName:(rec.supplier||'Supplier')+' inv '+(rec.invoiceNo||''),to:rec.locationId,note:rec.lines.filter(l=>l.addStock).length?'stock added':''});
         return ref.id}
+      case 'addPhotos':{const i=this.find(p.id);await db.doc('items/'+i.id).update({photos:[...(i.photos||[]),...(p.thumbs||[])].slice(0,8),updatedAt:now,updatedBy:by});return}
+      case 'linkBillLine':{const pu=S.purchases.find(x=>x.id===p.id);if(!pu||!pu.lines[p.line])return;const lines=pu.lines.map((l,ix)=>ix===p.line?{...l,group:p.group}:l);await db.doc('purchases/'+p.id).update({lines});return}
       case 'deletePurchase':{await db.doc('purchases/'+p.id).delete();return}
       case 'saveSale':{await cbSaveSale(p);return}
       case 'savePriceList':{await cbSavePriceList(p);return}
@@ -462,6 +470,7 @@ const SB={
   async op(a,p){
     const b={action:a};
     if(a==='addItem'){b.item=p.item;b.photos=p.thumbs}
+    else if(a==='addPhotos'){b.id=p.id;b.photos=p.thumbs}
     else if(a==='adjust'){b.id=p.id;b.delta=p.delta;b.photos=p.thumbs}
     else if(a==='savePurchase'||a==='saveSale'||a==='savePriceList'){b.rec=p.rec;b.photos=p.photos.map(x=>x.data)}
     else Object.assign(b,p);
@@ -481,7 +490,7 @@ async function act(a,p,okMsg){
   if(MODE==='sheet'&&CFG.user&&CFG.user.role==='viewer'){toast('Your account is view-only.');return false}
   if(busyWrite){toast('Saving… one moment');return false}
   busyWrite=true;
-  try{await BE().op(a,p);if(okMsg)toast(okMsg);return true}
+  try{const r=await BE().op(a,p);if(okMsg)toast(okMsg);return r||true}
   catch(e){
     if(e&&e.code==='invalid_argument'){K.canWrite=false;toast('You don’t have permission for that.')}
     else if(e&&e.code==='quota_exceeded')toast('Storage full: '+(e.message||''));
@@ -650,7 +659,7 @@ function machineHTML(){
   if(!snap.active)return `<div class="card snap-hero">
       <label class="bigcam" for="mPick" aria-label="Take or choose a photo">${IC.cam}</label>
       <h2>Snap a machine</h2>
-      <p>Tap the camera → <b>Take Photo</b>. AI reads the type, size &amp; nameplate and files it under the right group.<br>Tip: add a 2nd photo of the nameplate for exact model &amp; serial.</p>
+      <p>Tap the camera → <b>Take Photo</b>. AI reads the type, size &amp; nameplate and files it under the right group.<br>Tip: add up to 6 photos — front, side, nameplate, accessories. The nameplate gives the exact model &amp; serial.</p>
       <div class="row" style="justify-content:center;flex-wrap:wrap"><label class="btn ghost" for="mCam">Open camera</label><label class="btn ghost" for="mGal">From gallery</label><button class="btn ghost" id="manualGo">Type it in</button>${micAvail()?`<button class="btn ghost" data-mic="snapAll">🎤 Say it</button>`:''}</div>
     </div>${aiNote()}
     <div class="muted" style="text-align:center">Adding at: <b>${esc(locById(myLoc())?.name||'— pick 📍 at the top —')}</b></div>`;
@@ -659,7 +668,7 @@ function machineHTML(){
   else if(snap.err)ai=`<div class="ai-box err"><div>⚠️</div><div>${esc(snap.err)}</div></div>`;
   else if(snap.aiDone)ai=`<div class="ai-box ${f.confidence==='low'?'lo':'ok'}"><div>${f.confidence==='low'?'🤔':'✅'}</div><div><b>${f.confidence==='high'?'Identified':'Best guess'}${f.confidence?' ('+esc(f.confidence)+' confidence)':''}</b> — check and fix anything below.${f.tip?'<br>'+esc(f.tip):''}</div></div>`;
   const bp=buyFor(f.group);
-  return `${!snap.manual||snap.photos.length?`<div class="photos">${snap.photos.map((p,ix)=>`<div class="ph" style="${cssUrl(p.thumb)}"><button data-rmph="${ix}" aria-label="Remove">×</button></div>`).join('')}${snap.photos.length<3?`<label class="ph add" for="mPick">＋<br>Nameplate /<br>another angle</label>`:''}</div>`:''}
+  return `${!snap.manual||snap.photos.length?`<div class="photos">${snap.photos.map((p,ix)=>`<div class="ph" style="${cssUrl(p.thumb)}"><button data-rmph="${ix}" aria-label="Remove">×</button></div>`).join('')}${snap.photos.length<6?`<label class="ph add" for="mPick">＋<br>${snap.photos.length?'Nameplate /<br>another angle':'Photo'}<br><small>${snap.photos.length}/6</small></label>`:''}</div>`:''}
   ${ai}${!snap.busy&&!snap.aiDone&&!snap.err?aiNote():''}
   ${catPickHTML()}
   ${snap.photos.length&&!snap.busy?`<div class="row" style="margin:-4px 0 12px"><button class="btn soft" id="reread">↻ Read ${snap.aiDone||snap.err?'again':'with AI'}${snap.photos.length>1?' (all photos)':''}</button></div>`:''}
@@ -686,7 +695,8 @@ function machineHTML(){
     <label class="fld"><span>Status</span><select class="sel" data-f="status">${STATUS.filter(s=>s!=='Sold').map(s=>`<option ${s===f.status?'selected':''}>${esc(s)}</option>`).join('')}</select></label></div>
     <div class="fld"><span>Notes</span><div class="row"><input class="inp" data-f="notes" value="${esc(f.notes)}" placeholder="Bay no., accessories, paint colour…">${micBtn('snapNotes')}</div></div>
   </div>
-  <button class="btn red block" id="saveSnap" ${snap.busy?'disabled':''} style="padding:15px;font-size:17px">Save to stock</button>
+  ${canCost()?billHTML():''}
+  <button class="btn red block" id="saveSnap" ${snap.busy||(snap.bill&&snap.bill.busy)?'disabled':''} style="padding:15px;font-size:17px">Save to stock${snap.bill&&snap.bill.on&&!snap.bill.savedId?' + bill':''}</button>
   <button class="btn ghost block" id="cancelSnap" style="margin-top:8px">Cancel</button>`;
 }
 function findMatch(){const f=snap.form;if(!f.locationId||!f.group||f.serial)return null;return S.items.find(i=>live(i)&&i.locationId===f.locationId&&groupOf(i).toLowerCase()===f.group.toLowerCase()&&(i.model||'').toLowerCase()===(f.model||'').toLowerCase()&&!i.serial&&(i.status||'In stock')===f.status&&(i.condition||'New')===f.condition)||null}
@@ -807,7 +817,9 @@ function openSheet(html){$('#sheetCard').innerHTML='<div class="grab"></div>'+ht
 function closeSheet(){$('#sheet').classList.add('hidden');$('#sheetCard').innerHTML='';sheetItem=null}
 function openItem(id){
   const i=S.items.find(x=>x.id===id);if(!i){closeSheet();return}sheetItem=id;const bp=buyFor(groupOf(i));
-  openSheet(`${(i.photos||[]).slice(0,2).map((u,k)=>`<a href="${esc(/^https:/.test(fixImg(u))?fullUrl(u):'#')}" target="_blank" rel="noopener" class="hero-img" style="display:block;${cssUrl(u)}${k?';aspect-ratio:16/9':''}"></a>`).join('')}
+  const ph=(i.photos||[]).filter(okUrl);
+  openSheet(`${ph.slice(0,1).map(u=>`<a href="${esc(fullUrl(u))}" target="_blank" rel="noopener" class="hero-img" style="display:block;${cssUrl(u)}"></a>`).join('')}
+   ${ph.length>1||canPhoto()?`<div class="pages ph8" style="margin:-4px 0 10px">${ph.slice(1).map(u=>`<a href="${esc(fullUrl(u))}" target="_blank" rel="noopener" style="${cssUrl(u)}" aria-label="Open photo"></a>`).join('')}${canPhoto()&&ph.length<8?`<label for="xPick" style="display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);color:var(--muted);font-weight:700;text-align:center;font-size:12px;cursor:pointer">＋ Add<br>photos</label>`:''}</div>`:''}
    <div class="sh-t">${esc(i.name||groupOf(i))}</div><div class="sh-s">${esc(groupOf(i))} · ${esc(i.category||'')}</div>
    ${bp?`<div class="buyline">🔒 ${bp.listOnly?`Price list net <b>${inr(bp.pl.net)}</b> · ${esc(bp.pl.mfr)}`:`Buy price <b>${inr(bp.last)}</b> (landed ${inr(bp.lastLanded)}) · ${esc(bp.supplier)}, ${esc(fdate(bp.date))} · avg ${inr(bp.avg)}${bp.pl?` · list net ${inr(bp.pl.net)}`:''}`}</div>`:''}
    <div class="card"><dl class="kv" style="margin:0">
@@ -978,7 +990,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='askQ'){e.preventDefault();askStock()}});
 async function onMachineFiles(files){
-  files=[...files].slice(0,3-snap.photos.length);if(!files.length)return;
+  files=[...files].slice(0,6-snap.photos.length);if(!files.length)return;
   if(ui.view!=='snap'||ui.snapMode!=='machine'){ui.snapMode='machine';ui.view='snap'}
   snap.active=true;snap.err='';renderView();
   for(const f of files){try{snap.photos.push(await prepPhoto(f,'m'))}catch(err){snap.err=err.message}}
@@ -1010,14 +1022,16 @@ for(const id of ['iPick','iCam'])$('#'+id).addEventListener('change',e=>{const f
 let matchKey='';
 function refreshMatch(){const m=findMatch();const k=m?m.id+':'+q(m)+':'+snap.form.qty:'';if(k===matchKey)return;matchKey=k;const ae=document.activeElement,id=ae&&ae.dataset&&ae.dataset.f,pos=ae&&ae.selectionStart;renderView();if(id){const n=document.querySelector(`[data-f="${id}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}}}
 
+function billReady(){const b=snap.bill;if(b&&b.on&&b.lines.length>1&&b.pick<0){toast('Pick which item on the bill this machine is');return false}if(b&&b.busy){toast('Still reading the bill…');return false}return true}
 async function saveSnap(){
+  if(!billReady())return;
   const f=snap.form;f.qty=Math.max(1,parseInt($('#qv')?.value)||1);if(!f.group)f.group=[f.type,f.size].filter(Boolean).join(' · ');
   if(!f.name&&!f.group){toast('Give the machine a name or group');return}if(!f.locationId){toast('Choose the location');return}
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
   const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
-  if(await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,2)},'Saved ✓ '+item.name+' × '+item.qty)){snap=newSnap();renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
+  if(await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Saved ✓ '+item.name+' × '+item.qty)){await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
-async function addToMatch(){const m=findMatch();if(!m)return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,2)},'Added '+add+' → now '+(q(m)+add))){snap=newSnap();renderView()}}
+async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
 
 
 /* ================= SALES INVOICES & CLIENTS ================= */
@@ -1741,6 +1755,115 @@ document.addEventListener('click', async e => {
   renderView();
   await CB.init();
 })();
+
+/* ================= PURCHASE BILL ON THE SNAP SCREEN =================
+   Snap a machine, then (optionally) snap its purchase bill right there.
+   One-item bill: the buy price is filled in. Multi-item bill: pick which line
+   this machine is; tick other lines to add them to stock too, or keep the bill
+   and snap the next machine from it. The bill is saved once. */
+function newBill(){return {on:false,photos:[],busy:false,err:'',aiDone:false,savedId:'',used:[],pick:-1,ext:{},rate:'',gst:18,f:{supplier:'',gstin:'',invoiceNo:'',date:new Date().toISOString().slice(0,10),tax:0,freight:0,total:0,notes:''},lines:[]}}
+function canPhoto(){return MODE==='claude'?!!K.canWrite:MODE==='sheet'&&!!CFG.user&&CFG.user.role!=='viewer'}
+function billQty(l){const n=Math.round(num(l.qty));if(n>1&&(+snap.form.qty||1)===1&&!snap.form.serial)snap.form.qty=n}
+function billLeft(b){return b.lines.map((l,ix)=>ix).filter(ix=>!b.used.includes(ix))}
+function billHTML(){
+  const b=snap.bill;
+  if(!b.on)return `<button class="btn soft block" id="billOn" style="margin-bottom:10px">🧾 Add purchase bill for this machine <span class="lock">ADMIN</span></button>`;
+  const f=b.f,multi=b.lines.length>1,left=billLeft(b);
+  let st='';
+  if(b.busy)st=`<div class="ai-box busy"><div class="spin"></div><div><b>Reading the bill…</b></div></div>`;
+  else if(b.err)st=`<div class="ai-box err"><div>⚠️</div><div>${esc(b.err)}</div></div>`;
+  else if(b.savedId)st=`<div class="ai-box ok"><div>🧾</div><div><b>Same bill as the last machine</b> — already saved. Just pick which item this one is.</div></div>`;
+  const lineRow=(l,ix)=>{const used=b.used.includes(ix),pk=b.pick===ix;return `<div class="bl ${pk?'pick':''} ${used?'used':''}">
+     <input type="radio" name="bpick" data-bpick="${ix}" ${pk?'checked':''} ${used?'disabled':''} style="margin-top:3px;width:20px;height:20px">
+     <div style="flex:1;min-width:0"><b style="font-size:14px">${esc(l.desc||l.group||'Item '+(ix+1))}</b><div class="muted" style="font-size:12.5px">${num(l.qty)} ${esc(l.unit||'Nos')} × ${inr(l.rate)}${l.gst?' + '+num(l.gst)+'% GST':''}${used?' · done':''}</div>
+     ${!pk&&!used&&!b.savedId?`<label class="chk" style="font-size:12.5px;margin-top:4px"><input type="checkbox" data-bext="${ix}" ${b.ext[ix]?'checked':''}> Also add to stock now (no photo)</label>`:''}</div></div>`};
+  return `<div class="card" style="border-left:4px solid var(--blue)">
+    <div class="row" style="justify-content:space-between;align-items:center"><b>🧾 Purchase bill</b><button class="btn ghost" id="billOff" style="padding:6px 10px;font-size:13px">${b.savedId?'Done with this bill':'Remove'}</button></div>
+    ${b.savedId?'':`<div class="photos" style="margin-top:8px">${b.photos.map((p,ix)=>`<div class="ph" style="${cssUrl(p.thumb)}"><button data-rmbp="${ix}" aria-label="Remove">×</button></div>`).join('')}${b.photos.length<4?`<label class="ph add" for="bPick">📷<br>${b.photos.length?'Next page':'Snap the bill'}</label>`:''}</div>`}
+    ${st}
+    ${b.photos.length&&!b.busy&&!b.savedId?`<div class="row" style="margin:-4px 0 10px"><button class="btn soft" id="rereadBill">↻ Read bill ${b.aiDone||b.err?'again':'with AI'}</button></div>`:''}
+    ${b.savedId?`<div class="muted"><b>${esc(f.supplier||'Supplier')}</b> · inv ${esc(f.invoiceNo||'—')} · ${esc(fdate(f.date))}</div>`:`
+    <div class="grid2"><label class="fld"><span>Supplier</span><input class="inp" data-bf="supplier" value="${esc(f.supplier)}"></label><label class="fld"><span>Invoice no.</span><input class="inp" data-bf="invoiceNo" value="${esc(f.invoiceNo)}"></label>
+    <label class="fld"><span>Bill date</span><input class="inp" type="date" data-bf="date" value="${esc(f.date)}"></label><label class="fld"><span>Supplier GSTIN</span><input class="inp" data-bf="gstin" value="${esc(f.gstin)}"></label></div>`}
+    ${multi?`<div class="fld" style="margin-top:4px"><span>This bill has ${b.lines.length} items — which one is this machine?</span>${b.lines.map(lineRow).join('')}</div>
+      ${!b.savedId&&left.length>1?`<button class="btn ghost block" id="billAll" style="margin-top:10px">Add every item on this bill in one go instead</button>`:''}`
+    :`<div class="grid2"><label class="fld"><span>Buy price per unit (excl. GST) ₹</span><input class="inp" inputmode="decimal" data-bf="rate" value="${esc(b.rate)}"></label><label class="fld"><span>GST %</span><input class="inp" inputmode="decimal" data-bf="gst" value="${esc(b.gst)}"></label></div>`}
+  </div>`;
+}
+async function onBillFiles(files){
+  const b=snap.bill;files=[...files].slice(0,4-b.photos.length);if(!files.length)return;
+  b.on=true;b.err='';renderView();
+  for(const f of files){try{b.photos.push(await prepPhoto(f,'inv'))}catch(err){b.err=err.message}}
+  renderView();if(b.photos.length&&canAutoAI())readBill();
+}
+async function readBill(){
+  const b=snap.bill;if(!b.photos.length)return;b.busy=true;b.err='';renderView();
+  try{
+    const o=await BE().vision(invoicePrompt(allGroups()),b.photos);
+    if(!o||typeof o!=='object')throw new Error('AI reply was unclear — tap “Read bill again”.');
+    for(const k of ['supplier','gstin','invoiceNo','notes'])if(typeof o[k]==='string')b.f[k]=o[k].slice(0,200);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))b.f.date=o.date;
+    b.f.tax=num(o.tax);b.f.freight=num(o.freight);b.f.total=num(o.total);
+    b.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),isMachine:!!l.isMachine}});
+    b.pick=-1;b.ext={};
+    if(b.lines.length===1){b.rate=b.lines[0].rate||'';b.gst=b.lines[0].gst||18;b.lines=[]}
+    else{const g=(snap.form.group||'').toLowerCase();const ix=b.lines.findIndex(l=>g&&(l.group||'').toLowerCase()===g);if(ix>=0){b.pick=ix;billQty(b.lines[ix])}}
+    b.aiDone=true;
+  }catch(e){b.err=aiErr(e)}
+  b.busy=false;renderView();
+}
+/* runs after the machine itself is saved */
+async function saveBillWithSnap(item){
+  const b=snap.bill,keepLoc=snap.form.locationId;
+  if(!b||!b.on){snap=newSnap();return}
+  const multi=b.lines.length>1;
+  if(multi&&b.pick<0){toast('Machine saved ✓ — the bill was not saved: pick which item it is, or remove the bill');snap.bill=b;return}
+  if(b.savedId){
+    await act('linkBillLine',{id:b.savedId,line:b.pick,group:item.group},'Saved ✓ '+item.name+' · tied to bill '+(b.f.invoiceNo||''));
+    b.used.push(b.pick);
+  }else{
+    const qty=num(item.qty)||1,rate=num(b.rate),gst=num(b.gst);
+    const lines=multi?b.lines.map((l,ix)=>({...l,group:ix===b.pick?item.group:(l.group||l.desc),addStock:ix!==b.pick&&!!b.ext[ix]}))
+      :[{desc:item.name,hsn:'',qty,unit:'Nos',rate,amount:+(qty*rate).toFixed(2),gst,group:item.group,addStock:false}];
+    const sub=lines.reduce((a,l)=>a+num(l.amount),0),tax=multi?num(b.f.tax):+(sub*gst/100).toFixed(2);
+    const rec={...b.f,locationId:keepLoc,lines,subtotal:sub,tax,total:multi?(num(b.f.total)||sub+tax+num(b.f.freight)):sub+tax};
+    if(!multi&&!rate&&!b.photos.length&&!b.f.invoiceNo){toast('Saved ✓ '+item.name+' (bill left empty, not saved)');snap=newSnap();return}
+    const r=await act('savePurchase',{rec,photos:b.photos},'Saved ✓ '+item.name+' + bill '+(b.f.invoiceNo||''));
+    if(!r){toast('Machine saved ✓ but the bill did not save — try from Purchase bill');snap=newSnap();return}
+    b.savedId=(r&&r.res&&r.res.id)||(typeof r==='string'?r:'');
+    b.used.push(b.pick);Object.keys(b.ext).forEach(k=>{if(b.ext[k])b.used.push(+k)});
+  }
+  const left=multi&&b.savedId?billLeft(b):[];
+  snap=newSnap();snap.form.locationId=keepLoc;
+  if(left.length){b.pick=-1;b.photos=[];b.busy=false;b.err='';snap.bill=b;snap.active=true;snap.manual=false;
+    toast(left.length+' more item'+(left.length>1?'s':'')+' on this bill — snap the next one');}
+}
+function billAllToInvoice(){
+  const b=snap.bill;inv=newInv();inv.active=true;inv.aiDone=true;inv.photos=b.photos;
+  Object.assign(inv.f,b.f,{locationId:snap.form.locationId||myLoc(),lines:b.lines.map(l=>({...l,addStock:!!l.isMachine||!!l.group}))});
+  snap=newSnap();ui.snapMode='inv';renderView();toast('Tick the items to add to stock, then save');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='billOn'){snap.bill.on=true;renderView();return}
+  if(t.id==='billOff'){const keep=snap.form.locationId;if(snap.bill.savedId&&!snap.photos.length){snap=newSnap();snap.form.locationId=keep}else snap.bill=newBill();renderView();return}
+  if(t.id==='rereadBill'){readBill();return}
+  if(t.id==='billAll'){billAllToInvoice();return}
+  if(d.rmbp!==undefined){snap.bill.photos.splice(+d.rmbp,1);renderView();return}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.bpick!==undefined){const b=snap.bill;b.pick=+d.bpick;delete b.ext[b.pick];const l=b.lines[b.pick];if(l&&!snap.form.group&&l.group){snap.form.group=l.group;if(!snap.form.name)snap.form.name=l.desc}if(l)billQty(l);const y=window.scrollY;renderView();window.scrollTo(0,y);return}
+  if(d.bext!==undefined){snap.bill.ext[+d.bext]=t.checked;return}
+});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.bf){const b=snap.bill;if(d.bf==='rate'||d.bf==='gst')b[d.bf]=t.value;else b.f[d.bf]=t.value}});
+$('#bPick').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)onBillFiles(f);e.target.value=''});
+$('#xPick').addEventListener('change',async e=>{
+  const files=[...(e.target.files||[])].slice(0,8);e.target.value='';const id=sheetItem;if(!files.length||!id)return;
+  toast('Adding '+files.length+' photo'+(files.length>1?'s':'')+'…');const thumbs=[];
+  for(const f of files){try{thumbs.push((await prepPhoto(f,'m')).thumb)}catch(x){}}
+  if(thumbs.length&&await act('addPhotos',{id,thumbs},'Photos added ✓')){if(MODE==='sheet')await SB.refresh(true);openItem(id)}
+});
 </script>
 </body>
 
