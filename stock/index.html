@@ -285,7 +285,7 @@ if(new URLSearchParams(location.search).get('embed'))document.body.classList.add
 const CATS=["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
 const STATUS=["In stock","Reserved","In transit","Demo","Sold"];
 const COND=["New","Used","Refurbished","Display"];
-const VIEWS=['home','stock','snap','buy','log','places'];
+const VIEWS=['home','stock','snap','buy','log','places','count','reports','help'];
 const svg=(d,w)=>`<svg viewBox="0 0 24 24" ${w?`width="${w}" height="${w}"`:''} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={
  home:svg('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
@@ -487,7 +487,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.counts=d.counts||[];S.backup=d.backup||null;S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -497,7 +497,7 @@ async function act(a,p,okMsg){
   if(MODE==='sheet'&&CFG.user&&CFG.user.role==='viewer'){toast('Your account is view-only.');return false}
   if(busyWrite){toast('Saving… one moment');return false}
   busyWrite=true;
-  try{const r=await BE().op(a,p);if(okMsg)toast(okMsg);return r||true}
+  try{const r=await BE().op(a,p);if(r&&r.queued)toast('📶 No signal — saved on this phone. It sends by itself when the signal is back.');else if(okMsg)toast(okMsg);return r||true}
   catch(e){
     if(e&&e.code==='invalid_argument'){K.canWrite=false;toast('You don’t have permission for that.')}
     else if(e&&e.code==='quota_exceeded')toast('Storage full: '+(e.message||''));
@@ -591,7 +591,7 @@ function renderView(){
   if(MODE==='changepw'){v.innerHTML=changePwHTML();return}
   if(!S.loaded&&MODE){v.innerHTML=loadingHTML();return}
   if(!MODE){v.innerHTML=loadingHTML();return}
-  ({home:homeV,stock:stockV,snap:snapV,buy:buyV,log:logV,places:placesV,confirm:confirmV}[ui.view]||homeV)(v);
+  ({home:homeV,stock:stockV,snap:snapV,buy:buyV,log:logV,places:placesV,confirm:confirmV,count:countV,reports:reportsV,help:helpV}[ui.view]||homeV)(v);
 }
 function loadingHTML(){return `<div class="empty"><div class="spin" style="margin:0 auto 10px;color:var(--blue)"></div>Loading live stock…</div>`}
 
@@ -809,7 +809,7 @@ function openPurchase(id){
 function logV(v){
   const L=S.log.filter(e=>ui.logLoc==='all'||e.to===ui.logLoc||e.from===ui.logLoc);
   const icon={add:['add','＋'],move:['move','→'],sell:['sell','₹'],edit:['edit','✎'],reserve:['edit','🔖'],remove:['sell','−'],delete:['sell','🗑'],purchase:['add','🧾'],sale:['sell','🧾']};
-  const verb=e=>{const it=`<b>${esc(e.qty?e.qty+' × ':'')}${esc(e.itemName||'item')}</b>`;switch(e.action){case 'add':return `${it} added at ${esc(locNm(e.to))}`;case 'move':return `${it} moved ${esc(locNm(e.from))} → ${esc(locNm(e.to))}`;case 'sell':return `${it} sold from ${esc(locNm(e.from))}`;case 'remove':return `${it} removed at ${esc(locNm(e.from))}`;case 'reserve':return `${it} ${String(e.note).startsWith('Released')?'released':'reserved'} at ${esc(locNm(e.from))}`;case 'delete':return `${it} deleted`;case 'purchase':return `Purchase invoice recorded: ${it}`;case 'sale':return `Sale recorded: ${it}`;default:return `${it} updated`}};
+  const verb=e=>{const it=`<b>${esc(e.qty?e.qty+' × ':'')}${esc(e.itemName||'item')}</b>`;switch(e.action){case 'add':return `${it} added at ${esc(locNm(e.to))}`;case 'move':return `${it} moved ${esc(locNm(e.from))} → ${esc(locNm(e.to))}`;case 'sell':return `${it} sold from ${esc(locNm(e.from))}`;case 'remove':return `${it} removed at ${esc(locNm(e.from))}`;case 'reserve':return `${it} ${String(e.note).startsWith('Released')?'released':'reserved'} at ${esc(locNm(e.from))}`;case 'delete':return `${it} deleted`;case 'purchase':return `Purchase invoice recorded: ${it}`;case 'count':return e.itemId?`${it} corrected by stock count at ${esc(locNm(e.from))}${e.note?' — '+esc(String(e.note).replace(/^Stock count: /,'')):''}`:`${esc(e.itemName||'Stock count')} — ${esc(locNm(e.from||e.to))}${e.note?' · '+esc(e.note):''}`;case 'sale':return `Sale recorded: ${it}`;default:return `${it} updated`}};
   v.innerHTML=`<div class="h">Stock movements</div><select id="logLoc" class="sel" style="margin-bottom:10px"><option value="all">All locations</option>${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${ui.logLoc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>
   <div class="card" style="padding:2px 14px">${L.length?L.map(e=>{const [c,s]=icon[e.action]||icon.edit;return `<div class="lg"><div class="ic ${c}">${s}</div><div>${verb(e)}${e.note&&e.action!=='reserve'?` — ${esc(e.note)}`:e.action==='reserve'&&e.note&&!String(e.note).startsWith('Released')?` — ${esc(e.note)}`:''}<small>${esc(who(e.by))} · ${esc(ago(e.at))}</small></div></div>`}).join(''):`<div class="empty">No movements yet.</div>`}</div><div class="foot">Latest 150 movements.</div>`;
 }
@@ -1045,9 +1045,9 @@ async function saveSnap(){
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
   if(f.catalogKey&&typeof catByKey==='function'){const e=catByKey(f.catalogKey);if(e&&e.specs)mergeSpecs(f.specs,Object.keys(e.specs).map(k=>({label:k,value:e.specs[k]})))}
   const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
-  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
+  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;if(LAST_SAVED)await countAutoAdd(item.locationId,LAST_SAVED.id,item.qty);await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
-async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
+async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await countAutoAdd(m.locationId,m.id,add);await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
 
 
 /* ================= SALES INVOICES & CLIENTS ================= */
@@ -2005,7 +2005,7 @@ function openFromSticker(st){
 }
 {const _ap=applyState;applyState=function(d){_ap(d);if(PENDING_STK&&S.loaded){const st=PENDING_STK;PENDING_STK=null;openFromSticker(st)}}}
 window.addEventListener('hashchange',()=>{const st=parseSticker(location.hash);if(st){if(S.loaded)openFromSticker(st);else PENDING_STK=st}});
-async function openScanner(){
+async function openScanner(onHit){
   if(!('BarcodeDetector' in window)){openSheet(`<div class="sh-t">Scan a sticker</div><div class="sh-s">This phone’s browser can’t scan inside the app.</div><div class="card">Open your phone’s <b>Camera</b>, point it at the sticker and tap the link that appears. The machine opens here.</div>`);return}
   let det;try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){toast('Scanner not available');return}
   openSheet(`<div class="sh-t">Scan a sticker</div><video id="scV" playsinline muted style="width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover"></video><div class="muted" id="scM" style="text-align:center;margin-top:8px">Point at the QR on the sticker</div>`);
@@ -2013,7 +2013,7 @@ async function openScanner(){
   const v=$('#scV');if(!v){stream.getTracks().forEach(t=>t.stop());return}v.srcObject=stream;try{await v.play()}catch(e){}
   const stop=()=>stream.getTracks().forEach(t=>t.stop());
   const tick=async()=>{if(!document.body.contains(v)||!$('#sheet')||!v.isConnected){stop();return}
-    try{const r=await det.detect(v);if(r&&r.length){const st=parseSticker(r[0].rawValue);if(st){stop();if(navigator.vibrate)navigator.vibrate(60);openFromSticker(st);return}const m=$('#scM');if(m)m.textContent='That QR is not a TL Pathak stock sticker'}}catch(e){}
+    try{const r=await det.detect(v);if(r&&r.length){const st=parseSticker(r[0].rawValue);if(st){stop();if(navigator.vibrate)navigator.vibrate(60);(onHit||openFromSticker)(st);return}const m=$('#scM');if(m)m.textContent='That QR is not a TL Pathak stock sticker'}}catch(e){}
     setTimeout(tick,220)};tick();
 }
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -2021,6 +2021,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='stkGo'){const i=S.items.find(x=>x.id===t.dataset.id);if(i)printStickers([{item:i,copies:parseInt($('#stkN').value)||1}]);return}
   if(t.id==='stkBulk'){bulkStickers();return}
   if(t.id==='scanBtn'){openScanner();return}
+  if(t.id==='cntScan'){const again=st=>{const ok=countScanHit(st);const m=$('#scM');if(m)m.innerHTML=ok;setTimeout(()=>{if(ui.view==='count'&&!$('#sheet').classList.contains('hidden'))openScanner(again)},900)};openScanner(again);return}
 });
 document.addEventListener('change',e=>{if(e.target.id==='lblSize'){lsSet('tlp_lbl',e.target.value);const id=$('#stkGo')&&$('#stkGo').dataset.id;if(id)openSticker(id,$('#stkN').value)}});
 
@@ -2056,6 +2057,283 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   const r=await act('fillSpecs',{id:i.id,extra},'');const res=r&&r.res;
   if(res)toast(res.added?res.added+' spec'+(res.added>1?'s':'')+' added from '+res.from.join(' & '):'No new specs found — the bill, price list and catalogue have nothing extra for it');
   if(MODE==='sheet')await SB.refresh(true);openItem(i.id)});
+
+/* ================= OFFLINE QUEUE =================
+   With no signal, saves wait on the phone (IndexedDB) and are sent in order when the
+   signal returns. Each entry carries an id (cid) so the server never applies it twice. */
+const QUEUEABLE=new Set(['addItem','adjust','updateItem','move','sell','reserve','saveSale','savePurchase','addPhotos','countAdd','fillSpecs']);
+const QDB={db:null,
+  open(){if(this.db)return Promise.resolve(this.db);return new Promise((ok,no)=>{const r=indexedDB.open('tlp_stock_q',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'cid'});r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>no(r.error)})},
+  async tx(mode,fn){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction('q',mode),st=t.objectStore('q');const out=fn(st);t.oncomplete=()=>ok(out&&out.result!==undefined?out.result:out);t.onerror=()=>no(t.error)})},
+  all(){return this.tx('readonly',st=>st.getAll())},put(x){return this.tx('readwrite',st=>st.put(x))},del(cid){return this.tx('readwrite',st=>st.delete(cid))}};
+let QCOUNT=0,QERR=0,qBusy=false,QPENDING=[];
+const newCid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+const isNetErr=e=>!navigator.onLine||(e&&(e instanceof TypeError||/Failed to fetch|NetworkError|Load failed|network|timed? ?out/i.test(e.message||'')));
+function qLabel(a,p){const it=p.id&&S.items.find(x=>x.id===p.id);const nm=(p.item&&p.item.name)||(it&&(it.name||groupOf(it)))||(p.rec&&((p.rec.client&&p.rec.client.name)||p.rec.supplier))||'';
+  return ({addItem:'Add',adjust:'Change qty',updateItem:'Edit',move:'Move',sell:'Sell',reserve:'Reserve',saveSale:'Sales bill',savePurchase:'Purchase bill',addPhotos:'Photos',countAdd:'Count',fillSpecs:'Specs'}[a]||a)+(nm?' · '+nm:'')}
+async function qRefresh(){try{QPENDING=await QDB.all()}catch(e){QPENDING=[]}QCOUNT=QPENDING.length;QERR=QPENDING.filter(x=>x.err).length;qBar()}
+function qBar(){let b=$('#qbar');if(!QCOUNT){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='qbar';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:60;border:0;border-radius:999px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18)';document.body.appendChild(b)}
+  b.style.background=QERR?'#B3261E':'#F2A900';b.style.color=QERR?'#fff':'#2a1d00';
+  b.textContent=QERR?`⚠ ${QERR} entr${QERR>1?'ies':'y'} could not be saved — tap`:`⏳ ${QCOUNT} waiting to send${navigator.onLine?'…':' (no signal)'}`}
+async function qAdd(a,p,cid){const x={cid,a,p,at:Date.now(),label:qLabel(a,p),by:(CFG.user&&CFG.user.name)||''};await QDB.put(x);await qRefresh();return x}
+async function qFlush(){
+  if(qBusy||MODE!=='sheet'||!navigator.onLine)return;qBusy=true;let sent=0;
+  try{const L=(await QDB.all()).filter(x=>!x.err).sort((a,b)=>a.at-b.at);
+    for(const x of L){try{const j=await SB._op(x.a,{...x.p,cid:x.cid});await QDB.del(x.cid);sent++;if(j&&j.data)applyState(j.data)}
+      catch(e){if(isNetErr(e))break;x.err=String(e.message||e);await QDB.put(x)}}
+  }catch(e){}finally{qBusy=false;await qRefresh();if(sent&&!QCOUNT)toast('✓ '+sent+' saved entr'+(sent>1?'ies':'y')+' sent')}}
+{SB._op=SB.op;SB.op=async function(a,p){
+  if(!QUEUEABLE.has(a))return SB._op(a,p);
+  const cid=newCid();
+  if(!navigator.onLine){await qAdd(a,p,cid);return {queued:true}}
+  try{return await SB._op(a,{...p,cid})}catch(e){if(isNetErr(e)){await qAdd(a,p,cid);return {queued:true}}throw e}}}
+window.addEventListener('online',()=>{qBar();qFlush()});window.addEventListener('offline',qBar);
+setInterval(qFlush,15000);setTimeout(()=>{qRefresh().then(qFlush)},2500);
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='qbar'){openSheet(`<div class="sh-t">Saved on this phone</div><div class="sh-s">${navigator.onLine?'Sending now…':'No signal. These send by themselves when the signal is back — keep the app open or open it again later.'}</div>
+    ${QPENDING.map(x=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(x.label)}</b><small>${esc(new Date(x.at).toLocaleString('en-IN'))}</small>${x.err?`<small style="color:var(--red)">Not saved: ${esc(x.err)}</small>`:''}</div>${x.err?`<button class="btn ghost" data-qdrop="${esc(x.cid)}" style="padding:6px 10px;font-size:13px">Remove</button>`:''}</div>`).join('')}
+    <button class="btn block" id="qSend" style="margin-top:10px">Send now</button>`);return}
+  if(t.id==='qSend'){closeSheet();QPENDING.filter(x=>x.err).forEach(x=>{delete x.err;QDB.put(x)});setTimeout(qFlush,200);return}
+  if(t.dataset.qdrop){QDB.del(t.dataset.qdrop).then(qRefresh).then(()=>{closeSheet();toast('Removed')});return}
+});
+
+/* ================= STOCK COUNT (stock-taking) ================= */
+function openCountFor(loc){return (S.counts||[]).find(c=>c.status==='open'&&c.locationId===loc)}
+function pendingCount(cid){const m={};QPENDING.filter(x=>x.a==='countAdd'&&x.p.countId===cid&&!x.err).forEach(x=>m[x.p.itemId]=(m[x.p.itemId]||0)+num(x.p.delta));return m}
+function countedNow(c){const m={...(c.counted||{})},pd=pendingCount(c.id);Object.keys(pd).forEach(k=>m[k]=(m[k]||0)+pd[k]);Object.keys(CNT_LOCAL).forEach(k=>{if(k.startsWith(c.id+'|')){const id=k.split('|')[1];m[id]=(m[id]||0)+CNT_LOCAL[k]}});return m}
+let CNT_LOCAL={};   // taps not yet confirmed by the server
+async function countTap(c,itemId,delta){
+  const k=c.id+'|'+itemId;CNT_LOCAL[k]=(CNT_LOCAL[k]||0)+delta;renderCountList();
+  try{const r=await SB.op('countAdd',{countId:c.id,itemId,delta});CNT_LOCAL[k]-=delta;if(!CNT_LOCAL[k])delete CNT_LOCAL[k];if(r&&r.data)applyState(r.data);else await qRefresh();renderCountList()}
+  catch(e){CNT_LOCAL[k]-=delta;if(!CNT_LOCAL[k])delete CNT_LOCAL[k];toast(e.message);renderCountList()}}
+function countScanHit(st){const loc=ui.cntLoc,c=openCountFor(loc);if(!c){toast('No open count here');return ''}
+  const i=S.items.find(x=>x.id===st.id);if(navigator.vibrate)navigator.vibrate(60);
+  if(!i||i.locationId!==loc){toast(i?'✗ '+(i.name||groupOf(i))+' is booked at '+locNm(i.locationId)+' — move it here first':'✗ Not in this branch’s list — snap it as a new machine');return ''}
+  countTap(c,i.id,1);toast('✓ '+(i.name||groupOf(i))+' counted');return ''}
+function countRows(c){const loc=c.locationId,cn=countedNow(c);
+  return S.items.filter(i=>i.locationId===loc&&(live(i)||cn[i.id])).map(i=>({i,book:live(i)?q(i):0,got:Math.max(0,cn[i.id]||0)})).sort((a,b)=>groupOf(a.i).localeCompare(groupOf(b.i)))}
+function countV(v){
+  if(!ui.cntLoc)ui.cntLoc=myLoc()||((sortedLocs()[0]||{}).id||'');
+  const loc=ui.cntLoc,c=openCountFor(loc),past=(S.counts||[]).filter(x=>x.status!=='open'&&x.locationId===loc).slice(0,5);
+  const pick=myBranch()?`<div class="muted" style="margin-bottom:8px">Branch: <b>${esc(locNm(loc))}</b></div>`:`<select class="sel" id="cntLoc" style="margin-bottom:10px">${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${l.id===loc?'selected':''}>${esc(l.name)}${openCountFor(l.id)?' · counting now':''}</option>`).join('')}</select>`;
+  const pastHTML=past.length?`<div class="h">Earlier counts here</div>${past.map(x=>{const d=(x.result||[]).filter(r=>r.book!==r.counted).length;return `<button class="inv" data-cntpast="${esc(x.id)}"><div class="tx"><b>${x.status==='applied'?'Applied':'Cancelled'} · ${esc(fdate(x.closedAt))}</b><small>${(x.result||[]).length} lines · ${d} difference${d===1?'':'s'} · by ${esc(x.closedBy||'')}</small></div></button>`}).join('')}`:'';
+  if(!c){v.innerHTML=`<div class="h" style="margin-top:0">📋 Stock count</div>${pick}
+    <div class="card"><b>How it works</b><ol style="margin:6px 0 0 18px;padding:0;line-height:1.6;font-size:14.5px"><li>Start the count for this branch.</li><li>Everyone walks the floor: <b>scan each sticker</b> (adds 1), or tap <b>＋</b> on the list.</li><li>Found a machine not on the list? Snap it — it is added and counted.</li><li>An admin checks short / extra and taps <b>Apply</b>. Stock then matches what was counted.</li></ol></div>
+    ${can('count')?`<button class="btn red block" id="cntStart" style="padding:15px;font-size:17px">Start stock count</button>`:'<div class="muted">Your login is not allowed to do stock counts.</div>'}${pastHTML}`;return}
+  const R=countRows(c),book=R.reduce((a,r)=>a+r.book,0),got=R.reduce((a,r)=>a+r.got,0),done=R.filter(r=>r.got>0).length,diff=R.filter(r=>r.got!==r.book).length;
+  v.innerHTML=`<div class="h" style="margin-top:0">📋 Counting · ${esc(locNm(loc))}</div>${pick}
+   <div class="stats"><div class="stat hero"><div class="v num">${got}<span style="font-size:18px;opacity:.7"> / ${book}</span></div><div class="l">Counted / on the books</div></div><div class="stat"><div class="v num">${done}/${R.length}</div><div class="l">Lines touched</div></div></div>
+   <div class="muted" style="font-size:12.5px;margin:-4px 2px 10px">Started by ${esc(c.startedBy||'')} · ${esc(new Date(c.startedAt).toLocaleString('en-IN'))}${(c.people||[]).length?' · counting: '+esc(c.people.join(', ')):''}</div>
+   <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn red" id="cntScan" style="flex:1">📷 Scan stickers</button><button class="btn soft" id="cntSnap" style="flex:1">＋ Not on list</button></div>
+   <div class="search"><input id="cntQ" placeholder="Find machine, model, serial, TL-code…" value="${esc(ui.cntQ||'')}"></div>
+   <div class="chips">${[['all','All'],['todo','Not counted'],['short','Short'],['over','Extra'],['ok','Matching']].map(([k,l])=>`<button class="chip ${(ui.cntF||'all')===k?'on':''}" data-cntf="${k}">${l}</button>`).join('')}</div>
+   <div id="cntList"></div>
+   ${isAdmin()?`<button class="btn block" id="cntFinish" style="margin-top:14px;background:var(--blue-d)">Finish count (${diff} difference${diff===1?'':'s'})</button>`:`<div class="muted" style="text-align:center;margin-top:12px">When everything is counted, ask an admin to finish the count.</div>`}
+   <button class="btn ghost block" id="cntPdf" style="margin-top:8px">📄 Count sheet PDF</button>${pastHTML}`;
+  renderCountList();
+}
+function renderCountList(){const el=$('#cntList');if(!el)return;const c=openCountFor(ui.cntLoc);if(!c)return;
+  const t=(ui.cntQ||'').toLowerCase().trim().split(/\s+/).filter(Boolean),f=ui.cntF||'all';
+  const R=countRows(c).filter(r=>{const st=!r.got?'todo':r.got<r.book?'short':r.got>r.book?'over':'ok';if(f!=='all'&&!(f===st||(f==='short'&&st==='todo'&&false)))return false;
+    if(t.length){const h=[r.i.name,groupOf(r.i),r.i.model,r.i.serial,stkCode(r.i.id)].join(' ').toLowerCase();if(!t.every(w=>h.includes(w)))return false}return true});
+  el.innerHTML=R.map(r=>{const st=!r.got?'todo':r.got<r.book?'short':r.got>r.book?'over':'ok',col={todo:'#8A919C',short:'#B3261E',over:'#1446A0',ok:'#1E8E3E'}[st];
+    return `<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border-left:4px solid ${col}"><div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(r.i.name||groupOf(r.i))}</b><div class="muted" style="font-size:12.5px">${esc([r.i.model,r.i.serial?'S/N '+r.i.serial:'',stkCode(r.i.id)].filter(Boolean).join(' · '))}</div><div style="font-size:12.5px;color:${col};font-weight:600">Books ${r.book} · counted ${r.got}${st==='short'?' · short '+(r.book-r.got):st==='over'?' · extra '+(r.got-r.book):''}</div></div>
+     <div class="stepper" style="flex:none"><button data-cntm="${esc(r.i.id)}">−</button><input value="${r.got}" readonly style="width:40px"><button data-cntp="${esc(r.i.id)}">＋</button></div></div>`}).join('')||'<div class="empty">Nothing here</div>'}
+function countSummary(rows){const S2={ok:[],short:[],over:[],todo:[]};rows.forEach(r=>{const b=r.book,g=r.got!==undefined?r.got:r.counted;(g===b?S2.ok:!g?S2.todo:g<b?S2.short:S2.over).push(r)});return S2}
+function openCountFinish(){const c=openCountFor(ui.cntLoc);if(!c)return;const R=countRows(c),S2=countSummary(R);
+  const li=(a,lab)=>a.length?`<div class="h">${lab} (${a.length})</div>${a.slice(0,60).map(r=>`<div class="muted" style="font-size:13.5px;padding:3px 0">${esc(r.i.name||groupOf(r.i))} — books ${r.book}, counted ${r.got}</div>`).join('')}${a.length>60?'<div class="muted">…and more in the PDF</div>':''}`:'';
+  openSheet(`<div class="sh-t">Finish stock count</div><div class="sh-s">${esc(locNm(c.locationId))} · ${R.length} lines · ${S2.ok.length} matching</div>
+   ${li(S2.todo,'Not counted at all — will become 0')}${li(S2.short,'Short')}${li(S2.over,'Extra')}
+   ${QPENDING.some(x=>x.a==='countAdd')?'<div class="ai-box lo"><div>⏳</div><div>Some counts are still waiting to send from a phone. Wait until they arrive before applying.</div></div>':''}
+   <button class="btn block" id="cntApply" style="margin-top:12px;background:var(--ok)">Apply — make stock match the count</button>
+   <button class="btn ghost block" id="cntCancel" style="margin-top:8px;color:var(--red)">Cancel this count (stock unchanged)</button>
+   <button class="btn ghost block" id="cntPdf" style="margin-top:8px">📄 Download count PDF first</button>`)}
+let cntConfirm=0;
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='goCount'){ui.cntLoc=t.dataset.cl||myLoc()||ui.cntLoc;go('count');return}
+  if(t.id==='cntSnap'){snap=newSnap();snap.form.locationId=ui.cntLoc;ui.snapMode='machine';go('snap');toast('Snap it — it is added to '+locNm(ui.cntLoc)+' and counted');return}
+  if(t.id==='cntStart'){const r=await act('countStart',{locationId:ui.cntLoc},'Count started — scan or tap ＋');if(r&&r.data)applyState(r.data);else await SB.refresh(true);renderView();return}
+  if(d.cntp||d.cntm){const c=openCountFor(ui.cntLoc);if(c)countTap(c,d.cntp||d.cntm,d.cntp?1:-1);return}
+  if(d.cntf){ui.cntF=d.cntf;renderView();return}
+  if(t.id==='cntFinish'){openCountFinish();return}
+  if(t.id==='cntApply'||t.id==='cntCancel'){const apply=t.id==='cntApply';if(Date.now()-cntConfirm>6000){cntConfirm=Date.now();toast(apply?'Tap Apply again to change stock to the counted numbers':'Tap Cancel again to throw this count away');return}
+    const c=openCountFor(ui.cntLoc);if(!c)return;const r=await act('countClose',{countId:c.id,apply},apply?'Stock updated to the count ✓':'Count cancelled');closeSheet();await SB.refresh(true);renderView();return}
+  if(t.id==='cntPdf'){const c=openCountFor(ui.cntLoc);if(c)countPdf(locNm(c.locationId),c.startedAt,countRows(c).map(r=>({name:r.i.name||groupOf(r.i),group:groupOf(r.i),code:stkCode(r.i.id),book:r.book,counted:r.got})),false);return}
+  if(d.cntpast){const x=(S.counts||[]).find(y=>y.id===d.cntpast);if(x)countPdf(locNm(x.locationId),x.startedAt,(x.result||[]).map(r=>({name:r.name,group:r.group,code:stkCode(r.itemId),book:r.book,counted:r.counted})),true,x);return}
+});
+document.addEventListener('input',e=>{if(e.target.id==='cntQ'){ui.cntQ=e.target.value;renderCountList()}});
+document.addEventListener('change',e=>{if(e.target.id==='cntLoc'){ui.cntLoc=e.target.value;renderView()}});
+async function countAutoAdd(loc,id,qty){const c=openCountFor(loc);if(c&&id&&can('count'))await countTap(c,id,Math.max(1,num(qty)||1))}
+
+/* ================= REPORTS, PDF & EXCEL ================= */
+const dstr=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+function periodRange(p){const n=new Date(),day=new Date(n.getFullYear(),n.getMonth(),n.getDate());let f,t=new Date(day.getTime()+86400000-1);
+  switch(p){case 'today':f=day;break;case 'yday':f=new Date(day.getTime()-86400000);t=new Date(day.getTime()-1);break;
+    case 'week':{const w=(day.getDay()+6)%7;f=new Date(day.getTime()-w*86400000);break}case '7d':f=new Date(day.getTime()-6*86400000);break;
+    case 'month':f=new Date(n.getFullYear(),n.getMonth(),1);break;case 'lmonth':f=new Date(n.getFullYear(),n.getMonth()-1,1);t=new Date(n.getFullYear(),n.getMonth(),1,0,0,0,-1);break;
+    case 'fy':{const y=n.getMonth()>=3?n.getFullYear():n.getFullYear()-1;f=new Date(y,3,1);break}
+    case 'day':f=new Date((ui.rFrom||dstr(day))+'T00:00:00');t=new Date(f.getTime()+86400000-1);break;
+    default:f=new Date((ui.rFrom||dstr(day))+'T00:00:00');t=new Date((ui.rTo||ui.rFrom||dstr(day))+'T23:59:59')}
+  return {from:f.getTime(),to:t.getTime(),fd:dstr(f),td:dstr(t)}}
+const PERIODS=[['today','Today'],['yday','Yesterday'],['week','This week'],['7d','Last 7 days'],['month','This month'],['lmonth','Last month'],['fy','This financial year'],['day','A particular day'],['range','From – to dates']];
+let RLOG={key:'',rows:null,err:''};
+async function loadReportLog(){const r=periodRange(ui.rP||'month'),loc=ui.rLoc||'',key=r.from+'|'+r.to+'|'+loc;if(RLOG.key===key&&RLOG.rows)return;
+  RLOG={key,rows:null,err:''};try{const j=await SB.get({action:'log',from:r.from,to:r.to,location:loc});RLOG.rows=j.data||[]}catch(e){RLOG.err=e.message;RLOG.rows=[]}if(ui.view==='reports')renderView()}
+function reportData(){const r=periodRange(ui.rP||'month'),loc=ui.rLoc||'',co=ui.rCo||'';
+  const inLoc=x=>!loc||x.locationId===loc,inCo=x=>!co||x.company===co,inP=x=>{const d=String(x.date||'').slice(0,10);return d>=r.fd&&d<=r.td};
+  const items=S.items.filter(i=>live(i)&&inLoc(i));const bt=canCost()?Object.fromEntries(buyTable().map(b=>[b.group,b])):{};
+  const stock={};items.forEach(i=>{const L=locNm(i.locationId),g=groupOf(i);const k=L+'|'+g;const o=stock[k]=stock[k]||{loc:L,group:g,cat:i.category||'',qty:0,free:0,value:0};o.qty+=q(i);if((i.status||'In stock')==='In stock')o.free+=q(i);const b=bt[g];if(b&&b.lastLanded)o.value+=b.lastLanded*q(i)});
+  const log=(RLOG.rows||[]).slice().sort((a,b)=>a.at-b.at);
+  const sum={added:0,sold:0,moved:0,removed:0,count:0};log.forEach(e=>{if(e.action==='add')sum.added+=e.qty||0;else if(e.action==='sell')sum.sold+=e.qty||0;else if(e.action==='move')sum.moved+=e.qty||0;else if(e.action==='remove')sum.removed+=e.qty||0;else if(e.action==='count'&&e.itemId)sum.count++});
+  const sales=S.sales.filter(x=>inLoc(x)&&inCo(x)&&inP(x)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const buys=S.purchases.filter(x=>inLoc(x)&&inCo(x)&&inP(x)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const counts=(S.counts||[]).filter(c=>c.status!=='open'&&(!loc||c.locationId===loc)&&c.closedAt>=r.from&&c.closedAt<=r.to);
+  return {r,loc,co,stock:Object.values(stock).sort((a,b)=>a.loc.localeCompare(b.loc)||a.group.localeCompare(b.group)),log,sum,sales,buys,counts,units:items.reduce((a,i)=>a+q(i),0)}}
+function actTxt(e){return ({add:'Added',sell:'Sold',move:'Moved',remove:'Removed',edit:'Edited',reserve:'Reserved',delete:'Deleted',purchase:'Purchase bill',sale:'Sales bill',count:'Stock count'}[e.action]||e.action)}
+function reportsV(v){
+  const R=periodRange(ui.rP||'month');loadReportLog();
+  const D=reportData(),C=S.companies||[];
+  const salesTot=D.sales.reduce((a,x)=>a+num(x.total),0),buyTot=D.buys.reduce((a,x)=>a+num(x.total),0);
+  v.innerHTML=`<div class="h" style="margin-top:0">📊 Reports</div>
+   <div class="card">
+    <label class="fld"><span>Period</span><select class="sel" id="rP">${PERIODS.map(([k,l])=>`<option value="${k}" ${(ui.rP||'month')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    ${(ui.rP==='day'||ui.rP==='range')?`<div class="grid2"><label class="fld"><span>${ui.rP==='day'?'Day':'From'}</span><input class="inp" type="date" id="rFrom" value="${esc(ui.rFrom||R.fd)}"></label>${ui.rP==='range'?`<label class="fld"><span>To</span><input class="inp" type="date" id="rTo" value="${esc(ui.rTo||R.td)}"></label>`:''}</div>`:''}
+    <div class="grid2"><label class="fld"><span>Branch</span><select class="sel" id="rLoc">${myBranch()?branchOptions(myLoc(),''):`<option value="">All branches</option>${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${ui.rLoc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}`}</select></label>
+    ${C.length?`<label class="fld"><span>Company (bills)</span><select class="sel" id="rCo"><option value="">All companies</option>${C.map(c=>`<option value="${esc(c.id)}" ${ui.rCo===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}</div>
+    <div class="muted" style="font-size:12.5px">${esc(fdate(R.fd))}${R.fd!==R.td?' – '+esc(fdate(R.td)):''}</div>
+   </div>
+   <div class="row" style="gap:8px;margin-bottom:12px"><button class="btn red" id="rPdf" style="flex:1">📄 PDF</button><button class="btn soft" id="rCsv" style="flex:1">📊 Excel</button><button class="btn" id="rWa" style="flex:1;background:#1FA855">WhatsApp</button></div>
+   <div class="stats">
+    <div class="stat hero"><div class="v num">${D.units}</div><div class="l">In stock now${D.loc?' · '+esc(shortLoc(D.loc)):''}</div></div>
+    <div class="stat"><div class="v num">${RLOG.rows?D.sum.added:'…'}</div><div class="l">Added in period</div></div>
+    <div class="stat"><div class="v num">${RLOG.rows?D.sum.sold:'…'}</div><div class="l">Sold in period</div></div>
+    <div class="stat"><div class="v num">${RLOG.rows?D.sum.moved:'…'}</div><div class="l">Moved</div></div>
+    <div class="stat"><div class="v num" style="font-size:20px">${inr(salesTot)}</div><div class="l">${D.sales.length} sales bill${D.sales.length===1?'':'s'}</div></div>
+    ${S.see&&S.see.buys==='own'&&!D.buys.length?'':`<div class="stat"><div class="v num" style="font-size:20px">${inr(buyTot)}</div><div class="l">${D.buys.length} purchase bill${D.buys.length===1?'':'s'}</div></div>`}
+   </div>
+   ${RLOG.err?`<div class="ai-box err"><div>⚠️</div><div>Could not load the movement history: ${esc(RLOG.err)}</div></div>`:''}
+   <div class="h">Stock now by branch</div><div class="card" style="padding:6px 12px">${D.stock.slice(0,40).map(s=>`<div class="bar-row" style="padding:7px 0"><div class="nm"><span class="t">${esc(s.group)}</span><span class="muted" style="font-size:12px">${esc(shortLoc(s.loc)?s.loc:s.loc)}</span></div><div class="num">${s.qty}</div></div>`).join('')||'<div class="empty">No stock</div>'}${D.stock.length>40?`<div class="muted" style="padding:6px 0">…${D.stock.length-40} more in the PDF / Excel</div>`:''}</div>
+   <div class="h">Activity</div><div class="card" style="padding:6px 12px">${RLOG.rows?(D.log.slice(-40).reverse().map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px"><b>${esc(actTxt(e))}</b> ${e.qty?esc(e.qty)+' × ':''}${esc(e.itemName||'')} <span class="muted">· ${esc(new Date(e.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${esc(e.by||'')}</span></div>`).join('')||'<div class="empty">Nothing in this period</div>'):'<div class="muted" style="padding:8px 0">Loading…</div>'}${D.log.length>40?`<div class="muted" style="padding:6px 0">Showing latest 40 of ${D.log.length} — all are in the PDF / Excel</div>`:''}</div>
+   ${D.counts.length?`<div class="h">Stock counts</div>${D.counts.map(c=>`<button class="inv" data-cntpast="${esc(c.id)}"><div class="tx"><b>${esc(locNm(c.locationId))} · ${c.status}</b><small>${esc(fdate(c.closedAt))} · ${(c.result||[]).filter(r=>r.book!==r.counted).length} differences</small></div></button>`).join('')}`:''}`;
+}
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='rP'){ui.rP=t.value;renderView()}else if(t.id==='rFrom'){ui.rFrom=t.value;renderView()}else if(t.id==='rTo'){ui.rTo=t.value;renderView()}
+  else if(t.id==='rLoc'){ui.rLoc=t.value;renderView()}else if(t.id==='rCo'){ui.rCo=t.value;renderView()}});
+let LOGO_C='';async function loadLogoC(){if(LOGO_C)return;try{const b=await (await fetch(appDir()+'logo.png')).blob();LOGO_C=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}catch(e){}}
+async function pdfDoc(title,sub,body){const w=window.open('','_blank');if(!w){toast('Allow pop-ups for this site to make the PDF');return}
+  w.document.write('<p style="font:16px Arial;padding:20px">Preparing…</p>');await loadLogoC();
+  const who=(CFG.user&&CFG.user.name)||'';
+  w.document.open();w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+   @page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{font:10.5pt Arial,Helvetica,sans-serif;color:#111;margin:0}
+   .hd{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B7FD1;padding-bottom:8px;margin-bottom:10px}.hd img{height:46px}
+   .hd h1{font-size:16pt;margin:0;color:#0D2F6E}.hd .s{color:#555;font-size:9.5pt;margin-top:2px}
+   h2{font-size:11.5pt;color:#0D2F6E;margin:14px 0 6px;border-left:4px solid #D9261C;padding-left:7px}
+   table{width:100%;border-collapse:collapse;font-size:9pt}th{background:#0D2F6E;color:#fff;text-align:left;padding:4px 5px;font-weight:600}td{padding:3px 5px;border-bottom:1px solid #ddd;vertical-align:top}
+   tr:nth-child(even) td{background:#f5f7fb}.r{text-align:right}.tiles{display:flex;flex-wrap:wrap;gap:6px}.tile{border:1px solid #cfd8e8;border-radius:6px;padding:6px 10px;min-width:30mm}.tile b{display:block;font-size:13pt;color:#0D2F6E}
+   .ft{margin-top:14px;color:#777;font-size:8pt;border-top:1px solid #ddd;padding-top:6px}.bad{color:#B3261E;font-weight:700}.good{color:#1E8E3E}
+   @media screen{body{max-width:210mm;margin:0 auto;padding:12px}}
+  </style></head><body><div class="hd">${LOGO_C?`<img src="${LOGO_C}">`:''}<div><h1>${esc(title)}</h1><div class="s">${sub}</div></div></div>${body}
+  <div class="ft">TL Pathak Group · Stock Live · made ${esc(new Date().toLocaleString('en-IN'))}${who?' by '+esc(who):''}</div>
+  <script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`);w.document.close()}
+const tbl=(head,rows,right)=>`<table><tr>${head.map((h,i)=>`<th class="${(right||[]).includes(i)?'r':''}">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${(right||[]).includes(i)?'r':''}">${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${head.length}">None</td></tr>`}</table>`;
+function reportSub(D){return `${esc(fdate(D.r.fd))}${D.r.fd!==D.r.td?' – '+esc(fdate(D.r.td)):''} · ${esc(D.loc?locNm(D.loc):'All branches')}${D.co?' · '+esc(coName(D.co)):''}`}
+async function reportPdf(){await loadReportLog();const D=reportData(),cost=canCost();
+  const salesTot=D.sales.reduce((a,x)=>a+num(x.total),0),buyTot=D.buys.reduce((a,x)=>a+num(x.total),0),val=D.stock.reduce((a,s)=>a+s.value,0);
+  const body=`<div class="tiles"><div class="tile"><b>${D.units}</b>In stock now</div><div class="tile"><b>${D.sum.added}</b>Added</div><div class="tile"><b>${D.sum.sold}</b>Sold</div><div class="tile"><b>${D.sum.moved}</b>Moved</div><div class="tile"><b>${inr(salesTot)}</b>${D.sales.length} sales bills</div>${D.buys.length?`<div class="tile"><b>${inr(buyTot)}</b>${D.buys.length} purchase bills</div>`:''}${cost&&val?`<div class="tile"><b>${inr(val)}</b>Stock value at cost</div>`:''}</div>
+   <h2>Stock now</h2>${tbl(['Branch','Machine group','Category','Qty','Free'].concat(cost?['Value at cost']:[]),D.stock.map(s=>[esc(s.loc),esc(s.group),esc(s.cat),s.qty,s.free].concat(cost?[s.value?inr(s.value):'—']:[])),cost?[3,4,5]:[3,4])}
+   <h2>Activity in the period</h2>${tbl(['Date & time','What','Qty','Machine / detail','From','To','By'],D.log.map(e=>[esc(new Date(e.at).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'})),esc(actTxt(e)),e.qty||'',esc(e.itemName||'')+(e.note?`<br><small>${esc(e.note)}</small>`:''),esc(e.from?shortLoc(e.from):''),esc(e.to?shortLoc(e.to):''),esc(e.by||'')]),[2])}
+   ${D.sales.length?`<h2>Sales bills</h2>${tbl(['Date','Invoice','Client','Company','Branch','Total'],D.sales.map(x=>[esc(fdate(x.date)),esc(x.invoiceNo||''),esc((x.client&&x.client.name)||''),esc(coName(x.company)||x.seller||''),esc(shortLoc(x.locationId)),inr(x.total)]).concat([['','','','','<b>Total</b>','<b>'+inr(salesTot)+'</b>']]),[5])}`:''}
+   ${D.buys.length?`<h2>Purchase bills</h2>${tbl(['Date','Invoice','Supplier','Company','Branch','Total'],D.buys.map(x=>[esc(fdate(x.date)),esc(x.invoiceNo||''),esc(x.supplier||''),esc(coName(x.company)||''),esc(shortLoc(x.locationId)),inr(x.total)]).concat([['','','','','<b>Total</b>','<b>'+inr(buyTot)+'</b>']]),[5])}`:''}
+   ${D.counts.length?`<h2>Stock counts</h2>${tbl(['Branch','Finished','Result','Lines','Differences','By'],D.counts.map(c=>[esc(locNm(c.locationId)),esc(fdate(c.closedAt)),esc(c.status),(c.result||[]).length,(c.result||[]).filter(r=>r.book!==r.counted).length,esc(c.closedBy||'')]),[3,4])}`:''}`;
+  pdfDoc('Stock report',reportSub(D),body)}
+function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+async function reportCsv(){await loadReportLog();const D=reportData(),cost=canCost(),L=[];const row=a=>L.push(a.map(csvCell).join(','));
+  row(['TL Pathak Group — Stock report']);row([D.r.fd+' to '+D.r.td,D.loc?locNm(D.loc):'All branches',D.co?coName(D.co):'']);row([]);
+  row(['STOCK NOW']);row(['Branch','Machine group','Category','Qty','Free'].concat(cost?['Value at cost']:[]));D.stock.forEach(s=>row([s.loc,s.group,s.cat,s.qty,s.free].concat(cost?[Math.round(s.value)]:[])));row([]);
+  row(['ACTIVITY']);row(['Date','Time','What','Qty','Machine','Note','From','To','By']);D.log.forEach(e=>{const d=new Date(e.at);row([dstr(d),d.toTimeString().slice(0,5),actTxt(e),e.qty||'',e.itemName||'',e.note||'',e.from?locNm(e.from):'',e.to?locNm(e.to):'',e.by||''])});row([]);
+  if(D.sales.length){row(['SALES BILLS']);row(['Date','Invoice','Client','GSTIN','Phone','Company','Branch','Taxable','GST','Total']);D.sales.forEach(x=>row([x.date,x.invoiceNo,(x.client||{}).name,(x.client||{}).gstin,(x.client||{}).phone,coName(x.company)||x.seller,locNm(x.locationId),x.subtotal,x.tax,x.total]));row([])}
+  if(D.buys.length){row(['PURCHASE BILLS']);row(['Date','Invoice','Supplier','GSTIN','Company','Branch','Taxable','GST','Freight','Total']);D.buys.forEach(x=>row([x.date,x.invoiceNo,x.supplier,x.gstin,coName(x.company),locNm(x.locationId),x.subtotal,x.tax,x.freight,x.total]))}
+  const blob=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`TL-Pathak-stock-${D.r.fd}${D.r.fd!==D.r.td?'_to_'+D.r.td:''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Excel file downloaded')}
+async function reportWa(){await loadReportLog();const D=reportData(),st=D.sales.reduce((a,x)=>a+num(x.total),0);
+  const top={};D.stock.forEach(s=>top[s.group]=(top[s.group]||0)+s.qty);
+  const msg=`*TL Pathak Group — Stock report*\n${D.r.fd}${D.r.fd!==D.r.td?' to '+D.r.td:''} · ${D.loc?locNm(D.loc):'All branches'}\n\nIn stock now: *${D.units}*\nAdded: ${D.sum.added} · Sold: ${D.sum.sold} · Moved: ${D.sum.moved}\nSales bills: ${D.sales.length} (${inr(st)})\n\nTop stock:\n${Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([g,n])=>'• '+g+': '+n).join('\n')}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}
+function countPdf(locName,startedAt,rows,closed,c){const S2=countSummary(rows.map(r=>({...r,got:r.counted})));
+  const st=r=>r.counted===r.book?'<span class="good">OK</span>':!r.counted?'<span class="bad">Not found</span>':r.counted<r.book?`<span class="bad">Short ${r.book-r.counted}</span>`:`<b>Extra ${r.counted-r.book}</b>`;
+  pdfDoc('Stock count — '+locName,`${closed?(c.status==='applied'?'Applied':'Cancelled')+' '+esc(new Date(c.closedAt).toLocaleString('en-IN'))+' by '+esc(c.closedBy||''):'In progress'} · started ${esc(new Date(startedAt).toLocaleString('en-IN'))}`,
+   `<div class="tiles"><div class="tile"><b>${rows.length}</b>Lines</div><div class="tile"><b>${S2.ok.length}</b>Matching</div><div class="tile"><b>${S2.short.length}</b>Short</div><div class="tile"><b>${S2.over.length}</b>Extra</div><div class="tile"><b>${S2.todo.length}</b>Not found</div></div>
+   <h2>Count sheet</h2>${tbl(['Machine','Group','Code','Books','Counted','Result',''],rows.map(r=>[esc(r.name),esc(r.group),esc(r.code),r.book,r.counted,st(r),closed?'':'☐']),[3,4])}
+   ${closed?'':'<p style="margin-top:16px">Counted by: ____________________ &nbsp;&nbsp; Checked by: ____________________ &nbsp;&nbsp; Date: __________</p>'}`)}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='rPdf')reportPdf();else if(t.id==='rCsv')reportCsv();else if(t.id==='rWa')reportWa();
+  else if(t.id==='goReports'){closeSheet();go('reports')}else if(t.id==='goHelp'){closeSheet();go('help')}
+  else if(t.id==='goCountS'){closeSheet();ui.cntLoc=myLoc()||ui.cntLoc;go('count')}
+  else if(t.id==='backupNow'){act('backupNow',{},'').then(r=>{if(r&&r.res&&r.res.url){toast('Backup made ✓');window.open(r.res.url,'_blank')}})}
+});
+
+/* ================= HOW TO USE (EN / HI / BN) ================= */
+const HELP={
+ en:{name:'English',t:'How to use TL Pathak Stock Live',s:[
+  ['Sign in','Open the link, sign in with the email and password your admin gave you (same as the TL Pathak dashboard). Allow camera and microphone. Add it to the home screen.'],
+  ['Add a machine','Tap the red camera → photograph the machine (up to 6 photos — front, side, nameplate). AI fills name, size and specs. Check, fix, set quantity → Save to stock. Then print its QR sticker.'],
+  ['With its purchase bill','On the same screen tap “Add purchase bill” → snap the bill. Pick which line is this machine. Specs and buy price fill in.'],
+  ['Sell','Open the machine (or scan its sticker) → Sell. For a sales bill: Snap → Sales bill → photograph it; client details are saved.'],
+  ['Move to another branch','Open the machine → Move → choose branch → In transit. The other branch marks it In stock when it arrives.'],
+  ['Scan a sticker','Stock → Scan QR sticker, or point the phone camera at the sticker and tap the link.'],
+  ['Stock count','Places/Settings → Stock count → Start. Scan every sticker or tap ＋. Snap anything not on the list. An admin finishes and applies.'],
+  ['No signal?','Keep working. Entries are saved on the phone (yellow bar) and send by themselves when the signal returns. Do not clear the browser.'],
+  ['Speak instead of typing','Tap 🎤, speak in English, Hindi or Bengali, tap ■. Check the text before saving.'],
+  ['Mistakes','Use − or Edit on the machine. Only admins can delete. Every change is kept in Moves.']]},
+ hi:{name:'हिन्दी',t:'TL Pathak Stock Live कैसे चलाएँ',s:[
+  ['साइन इन','लिंक खोलें, एडमिन द्वारा दिए गए ईमेल और पासवर्ड से साइन इन करें (TL Pathak डैशबोर्ड वाला ही)। कैमरा और माइक की अनुमति दें। होम स्क्रीन पर जोड़ें।'],
+  ['मशीन जोड़ें','लाल कैमरा दबाएँ → मशीन की फ़ोटो लें (6 तक — सामने, साइड, नेमप्लेट)। AI नाम, साइज़ और स्पेसिफ़िकेशन भरता है। जाँचें, ठीक करें, मात्रा डालें → Save to stock। फिर QR स्टिकर प्रिंट करें।'],
+  ['ख़रीद बिल के साथ','उसी स्क्रीन पर “Add purchase bill” → बिल की फ़ोटो लें। चुनें कौन-सी लाइन यह मशीन है। स्पेक्स और ख़रीद दाम भर जाते हैं।'],
+  ['बेचना','मशीन खोलें (या स्टिकर स्कैन करें) → Sell। बिक्री बिल के लिए: Snap → Sales bill → फ़ोटो लें; ग्राहक की जानकारी सेव होती है।'],
+  ['दूसरी ब्रांच भेजना','मशीन खोलें → Move → ब्रांच चुनें → In transit। पहुँचने पर दूसरी ब्रांच In stock करती है।'],
+  ['स्टिकर स्कैन','Stock → Scan QR sticker, या फ़ोन के कैमरे से स्टिकर स्कैन करके लिंक दबाएँ।'],
+  ['स्टॉक गिनती','Places/Settings → Stock count → Start। हर स्टिकर स्कैन करें या ＋ दबाएँ। लिस्ट में न हो तो फ़ोटो लेकर जोड़ें। एडमिन Apply करता है।'],
+  ['नेटवर्क नहीं?','काम जारी रखें। एंट्री फ़ोन में सेव रहती है (पीली पट्टी) और नेटवर्क आते ही अपने-आप चली जाती है। ब्राउज़र डेटा साफ़ न करें।'],
+  ['बोलकर लिखें','🎤 दबाएँ, हिन्दी/अंग्रेज़ी/बांग्ला में बोलें, ■ दबाएँ। सेव से पहले पढ़ लें।'],
+  ['ग़लती','मशीन में − या Edit का प्रयोग करें। डिलीट केवल एडमिन कर सकते हैं। हर बदलाव Moves में रहता है।']]},
+ bn:{name:'বাংলা',t:'TL Pathak Stock Live কীভাবে ব্যবহার করবেন',s:[
+  ['সাইন ইন','লিংক খুলুন, অ্যাডমিনের দেওয়া ইমেল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন (TL Pathak ড্যাশবোর্ডেরটাই)। ক্যামেরা ও মাইকের অনুমতি দিন। হোম স্ক্রিনে যোগ করুন।'],
+  ['মেশিন যোগ করুন','লাল ক্যামেরা টিপুন → মেশিনের ছবি তুলুন (৬টা পর্যন্ত — সামনে, পাশে, নেমপ্লেট)। AI নাম, সাইজ ও স্পেসিফিকেশন ভরে দেয়। দেখে নিন, ঠিক করুন, সংখ্যা দিন → Save to stock। তারপর QR স্টিকার প্রিন্ট করুন।'],
+  ['কেনার বিলসহ','একই স্ক্রিনে “Add purchase bill” → বিলের ছবি তুলুন। কোন লাইনটা এই মেশিন বেছে নিন। স্পেক ও কেনা দাম ভরে যায়।'],
+  ['বিক্রি','মেশিন খুলুন (বা স্টিকার স্ক্যান করুন) → Sell। বিক্রির বিলের জন্য: Snap → Sales bill → ছবি তুলুন; ক্লায়েন্টের তথ্য সেভ হয়।'],
+  ['অন্য ব্রাঞ্চে পাঠানো','মেশিন খুলুন → Move → ব্রাঞ্চ বেছে নিন → In transit। পৌঁছালে অন্য ব্রাঞ্চ In stock করে।'],
+  ['স্টিকার স্ক্যান','Stock → Scan QR sticker, অথবা ফোনের ক্যামেরায় স্টিকার স্ক্যান করে লিংকে টিপুন।'],
+  ['স্টক গণনা','Places/Settings → Stock count → Start। প্রতিটা স্টিকার স্ক্যান করুন বা ＋ টিপুন। তালিকায় না থাকলে ছবি তুলে যোগ করুন। অ্যাডমিন Apply করেন।'],
+  ['নেটওয়ার্ক নেই?','কাজ চালিয়ে যান। এন্ট্রি ফোনে সেভ থাকে (হলুদ বার) এবং নেটওয়ার্ক এলে নিজে থেকে চলে যায়। ব্রাউজারের ডেটা মুছবেন না।'],
+  ['বলে লিখুন','🎤 টিপুন, বাংলা/হিন্দি/ইংরেজিতে বলুন, ■ টিপুন। সেভের আগে পড়ে নিন।'],
+  ['ভুল হলে','মেশিনে − বা Edit ব্যবহার করুন। মুছতে পারেন শুধু অ্যাডমিন। প্রতিটা বদল Moves-এ থাকে।']]}};
+function helpV(v){const L=ui.helpL||'en',H=HELP[L];
+  v.innerHTML=`<div class="seg">${Object.keys(HELP).map(k=>`<button data-helpl="${k}" class="${L===k?'on':''}">${HELP[k].name}</button>`).join('')}</div>
+   <div class="h" style="margin-top:4px">${esc(H.t)}</div>${H.s.map((x,i)=>`<div class="card"><b>${i+1}. ${esc(x[0])}</b><div style="margin-top:4px;line-height:1.55">${esc(x[1])}</div></div>`).join('')}
+   <div class="row" style="gap:8px"><button class="btn red" id="helpPdf" style="flex:1">📄 PDF to share</button><button class="btn" id="helpWa" style="flex:1;background:#1FA855">Send app link</button></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.helpl){ui.helpL=t.dataset.helpl;renderView();return}
+  if(t.id==='helpPdf'){const H=HELP[ui.helpL||'en'];pdfDoc(H.t,esc(location.origin+location.pathname),H.s.map((x,i)=>`<h2>${i+1}. ${esc(x[0])}</h2><p style="font-size:11pt;line-height:1.5;margin:0 0 6px">${esc(x[1])}</p>`).join(''));return}
+  if(t.id==='helpWa'){window.open('https://wa.me/?text='+encodeURIComponent('TL Pathak Stock Live — open this link and sign in with the email and password I sent you:\n'+location.origin+location.pathname),'_blank');return}
+});
+
+/* ================= ENTRY POINTS ================= */
+{const _rv2=renderView;renderView=function(){_rv2.apply(this,arguments);try{
+  const v=$('#view');if(!v||MODE!=='sheet')return;
+  if(ui.view==='home'){const oc=(S.counts||[]).filter(c=>c.status==='open'&&(isAdmin()||!myBranch()||c.locationId===myLoc()));
+    const box=document.createElement('div');
+    box.innerHTML=`${oc.map(c=>`<button class="card" id="goCount" data-cl="${esc(c.locationId)}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--blue);background:#eef4ff;margin-bottom:10px"><div style="font-size:24px">📋</div><div style="flex:1"><b>Stock count in progress — ${esc(locNm(c.locationId))}</b><div class="muted" style="font-size:12.5px">${c.scans||0} scans so far · tap to continue</div></div><span>›</span></button>`).join('')}
+     <div class="row" style="gap:8px;margin-bottom:12px"><button class="btn soft" id="goReports" style="flex:1">📊 Reports &amp; PDF</button>${can('count')?'<button class="btn soft" id="goCountS" style="flex:1">📋 Stock count</button>':''}<button class="btn ghost" id="goHelp" style="flex:none">❓</button></div>`;
+    v.insertBefore(box,v.firstChild)}
+  if(ui.view==='places'&&can('count')){const b=document.createElement('button');b.className='btn soft block';b.id='goCountS';b.style.marginBottom='12px';b.textContent='📋 Stock count (stock-taking)';v.insertBefore(b,v.firstChild)}
+  if(ui.view==='log'){const b=document.createElement('button');b.className='btn soft block';b.id='goReports';b.style.marginBottom='12px';b.textContent='📊 Reports — any day / month, PDF & Excel';v.insertBefore(b,v.firstChild)}
+ }catch(e){}}}
+{const _os2=openSettings;openSettings=function(){_os2.apply(this,arguments);if(MODE!=='sheet')return;const card=$('#sheetCard');if(!card)return;
+  const d=document.createElement('div');const bk=S.backup||{};
+  d.innerHTML=`<button class="btn soft block" id="goReports" style="margin-bottom:8px">📊 Reports &amp; PDF</button>${can('count')?'<button class="btn soft block" id="goCountS" style="margin-bottom:8px">📋 Stock count</button>':''}<button class="btn soft block" id="goHelp" style="margin-bottom:8px">❓ How to use (English · हिन्दी · বাংলা)</button>
+   ${isAdmin()?`<div class="card" style="margin:4px 0 8px"><b>💾 Backups</b><div class="muted" style="font-size:12.5px;margin:2px 0 8px">A full copy of the stock sheet is saved to Google Drive every day (last 30 kept).${bk.day?' Last: '+esc(fdate(bk.day))+'.':''}</div><div class="row" style="gap:8px"><button class="btn soft" id="backupNow" style="flex:1">Backup now</button>${bk.url?`<a class="btn ghost" href="${esc(bk.url)}" target="_blank" rel="noopener" style="flex:1;text-decoration:none">Open folder</a>`:''}</div></div>`:''}`;
+  const anchor=card.querySelector('#openChangePw');if(anchor)anchor.parentNode.insertBefore(d,anchor);else card.appendChild(d)}}
+$('#setBtn').onclick=openSettings;
 </script>
 </body>
 

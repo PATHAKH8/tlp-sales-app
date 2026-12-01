@@ -34,6 +34,8 @@ const SH_USR = 'Stock_Users', USR_COLS = ['email','name','role','location','acti
 const OWNER_EMAIL = 'pathakh@gmail.com';
 const ROLES = ['admin','staff','viewer'];
 const SH_SINV = 'Sales_Invoices', SH_SAL = 'Sales', SH_CLI = 'Clients';
+const SH_CNT = 'Stock_Counts', CNT_COLS = ['id','locationId','status','startedBy','startedAt','closedBy','closedAt','note','resultJson'];
+const SH_CNL = 'Stock_Count_Lines', CNL_COLS = ['countId','itemId','delta','by','at'];
 const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn','qty','unit','rate','amount','gst','landedPerUnit','locationName'];
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
@@ -141,7 +143,8 @@ function handle_(p, isPost) {
       return out_({ ok: true, tempPassword: tmp || '', users: allUsers_().map(pub_) }, cb);
     }
     if (!isPost) {
-      if (a === 'ver') return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb);
+      if (a === 'ver') { try { backupDaily_(false); } catch (e) {} return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb); }
+      if (a === 'log') return out_({ ok: true, data: logRange_(+p.from || 0, +p.to || Date.now(), br || String(p.location || '')) }, cb);
       if (a === 'all') return out_({ ok: true, data: state_(cost, br, me) }, cb);
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
       if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', br || p.location || '') }, cb);
@@ -161,10 +164,16 @@ function handle_(p, isPost) {
     try {
       const by = String(me.name || me.email).slice(0, 40);
       let res = {};
+      const CC = CacheService.getScriptCache(), cid = p.cid ? 'cid_' + String(p.cid).slice(0, 60) : '';
+      if (cid) { const hit = CC.get(cid); if (hit) return out_({ ok: true, dup: true, res: JSON.parse(hit), data: state_(cost, br, me) }); }
       if (br) guardBranch_(a, p, br);
       const need = a === 'adjust' ? ((+p.delta || 0) > 0 ? 'add' : 'edit') : NEED[a];
       if (need && !admin && !(me.perms && me.perms[need])) throw new Error('Your admin has not allowed you to ' + NEED_TXT[need]);
       switch (a) {
+        case 'countStart': res = countStart_(br || String(p.locationId || ''), by); break;
+        case 'countAdd': res = countAdd_(String(p.countId || ''), String(p.itemId || ''), +p.delta || 0, by, br); break;
+        case 'countClose': if (!admin) throw new Error('Only an admin can finish a stock count'); res = countClose_(String(p.countId || ''), !!p.apply, by); break;
+        case 'backupNow': if (!admin) throw new Error('Admins only'); res = backupDaily_(true); break;
         case 'fillSpecs': res = fillSpecsAction_(p.id, p.extra || [], by); break;
         case 'addItem': res = addItem_(p.item || {}, p.photos || [], by); break;
         case 'adjust': res = adjust_(p.id, +p.delta || 0, by, p.photos); break;
@@ -193,6 +202,7 @@ function handle_(p, isPost) {
       }
       bump_();
       SpreadsheetApp.flush();
+      if (cid) { try { CC.put(cid, JSON.stringify(res || {}), 21600); } catch (e) {} }
       return out_({ ok: true, res: res, data: state_(cost, br, me) });
     } finally { lock.releaseLock(); }
   } catch (err) {
@@ -224,15 +234,15 @@ function saveCompany_(c) {
 function deleteCompany_(id) { P.setProperty('COMPANIES', JSON.stringify(companies_().filter(x => x.id !== id))); return {}; }
 /* who sees which bills: own bills always; plus the companies listed ('*' = all). Older settings carry over. */
 /* what a login may DO. Admin: everything. View-only: nothing. Staff: as the admin ticks (defaults = everything except confirm, which branch in-charges get). */
-const PERMS = ['add', 'edit', 'move', 'sell', 'buy', 'confirm', 'stickers'];
+const PERMS = ['add', 'edit', 'move', 'sell', 'buy', 'confirm', 'stickers', 'count'];
 function perms_(email, role, location) {
   const o = {}; if (role === 'admin' || role === 'viewer') { PERMS.forEach(k => o[k] = role === 'admin'); return o; }
   let v = null; try { v = JSON.parse(P.getProperty('PERM_' + email) || 'null'); } catch (e) {}
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
-const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
   let v = null; try { v = JSON.parse(P.getProperty('VIS_' + email) || 'null'); } catch (e) {}
@@ -292,6 +302,8 @@ function state_(admin, br, me) {
   const lvl = l => l.indexOf('*') >= 0 ? 'all' : l.length ? 'some' : 'own';
   st.see = { buys: lvl(V.b), sales: lvl(V.s) };
   st.perms = me ? (me.perms || perms_(me.email, me.role, me.location)) : null;
+  try { st.counts = counts_(br); } catch (e) { st.counts = []; }
+  if (me && me.role === 'admin') st.backup = { day: P.getProperty('BACKUP_DAY') || '', url: P.getProperty('BACKUP_FOLDER') ? 'https://drive.google.com/drive/folders/' + P.getProperty('BACKUP_FOLDER') : '' };
   st.companies = companies_().map(c => ({ id: c.id, name: c.name, gstin: c.gstin, locs: c.locs || [] }));
   if (admin) st.priceLists = priceLists_();
   return st;
@@ -613,6 +625,73 @@ function fillSpecsAction_(id, extra, by) {
   const r = findItem_(id), it = toItem_(r), before = it.specs.length, src = fillSpecs_(it, extra);
   if (it.specs.length > before) { it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it); }
   return { added: it.specs.length - before, from: src };
+}
+/* ---------------- stock counts (stock-taking) ----------------
+   One open count per branch. Everyone counting adds lines (+1 per scan, or a +/- tap).
+   An admin finishes it: either applies the counted numbers to stock (logged), or cancels. */
+function counts_(br) {
+  const ss = ss_(); if (!ss.getSheetByName(SH_CNT)) return [];
+  const all = rows_(SH_CNT, CNT_COLS).filter(c => !br || String(c.locationId) === br);
+  const open = all.filter(c => c.status === 'open'), ids = {}; open.forEach(c => ids[c.id] = { counted: {}, people: {}, scans: 0, last: 0 });
+  if (open.length && ss.getSheetByName(SH_CNL)) rows_(SH_CNL, CNL_COLS).forEach(l => { const o = ids[l.countId]; if (!o) return;
+    o.counted[l.itemId] = (o.counted[l.itemId] || 0) + (+l.delta || 0); o.people[l.by] = 1; o.scans++; o.last = Math.max(o.last, +l.at || 0); });
+  const pub = c => ({ id: String(c.id), locationId: String(c.locationId), status: c.status, startedBy: c.startedBy, startedAt: +c.startedAt || 0, closedBy: c.closedBy || '', closedAt: +c.closedAt || 0 });
+  return open.map(c => Object.assign(pub(c), { counted: ids[c.id].counted, people: Object.keys(ids[c.id].people), scans: ids[c.id].scans, last: ids[c.id].last }))
+    .concat(all.filter(c => c.status !== 'open').slice(-12).reverse().map(c => { let r = []; try { r = JSON.parse(c.resultJson || '[]'); } catch (e) {} return Object.assign(pub(c), { result: r }); }));
+}
+function countStart_(loc, by) {
+  if (!loc) throw new Error('Choose the branch to count');
+  const sh = ensure_(ss_(), SH_CNT, CNT_COLS); ensure_(ss_(), SH_CNL, CNL_COLS);
+  const ex = rows_(SH_CNT, CNT_COLS).find(c => String(c.locationId) === loc && c.status === 'open');
+  if (ex) return { id: String(ex.id), existing: true };
+  const id = 'ct' + Date.now().toString(36);
+  sh.appendRow([id, loc, 'open', by, Date.now(), '', '', '', '']);
+  log_({ by: by, action: 'count', itemName: 'Stock count started', to: loc });
+  return { id: id };
+}
+function countAdd_(countId, itemId, delta, by, br) {
+  const c = rows_(SH_CNT, CNT_COLS).find(x => String(x.id) === countId);
+  if (!c || c.status !== 'open') throw new Error('This count is already finished');
+  if (br && String(c.locationId) !== br) throw new Error('You can only count your own branch');
+  const it = toItem_(findItem_(itemId));
+  if (String(it.locationId) !== String(c.locationId)) throw new Error('That machine is booked at ' + (locName_(it.locationId) || 'another branch') + ' — move it here first');
+  if (!delta) return {};
+  ss_().getSheetByName(SH_CNL).appendRow([countId, itemId, delta, by, Date.now()]);
+  return {};
+}
+function countClose_(countId, apply, by) {
+  const c = rows_(SH_CNT, CNT_COLS).find(x => String(x.id) === countId);
+  if (!c || c.status !== 'open') throw new Error('This count is already finished');
+  const counted = {}; rows_(SH_CNL, CNL_COLS).forEach(l => { if (String(l.countId) === countId) counted[l.itemId] = (counted[l.itemId] || 0) + (+l.delta || 0); });
+  const loc = String(c.locationId), result = [], now = Date.now();
+  rows_(SH_ITEMS, ITEM_COLS).forEach(r => { const it = toItem_(r); if (String(it.locationId) !== loc) return;
+    const book = isLive_(it) ? it.qty : 0, got = Math.max(0, counted[it.id] || 0);
+    if (!book && !got) return;
+    result.push({ itemId: it.id, name: it.name, group: groupOf_(it), book: book, counted: got });
+    if (apply && got !== book) {
+      it.qty = got; if (got > 0 && it.status === 'Sold') it.status = 'In stock'; it.updatedAt = now; it.updatedBy = by; writeItem_(r._row, it);
+      log_({ by: by, action: 'count', itemId: it.id, itemName: it.name, qty: Math.abs(got - book), from: loc, note: 'Stock count: books ' + book + ' → counted ' + got });
+    } });
+  const sh = ss_().getSheetByName(SH_CNT);
+  sh.getRange(c._row, 3).setValue(apply ? 'applied' : 'cancelled'); sh.getRange(c._row, 6, 1, 2).setValues([[by, now]]); sh.getRange(c._row, 9).setValue(JSON.stringify(result).slice(0, 49000));
+  log_({ by: by, action: 'count', itemName: apply ? 'Stock count applied' : 'Stock count cancelled', from: loc, note: result.filter(x => x.book !== x.counted).length + ' differences' });
+  return { result: result, applied: apply };
+}
+/* ---------------- full movement log for reports ---------------- */
+function logRange_(from, to, loc) {
+  return rows_(SH_LOG, LOG_COLS).filter(r => { const t = +r.at || 0; return t >= from && t <= to && (!loc || String(r.from) === loc || String(r.to) === loc); })
+    .slice(-5000).map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
+}
+/* ---------------- daily backup: a dated copy of this whole spreadsheet, last 30 kept ---------------- */
+function backupDaily_(force) {
+  const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  if (!force && P.getProperty('BACKUP_DAY') === day) return { day: day, skipped: true };
+  P.setProperty('BACKUP_DAY', day);
+  const f = folder_('BACKUP_FOLDER', 'TL Pathak Stock Backups');
+  DriveApp.getFileById(ss_().getId()).makeCopy('TL Pathak Stock backup ' + day + (force ? ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH-mm') : ''), f);
+  const files = [], it = f.getFiles(); while (it.hasNext()) files.push(it.next());
+  files.sort((x, y) => y.getDateCreated() - x.getDateCreated()).slice(30).forEach(x => { try { x.setTrashed(true); } catch (e) {} });
+  return { day: day, url: 'https://drive.google.com/drive/folders/' + f.getId() };
 }
 function deleteItem_(id, by) {
   const r = findItem_(id);
