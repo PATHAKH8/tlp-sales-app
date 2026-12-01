@@ -386,7 +386,8 @@ function invoicePrompt(groups){return `These photo(s) are the pages of ONE purch
 Numbers: plain numbers, no commas, no ₹. Date: YYYY-MM-DD.
 For EACH line item: desc (as written), hsn, qty, unit (Nos/Set/Kg…), rate (per unit, BEFORE GST), amount (line taxable value, BEFORE GST), gst (GST rate % if shown, else 0), isMachine (true for machines/equipment we would keep in stock, false for spares, consumables, services, freight), group: for machines, return the matching stock group EXACTLY if one of these is the same kind and size: ${JSON.stringify(groups.slice(0,150))}; otherwise propose "<Machine Type> · <Size>" (e.g. "All-Geared Lathe · 6 ft"); "" for non-machines.
 Also: supplier (seller's name), gstin (seller's GSTIN), invoiceNo, date, subtotal (total taxable value), tax (total GST = CGST+SGST or IGST), freight (freight/transport/packing/loading/other charges, before GST, 0 if none), total (grand total payable), confidence ("high"|"medium"|"low"), notes (short: anything unclear).
-Reply with ONLY this JSON: {"supplier":"","gstin":"","invoiceNo":"","date":"","lines":[{"desc":"","hsn":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":""}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
+Also buyerGstin = the BUYER's GSTIN (that is us, TL Pathak Group's company in "Bill to"), "" if not printed.
+Reply with ONLY this JSON: {"supplier":"","gstin":"","buyerGstin":"","invoiceNo":"","date":"","lines":[{"desc":"","hsn":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":""}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
 
 /* ================= BACKEND: Claude-hosted ================= */
 const CB={
@@ -480,7 +481,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -524,6 +525,7 @@ async function readInvoice(){
     if(!o||typeof o!=='object')throw new Error('AI reply was unclear — tap “Read again”.');
     const f=inv.f;
     for(const k of ['supplier','gstin','invoiceNo','notes','confidence'])if(typeof o[k]==='string')f[k]=o[k].slice(0,200);
+    f.buyerGstin=String(o.buyerGstin||'');{const c=coMatch(f.buyerGstin);if(c)f.company=c}
     if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))f.date=o.date;
     f.tax=num(o.tax);f.freight=num(o.freight);f.total=num(o.total);
     f.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),addStock:!!l.isMachine&&!!l.group}});
@@ -721,7 +723,7 @@ function invHTML(){
     <label class="fld"><span>Supplier</span><input class="inp" data-if="supplier" value="${esc(f.supplier)}"></label>
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-if="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-if="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Supplier GSTIN</span><input class="inp" data-if="gstin" value="${esc(f.gstin)}" style="text-transform:uppercase"></label>
-    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Received at</span><select class="sel" data-if="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>${coSelect('data-if',f.company,f.locationId)}
   </div>
   <div class="h">Items <button id="addLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>`<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-li="${ix}" data-lk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -748,7 +750,7 @@ async function saveInv(){
   invTotals();
   const rec={supplier:f.supplier.trim(),gstin:(f.gstin||'').toUpperCase().trim(),invoiceNo:f.invoiceNo.trim(),date:f.date,locationId:f.locationId,
     lines:f.lines.filter(l=>l.desc||l.group||num(l.amount)).map(l=>({desc:l.desc,hsn:l.hsn||'',qty:num(l.qty),unit:l.unit||'Nos',rate:num(l.rate),amount:num(l.amount),gst:num(l.gst),group:(l.group||'').trim(),addStock:!!l.addStock})),
-    subtotal:f.lines.reduce((a,l)=>a+num(l.amount),0),tax:num(f.tax),freight:num(f.freight),total:num(f.total)||0,notes:f.notes||''};
+    subtotal:f.lines.reduce((a,l)=>a+num(l.amount),0),tax:num(f.tax),freight:num(f.freight),total:num(f.total)||0,notes:f.notes||'',company:f.company||'',buyerGstin:f.buyerGstin||''};
   if(!rec.total)rec.total=+(rec.subtotal+rec.tax+rec.freight).toFixed(2);
   const dup=S.purchases.find(p=>p.invoiceNo&&rec.invoiceNo&&p.invoiceNo.toLowerCase()===rec.invoiceNo.toLowerCase()&&(p.supplier||'').toLowerCase()===rec.supplier.toLowerCase());
   if(dup&&!inv.dupOk){inv.dupOk=true;toast('This invoice no. from this supplier is already saved. Tap Save again to save anyway.');return}
@@ -765,8 +767,9 @@ function buyV(v){
   const t=ui.bq.toLowerCase().trim();
   const ph={sales:'Client, invoice no., machine, serial…',inv:'Supplier, invoice no., item…',clients:'Name, phone, GSTIN, city…',prices:'Machine group, supplier…',lists:'Search all price lists: model, size, maker…'}[ui.buyMode];
   let head=`${seg}<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A919C" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bq" placeholder="${ph}" value="${esc(ui.bq)}" autocomplete="off"></div>`;
-  const see=S.see||{buys:true,sales:true},mineNote=(ui.buyMode==='inv'&&!see.buys)||((ui.buyMode==='sales'||ui.buyMode==='clients')&&!see.sales);
-  if(mineNote&&MODE==='sheet')head+=`<div class="muted" style="margin:-4px 2px 10px;font-size:12.5px">🔒 You see only the ${ui.buyMode==='clients'?'clients from bills':'bills'} you entered. Admins see all.</div>`;
+  const see=S.see||{buys:'all',sales:'all'},lv=ui.buyMode==='inv'?see.buys:(ui.buyMode==='sales'||ui.buyMode==='clients')?see.sales:'all';
+  if(MODE==='sheet'&&lv&&lv!=='all'&&lv!==true){const cl=ui.buyMode==='clients'?'clients from bills':'bills',my=(CFG.user&&CFG.user.vis&&CFG.user.vis[ui.buyMode==='inv'?'b':'s'])||[];
+    head+=`<div class="muted" style="margin:-4px 2px 10px;font-size:12.5px">🔒 You see ${lv==='own'?`only the ${cl} you entered`:`${cl} of ${esc(my.map(coName).filter(Boolean).join(', ')||'your companies')} + the ones you entered`}. Your admin decides this.</div>`}
   if(ui.buyMode==='sales')return salesV(v,head,t);
   if(ui.buyMode==='clients')return clientsV(v,head,t);
   if(ui.buyMode==='lists')return listsV(v,head,t);
@@ -867,7 +870,7 @@ function openSettings(){
   if(MODE!=='sheet'){openSheet(`<div class="sh-t">Stock server</div><div class="sh-s">Paste the Apps Script /exec link (Hitesh has it).</div><label class="fld"><span>Server link</span><input class="inp" id="sApi" value="${esc(CFG.api)}" placeholder="https://script.google.com/macros/s/…/exec"></label><button class="btn block" id="saveApi">Save</button>`);return}
   const u=CFG.user||{};
   openSheet(`<div class="sh-t">${esc(u.name||'Account')}</div><div class="sh-s">${esc(u.email||'')} · ${esc({admin:'Admin',staff:'Staff',viewer:'View only'}[u.role]||'')}</div>
-  ${isAdmin()?`<button class="btn block" id="openUsers" style="margin-bottom:8px">👥 Users &amp; passwords</button>`:''}
+  ${isAdmin()?`<button class="btn block" id="openUsers" style="margin-bottom:8px">👥 Users &amp; passwords</button><button class="btn soft block" id="openCos" style="margin-bottom:8px">🏢 Companies (who bills as what)</button>`:''}
   <button class="btn soft block" id="openChangePw" style="margin-bottom:8px">Change my password</button>
   <button class="btn ghost block" id="signOut" style="color:var(--red)">Sign out</button>`);
 }
@@ -1042,10 +1045,10 @@ let sale=newSale();
 function salePrompt(groups){return `These photo(s) are the pages of ONE SALES invoice issued by TL Pathak Group (it may be printed under Pathak Industries Kol, Pathak Engineers or another group company) to a customer. Extract exactly what is written — never invent. If something is unreadable leave it empty/0 and mention it in "notes".
 Numbers: plain numbers, no commas, no ₹. Date: YYYY-MM-DD.
 client = the BUYER ("Bill to" / "Buyer" / "Consignee" / "Party"): name, gstin, phone, email, address (one line), city, state, contactPerson.
-seller = our company name printed as the seller.
+seller = our company name printed as the seller; sellerGstin = the seller's (our) GSTIN.
 For EACH line item: desc (as written), hsn, serial (machine serial / Sl. No. / M/c No. if written, else ""), qty, unit, rate (per unit BEFORE GST), amount (taxable value BEFORE GST), gst (GST %), isMachine (true for machines/equipment from stock; false for spares, services, freight, installation), group: for machines return the matching stock group EXACTLY if one of these is the same kind and size: ${JSON.stringify(groups.slice(0,150))}; otherwise propose "<Machine Type> · <Size>"; "" for non-machines.
 Also: invoiceNo, date, subtotal (taxable value), tax (total GST), freight (freight/packing/other charges before GST, 0 if none), total (grand total), confidence ("high"|"medium"|"low"), notes.
-Reply with ONLY this JSON: {"seller":"","invoiceNo":"","date":"","client":{"name":"","gstin":"","phone":"","email":"","address":"","city":"","state":"","contactPerson":""},"lines":[{"desc":"","hsn":"","serial":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":""}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
+Reply with ONLY this JSON: {"seller":"","sellerGstin":"","invoiceNo":"","date":"","client":{"name":"","gstin":"","phone":"","email":"","address":"","city":"","state":"","contactPerson":""},"lines":[{"desc":"","hsn":"","serial":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":""}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
 function clientKey(c){
   const g=String(c.gstin||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(g.length>=15)return 'g-'+g.slice(0,15);
   const p=String(c.phone||'').replace(/\D/g,'').slice(-10);if(p.length===10)return 'p-'+p;
@@ -1067,6 +1070,7 @@ async function readSale(){
     const f=sale.f,c=o.client||{};
     for(const k of ['name','gstin','phone','email','address','city','state','contactPerson'])if(typeof c[k]==='string')f.client[k]=c[k].slice(0,200);
     for(const k of ['invoiceNo','seller','notes','confidence'])if(typeof o[k]==='string')f[k]=o[k].slice(0,200);
+    f.sellerGstin=String(o.sellerGstin||'');{const c=coMatch(f.sellerGstin,f.seller);if(c)f.company=c}
     if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))f.date=o.date;
     f.tax=num(o.tax);f.freight=num(o.freight);f.total=num(o.total);
     f.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||''),serial:String(l.serial||'').slice(0,60),qty,unit:String(l.unit||'Nos'),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),fromStock:!!l.isMachine&&!!l.group}});
@@ -1104,7 +1108,7 @@ function saleHTML(){
   <div class="card">
     <div class="grid2"><label class="fld"><span>Invoice no.</span><input class="inp" data-sf="invoiceNo" value="${esc(f.invoiceNo)}"></label><label class="fld"><span>Date</span><input class="inp" type="date" data-sf="date" value="${esc(f.date)}"></label></div>
     <label class="fld"><span>Billed by (our company)</span><input class="inp" data-sf="seller" value="${esc(f.seller)}" placeholder="Pathak Industries Kol / Pathak Engineers…"></label>
-    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>
+    <label class="fld"><span>Sold from (stock comes out of)</span><select class="sel" data-sf="locationId">${branchOptions(f.locationId,'— Choose showroom / warehouse —')}</select></label>${coSelect('data-sf',f.company,f.locationId)}
   </div>
   <div class="h">Items sold <button id="addSLine">＋ Add line</button></div>
   ${f.lines.map((l,ix)=>{const av=l.group?stockAt(l.group,f.locationId):0,mg=margin(l);return `<div class="line"><div class="top2"><b>#${ix+1}</b><input class="inp" style="flex:1" data-sli="${ix}" data-slk="desc" value="${esc(l.desc)}" placeholder="Description"><button data-rmsline="${ix}" style="color:var(--ink3);font-size:20px" aria-label="Remove">×</button></div>
@@ -1134,7 +1138,7 @@ async function saveSale(){
   const client={name:c.name.trim(),gstin:(c.gstin||'').toUpperCase().trim(),phone:(c.phone||'').trim(),email:(c.email||'').trim(),address:(c.address||'').trim(),city:(c.city||'').trim(),state:(c.state||'').trim(),contactPerson:(c.contactPerson||'').trim()};
   const ex=findClient(client);const key=ex?(ex.key||ex.id):clientKey(client);
   const lines=f.lines.filter(l=>l.desc||l.group||num(l.amount)).map(l=>({desc:l.desc,hsn:l.hsn||'',serial:(l.serial||'').trim(),qty:num(l.qty),unit:l.unit||'Nos',rate:num(l.rate),amount:num(l.amount),gst:num(l.gst),group:(l.group||'').trim(),fromStock:!!l.fromStock}));
-  const rec={invoiceNo:f.invoiceNo.trim(),date:f.date,seller:f.seller.trim(),locationId:f.locationId,clientKey:key,client,lines,subtotal:lines.reduce((a,l)=>a+l.amount,0),tax:num(f.tax),freight:num(f.freight),total:num(f.total),notes:f.notes||''};
+  const rec={company:f.company||'',sellerGstin:f.sellerGstin||'',invoiceNo:f.invoiceNo.trim(),date:f.date,seller:f.seller.trim(),locationId:f.locationId,clientKey:key,client,lines,subtotal:lines.reduce((a,l)=>a+l.amount,0),tax:num(f.tax),freight:num(f.freight),total:num(f.total),notes:f.notes||''};
   if(!rec.total)rec.total=+(rec.subtotal+rec.tax+rec.freight).toFixed(2);
   const dup=rec.invoiceNo&&S.sales.find(s=>(s.invoiceNo||'').toLowerCase()===rec.invoiceNo.toLowerCase()&&(s.seller||'').toLowerCase()===rec.seller.toLowerCase());
   if(dup&&!sale.dupOk){sale.dupOk=true;toast('Sales invoice '+rec.invoiceNo+' is already saved. Tap Save again to save anyway.');return}
@@ -1399,7 +1403,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+(u.salesAll?' · sees all sales':' · own bills only'):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+' · buys: '+visTxt((u.vis||{}).b)+' · sales: '+visTxt((u.vis||{}).s):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1413,14 +1417,14 @@ function userForm(u){
   <div class="grid2"><label class="fld"><span>Role</span><select class="sel" id="uRole"><option value="staff" ${u.role==='staff'?'selected':''}>Staff</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>${USERS_LINKED?'':`<option value="viewer" ${u.role==='viewer'?'selected':''}>View only</option>`}</select></label>
   <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
-  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices &amp; everyone’s purchase bills, price lists</label>
-  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uSales" ${u.salesAll||u.role==='admin'?'checked':''}> Sees everyone’s sales bills &amp; full client list</label>
-  <div class="muted" style="font-size:12.5px;margin:-2px 0 10px">Everyone can <b>add</b> purchase and sales bills. Without these ticks they see only the bills they entered themselves.</div>
+  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, stock value &amp; price lists</label>
+  ${visPicker('b','Purchase bills they can see',u)}${visPicker('s','Sales bills &amp; clients they can see',u)}
+  <div class="muted" style="font-size:12.5px;margin:-2px 0 10px">Everyone can <b>add</b> bills and always sees the ones they entered. Branch limits apply on top.</div>
   ${n?'':`<label class="chk" style="margin-bottom:12px"><input type="checkbox" id="uActive" ${u.active||u.pending||u.noStock?'checked':''}> ${u.pending?'Approve this account':'Account active (untick to block sign-in)'}</label>`}
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,salesAll:$('#uRole').value==='admin'||$('#uSales').checked,active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,vis:{b:visRead('b'),s:visRead('s')},active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
   if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
@@ -1789,7 +1793,7 @@ function billHTML(){
     ${b.photos.length&&!b.busy&&!b.savedId?`<div class="row" style="margin:-4px 0 10px"><button class="btn soft" id="rereadBill">↻ Read bill ${b.aiDone||b.err?'again':'with AI'}</button></div>`:''}
     ${b.savedId?`<div class="muted"><b>${esc(f.supplier||'Supplier')}</b> · inv ${esc(f.invoiceNo||'—')} · ${esc(fdate(f.date))}</div>`:`
     <div class="grid2"><label class="fld"><span>Supplier</span><input class="inp" data-bf="supplier" value="${esc(f.supplier)}"></label><label class="fld"><span>Invoice no.</span><input class="inp" data-bf="invoiceNo" value="${esc(f.invoiceNo)}"></label>
-    <label class="fld"><span>Bill date</span><input class="inp" type="date" data-bf="date" value="${esc(f.date)}"></label><label class="fld"><span>Supplier GSTIN</span><input class="inp" data-bf="gstin" value="${esc(f.gstin)}"></label></div>`}
+    <label class="fld"><span>Bill date</span><input class="inp" type="date" data-bf="date" value="${esc(f.date)}"></label><label class="fld"><span>Supplier GSTIN</span><input class="inp" data-bf="gstin" value="${esc(f.gstin)}"></label></div>${coSelect('data-bf',f.company,snap.form.locationId)}`}
     ${multi?`<div class="fld" style="margin-top:4px"><span>This bill has ${b.lines.length} items — which one is this machine?</span>${b.lines.map(lineRow).join('')}</div>
       ${!b.savedId&&left.length>1?`<button class="btn ghost block" id="billAll" style="margin-top:10px">Add every item on this bill in one go instead</button>`:''}`
     :`<div class="grid2"><label class="fld"><span>Buy price per unit (excl. GST) ₹</span><input class="inp" inputmode="decimal" data-bf="rate" value="${esc(b.rate)}"></label><label class="fld"><span>GST %</span><input class="inp" inputmode="decimal" data-bf="gst" value="${esc(b.gst)}"></label></div>`}
@@ -1807,6 +1811,7 @@ async function readBill(){
     const o=await BE().vision(invoicePrompt(allGroups()),b.photos);
     if(!o||typeof o!=='object')throw new Error('AI reply was unclear — tap “Read bill again”.');
     for(const k of ['supplier','gstin','invoiceNo','notes'])if(typeof o[k]==='string')b.f[k]=o[k].slice(0,200);
+    b.f.buyerGstin=String(o.buyerGstin||'');{const c=coMatch(b.f.buyerGstin);if(c)b.f.company=c}
     if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))b.f.date=o.date;
     b.f.tax=num(o.tax);b.f.freight=num(o.freight);b.f.total=num(o.total);
     b.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),isMachine:!!l.isMachine}});
@@ -1868,6 +1873,45 @@ $('#xPick').addEventListener('change',async e=>{
   toast('Adding '+files.length+' photo'+(files.length>1?'s':'')+'…');const thumbs=[];
   for(const f of files){try{thumbs.push((await prepPhoto(f,'m')).thumb)}catch(x){}}
   if(thumbs.length&&await act('addPhotos',{id,thumbs},'Photos added ✓')){if(MODE==='sheet')await SB.refresh(true);openItem(id)}
+});
+
+/* ================= COMPANIES & WHO SEES WHICH BILLS ================= */
+function coName(id){const c=(S.companies||[]).find(x=>x.id===id);return c?c.name:''}
+function coOfLoc(loc){const c=(S.companies||[]).find(x=>(x.locs||[]).includes(loc));return c?c.id:''}
+function coMatch(gstin,name){const g=String(gstin||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const C=S.companies||[];
+  let c=g.length>=15?C.find(x=>x.gstin&&x.gstin===g.slice(0,15)):null;
+  if(!c&&name){const n=String(name).toLowerCase();c=C.find(x=>n.includes(x.name.toLowerCase()))}return c?c.id:''}
+function coSelect(attr,val,loc){const C=S.companies||[];if(!C.length)return '';const auto=coName(coOfLoc(loc));
+  return `<label class="fld"><span>Company (whose bill)</span><select class="sel" ${attr}="company"><option value="">${auto?'Branch company — '+esc(auto):'— Choose company —'}</option>${C.map(c=>`<option value="${esc(c.id)}" ${c.id===val?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`}
+function visTxt(l){l=l||[];return l.includes('*')?'all':l.length?l.map(coName).filter(Boolean).join(', ')||l.length+' cos':'own only'}
+function visPicker(k,label,u){const l=(u.vis&&u.vis[k])||(u.role==='admin'?['*']:[]),C=S.companies||[],all=l.includes('*')||u.role==='admin',dis=u.role==='admin'?'disabled':'';
+  return `<div class="fld" style="margin-bottom:8px"><span>${label}</span><div class="card" style="padding:8px 10px;margin:4px 0 0">
+   <label class="chk"><input type="radio" name="vis${k}" value="own" ${!all&&!l.length?'checked':''} ${dis}> Only the ones they entered</label>
+   ${C.length?`<label class="chk"><input type="radio" name="vis${k}" value="cos" ${!all&&l.length?'checked':''} ${dis}> These companies:</label>
+   <div style="padding-left:26px">${C.map(c=>`<label class="chk" style="font-size:14px"><input type="checkbox" data-vis${k}="${esc(c.id)}" ${l.includes(c.id)?'checked':''} ${dis}> ${esc(c.name)}</label>`).join('')}</div>`:''}
+   <label class="chk"><input type="radio" name="vis${k}" value="all" ${all?'checked':''} ${dis}> All companies</label></div></div>`}
+function visRead(k){const r=document.querySelector(`input[name="vis${k}"]:checked`);const m=r?r.value:'own';if(m==='all')return ['*'];if(m==='own')return [];
+  return [...document.querySelectorAll(`[data-vis${k}]`)].filter(x=>x.checked).map(x=>x.getAttribute('data-vis'+k))}
+document.addEventListener('change',e=>{const t=e.target;for(const k of ['b','s'])if(t.hasAttribute&&t.hasAttribute('data-vis'+k)&&t.checked){const r=document.querySelector(`input[name="vis${k}"][value="cos"]`);if(r)r.checked=true}});
+function openCos(edit){
+  const C=S.companies||[];
+  if(edit!==undefined){const c=C.find(x=>x.id===edit)||{id:'',name:'',gstin:'',locs:[]};
+    return openSheet(`<div class="sh-t">${c.id?'Edit company':'Add a company'}</div><div class="sh-s">Bills are filed under a company. Pick the branches that bill as this company.</div>
+    <label class="fld"><span>Company name</span><input class="inp" id="coName" value="${esc(c.name)}" placeholder="e.g. Pathak Engineers"></label>
+    <label class="fld"><span>GSTIN</span><input class="inp" id="coGst" value="${esc(c.gstin)}" autocapitalize="characters" placeholder="15 characters"></label>
+    <div class="fld"><span>Branches that bill as this company</span>${sortedLocs().map(l=>{const o=C.find(x=>x.id!==c.id&&(x.locs||[]).includes(l.id));return `<label class="chk"><input type="checkbox" data-coloc="${esc(l.id)}" ${(c.locs||[]).includes(l.id)?'checked':''}> ${esc(l.name)}${o?` <small class="muted">(now ${esc(o.name)})</small>`:''}</label>`}).join('')}</div>
+    <button class="btn block" id="coSave" data-id="${esc(c.id)}">Save</button>${c.id?`<button class="btn ghost block" id="coDel" data-id="${esc(c.id)}" style="margin-top:8px;color:var(--red)">Delete company</button>`:''}<button class="btn ghost block" id="coBack" style="margin-top:8px">Back</button>`)}
+  openSheet(`<div class="sh-t">Companies</div><div class="sh-s">Each bill belongs to one company — found from our GSTIN on the bill, or the branch. In Users you then choose whose bills each person can see.</div>
+  ${C.map(c=>`<button class="inv" data-coedit="${esc(c.id)}"><div class="tx"><b>${esc(c.name)}</b><small>${esc(c.gstin||'No GSTIN')} · ${(c.locs||[]).map(shortLoc).join(', ')||'no branch'}</small></div></button>`).join('')||'<div class="empty">No companies yet</div>'}
+  <button class="btn block" id="coAdd" style="margin-top:10px">＋ Add company</button>`)}
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='openCos'){openCos();return}
+  if(t.id==='coAdd'){openCos('');return}
+  if(t.dataset.coedit){openCos(t.dataset.coedit);return}
+  if(t.id==='coBack'){openCos();return}
+  if(t.id==='coSave'){const company={id:t.dataset.id||'',name:$('#coName').value.trim(),gstin:$('#coGst').value.trim(),locs:[...document.querySelectorAll('[data-coloc]')].filter(x=>x.checked).map(x=>x.dataset.coloc)};
+    if(!company.name){toast('Company name needed');return}if(await act('saveCompany',{company},'Company saved ✓')){await SB.refresh(true);openCos()}return}
+  if(t.id==='coDel'){if(await act('deleteCompany',{id:t.dataset.id},'Company deleted')){await SB.refresh(true);openCos()}return}
 });
 </script>
 </body>
