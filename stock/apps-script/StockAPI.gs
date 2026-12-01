@@ -162,6 +162,8 @@ function handle_(p, isPost) {
       const by = String(me.name || me.email).slice(0, 40);
       let res = {};
       if (br) guardBranch_(a, p, br);
+      const need = a === 'adjust' ? ((+p.delta || 0) > 0 ? 'add' : 'edit') : NEED[a];
+      if (need && !admin && !(me.perms && me.perms[need])) throw new Error('Your admin has not allowed you to ' + NEED_TXT[need]);
       switch (a) {
         case 'addItem': res = addItem_(p.item || {}, p.photos || [], by); break;
         case 'adjust': res = adjust_(p.id, +p.delta || 0, by, p.photos); break;
@@ -220,6 +222,16 @@ function saveCompany_(c) {
 }
 function deleteCompany_(id) { P.setProperty('COMPANIES', JSON.stringify(companies_().filter(x => x.id !== id))); return {}; }
 /* who sees which bills: own bills always; plus the companies listed ('*' = all). Older settings carry over. */
+/* what a login may DO. Admin: everything. View-only: nothing. Staff: as the admin ticks (defaults = everything except confirm, which branch in-charges get). */
+const PERMS = ['add', 'edit', 'move', 'sell', 'buy', 'confirm', 'stickers'];
+function perms_(email, role, location) {
+  const o = {}; if (role === 'admin' || role === 'viewer') { PERMS.forEach(k => o[k] = role === 'admin'); return o; }
+  let v = null; try { v = JSON.parse(P.getProperty('PERM_' + email) || 'null'); } catch (e) {}
+  PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
+  return o;
+}
+const NEED = { addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
   let v = null; try { v = JSON.parse(P.getProperty('VIS_' + email) || 'null'); } catch (e) {}
@@ -278,6 +290,7 @@ function state_(admin, br, me) {
   st.purchases = purchases_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.b, x.company));
   const lvl = l => l.indexOf('*') >= 0 ? 'all' : l.length ? 'some' : 'own';
   st.see = { buys: lvl(V.b), sales: lvl(V.s) };
+  st.perms = me ? (me.perms || perms_(me.email, me.role, me.location)) : null;
   st.companies = companies_().map(c => ({ id: c.id, name: c.name, gstin: c.gstin, locs: c.locs || [] }));
   if (admin) st.priceLists = priceLists_();
   return st;
@@ -399,11 +412,12 @@ function byKey_(key) {
 }
 
 // An admin may confirm any machine. A branch in-charge may confirm the machines at their own branch.
-function canConfirmAny_(me) { return !!(me && (me.role === 'admin' || me.location)); }
+function canConfirmAny_(me) { return !!(me && (me.role === 'admin' || (me.perms && me.perms.confirm))); }
 function canConfirm_(me, item) {
   if (!me) return false;
   if (me.role === 'admin') return true;
-  return !!(me.location && item && String(item.locationId || '') === String(me.location));
+  if (!(me.perms && me.perms.confirm)) return false;
+  return !!(item && (me.allBranches || (me.location && String(item.locationId || '') === String(me.location))));
 }
 
 function matchItem_(id, catalogKey, catalogName, by, me) {
@@ -789,14 +803,14 @@ function userFrom_(raw) {
     const admin = String(raw.role || '').toLowerCase() === 'admin';
     return { id: String(raw.id || ''), email: norm_(raw.email), name: raw.full_name || raw.email, role: admin ? 'admin' : 'staff', cost: admin || tru_(raw.can_view_cost),
       active: tru_(raw.approved) && (admin || hasStock_(raw.access)), pending: !tru_(raw.approved), noStock: tru_(raw.approved) && !admin && !hasStock_(raw.access),
-      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), admin, admin || tru_(raw.can_view_cost)), mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
+      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), admin, admin || tru_(raw.can_view_cost)), perms: perms_(norm_(raw.email), admin ? 'admin' : 'staff', P.getProperty('LOC_' + norm_(raw.email)) || ''), mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
       _salt: raw.salt, _hash: raw.password_hash, _raw: raw };
   }
   return { id: norm_(raw.email), email: norm_(raw.email), name: raw.name || raw.email, role: raw.role || 'staff', cost: raw.role === 'admin', active: tru_(raw.active),
     pending: !tru_(raw.active) && P.getProperty('PEND_' + norm_(raw.email)) === '1',
-    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), raw.role === 'admin', raw.role === 'admin'), mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
+    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), raw.role === 'admin', raw.role === 'admin'), perms: perms_(norm_(raw.email), raw.role || 'staff', raw.location || ''), mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
 }
-function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, vis: u.vis || { b: [], s: [] }, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
+function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, vis: u.vis || { b: [], s: [] }, perms: u.perms || {}, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
 function allUsers_() { return linked_() ? appUsers_().rows.map(userFrom_) : rows_(SH_USR, USR_COLS).map(userFrom_); }
 function findUser_(email) { const e = norm_(email); return e ? allUsers_().find(u => u.email === e) || null : null; }
 /* hashing: linked mode uses the dashboard's exact scheme so passwords match in both apps */
@@ -821,6 +835,7 @@ function upsertUser_(u, newTempPassword) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email');
   const ex = findUser_(email), now = Date.now();
   if (u.location !== undefined) { if (u.location) P.setProperty('LOC_' + email, u.location); else P.deleteProperty('LOC_' + email); }
+  if (u.perms && typeof u.perms === 'object') { const o = {}; PERMS.forEach(k => o[k] = u.perms[k] === true || u.perms[k] === 'true'); P.setProperty('PERM_' + email, JSON.stringify(o)); }
   if (u.vis && typeof u.vis === 'object') P.setProperty('VIS_' + email, JSON.stringify({ b: (u.vis.b || []).map(String).slice(0, 30), s: (u.vis.s || []).map(String).slice(0, 30) }));
   if (u.allBranches !== undefined) { if (u.allBranches === true || u.allBranches === 'true') P.setProperty('ALLB_' + email, '1'); else P.deleteProperty('ALLB_' + email); }
   if (linked_()) {

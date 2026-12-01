@@ -482,7 +482,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -1408,7 +1408,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+' · buys: '+visTxt((u.vis||{}).b)+' · sales: '+visTxt((u.vis||{}).s):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+' · buys: '+visTxt((u.vis||{}).b)+' · sales: '+visTxt((u.vis||{}).s)+permTxt(u.perms):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1423,13 +1423,14 @@ function userForm(u){
   <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, stock value &amp; price lists</label>
+  ${permPicker(u)}
   ${visPicker('b','Purchase bills they can see',u)}${visPicker('s','Sales bills &amp; clients they can see',u)}
   <div class="muted" style="font-size:12.5px;margin:-2px 0 10px">Everyone can <b>add</b> bills and always sees the ones they entered. Branch limits apply on top.</div>
   ${n?'':`<label class="chk" style="margin-bottom:12px"><input type="checkbox" id="uActive" ${u.active||u.pending||u.noStock?'checked':''}> ${u.pending?'Approve this account':'Account active (untick to block sign-in)'}</label>`}
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,vis:{b:visRead('b'),s:visRead('s')},active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,vis:{b:visRead('b'),s:visRead('s')},perms:permRead(),active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
   if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
@@ -1622,8 +1623,8 @@ function catVariantChip(item) {
 function catNeedsCheck(i) { return live(i) && (i.matchStatus || (i.catalogKey ? 'ok' : 'check')) !== 'ok'; }
 // An admin sees every machine waiting. A branch in-charge sees their own branch's.
 function catMyBranch() { return (CFG.user && CFG.user.location) || ''; }
-function catCanConfirm() { return isAdmin() || !!catMyBranch(); }
-function catCanConfirmItem(i) { return isAdmin() || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())); }
+function catCanConfirm() { return isAdmin() || can('confirm'); }
+function catCanConfirmItem(i) { return isAdmin() || (can('confirm') && (!!(CFG.user && CFG.user.allBranches) || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())))); }
 function catToConfirm() { return S.items.filter(i => catNeedsCheck(i) && catCanConfirmItem(i)); }
 
 /* ---- the step while adding: which machine is this? ---- */
@@ -1969,7 +1970,7 @@ async function openSticker(id,n){
     const st=document.createElement('style');st.textContent='#stkPrev .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;font-family:Arial;color:#000;line-height:1.12}#stkPrev .q svg{width:100%;height:100%}#stkPrev .b{font-size:5pt;font-weight:700}#stkPrev .n{font-size:7.5pt;font-weight:700}#stkPrev .s,#stkPrev .c{font-size:6pt}#stkPrev .c{font-weight:700}#stkPrev .t{min-width:0;overflow:hidden}';pv&&pv.appendChild(st);
     const box=pv&&pv.firstElementChild;if(box){pv.style.height=(box.getBoundingClientRect().height+28)+'px'}}catch(e){const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div class="muted">${esc(e.message)}</div>`}
 }
-function stickerCard(){return `<div class="card"><div class="h" style="margin-top:0">🏷 QR stickers</div><div class="muted" style="margin-bottom:8px">Print stickers for machines already in stock. One per piece for bulk items.</div>
+function stickerCard(){return `<div class="card" id="stkCard"><div class="h" style="margin-top:0">🏷 QR stickers</div><div class="muted" style="margin-bottom:8px">Print stickers for machines already in stock. One per piece for bulk items.</div>
   <select class="sel" id="stkLoc">${myBranch()?branchOptions(myLoc(),''):locOptions(myLoc(),'— Choose branch —')}</select>
   <select class="sel" id="stkWhen" style="margin-top:8px"><option value="1">Added today</option><option value="7">Added in the last 7 days</option><option value="30">Added in the last 30 days</option><option value="0" selected>Everything in stock</option></select>
   ${sizeSelect()}
@@ -2013,6 +2014,24 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='scanBtn'){openScanner();return}
 });
 document.addEventListener('change',e=>{if(e.target.id==='lblSize'){lsSet('tlp_lbl',e.target.value);const id=$('#stkGo')&&$('#stkGo').dataset.id;if(id)openSticker(id,$('#stkN').value)}});
+
+/* ================= WHO CAN DO WHAT ================= */
+const PERM_LIST=[['add','Add stock (snap, + quantity, add photos)'],['edit','Edit details, − quantity, reserve'],['move','Move stock between branches'],['sell','Sell & record sales bills'],['buy','Record purchase bills'],['confirm','Confirm machines to the catalogue'],['stickers','Print QR stickers']];
+function myPerms(){if(MODE!=='sheet')return null;const u=CFG.user||{};if(u.role==='admin')return null;return S.perms||u.perms||null}
+function can(k){if(MODE==='claude')return !!K.canWrite;if(MODE!=='sheet')return false;const u=CFG.user||{};if(u.role==='admin')return true;if(u.role==='viewer')return false;const p=myPerms();return p?!!p[k]:(k==='confirm'?!!u.location:true)}
+function permTxt(p){if(!p)return '';const off=PERM_LIST.filter(([k])=>p[k]===false).map(([k])=>k);return off.length?' · cannot: '+off.join(', '):''}
+function permPicker(u){if(u.role==='admin')return `<div class="muted" style="font-size:12.5px;margin:0 0 10px">Admins can do everything.</div>`;
+  const p=u.perms||{};const on=k=>p[k]!==undefined?!!p[k]:(k==='confirm'?!!u.location:true);
+  return `<div class="fld" style="margin-bottom:8px"><span>What they can do</span><div class="card" style="padding:8px 10px;margin:4px 0 0">${PERM_LIST.map(([k,l])=>`<label class="chk"><input type="checkbox" data-perm="${k}" ${on(k)?'checked':''}> ${l}</label>`).join('')}
+  <div class="muted" style="font-size:12px;margin-top:4px">Confirming works at their own branch, or every branch if “Sees all branches” is ticked.</div></div></div>`}
+function permRead(){const o={};document.querySelectorAll('[data-perm]').forEach(x=>o[x.dataset.perm]=x.checked);return Object.keys(o).length?o:undefined}
+const PERM_SEL=[['[data-a="inc"]','add'],['label[for="xPick"]','add'],['#addToMatch','add'],['[data-a="dec"]','edit'],['[data-a="edit"]','edit'],['[data-a="reserve"]','edit'],['[data-a="move"]','move'],['[data-a="sell"]','sell'],
+  ['[data-smode="machine"]','add'],['[data-smode="sale"]','sell'],['[data-smode="inv"]','buy'],['#billOn','buy'],['[data-goinv]','buy'],['[data-gosale]','sell'],['[data-stk]','stickers'],['#stkCard','stickers']];
+function permSweep(){if(MODE!=='sheet'||isAdmin())return;for(const [sel,k] of PERM_SEL)if(!can(k))document.querySelectorAll(sel).forEach(el=>el.style.display='none');
+  const st=document.querySelector('.tab[data-v="snap"]');if(st)st.style.display=(can('add')||can('sell')||can('buy'))?'':'none'}
+{const _rv=renderView;renderView=function(){if(ui.view==='snap'&&MODE==='sheet'&&!isAdmin()){const m={machine:'add',sale:'sell',inv:'buy'};if(!can(m[ui.snapMode]||'add')){const f=['machine','sale','inv'].find(x=>can(m[x]));if(f)ui.snapMode=f;else{ui.view='home'}}}_rv.apply(this,arguments);permSweep()}}
+{const _os=openSheet;openSheet=function(){_os.apply(this,arguments);permSweep()}}
+{const _r=render;render=function(){_r.apply(this,arguments);permSweep()}}
 </script>
 </body>
 
