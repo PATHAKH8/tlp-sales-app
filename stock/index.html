@@ -275,6 +275,7 @@ label.btn,label.bigcam,label.ph{cursor:pointer}
 <input type="file" id="sCam" class="vh" accept="image/*" capture="environment">
 
 <script>
+const START_HASH=location.hash;
 if(new URLSearchParams(location.search).get('embed'))document.body.classList.add('embed');
 /* ================= constants ================= */
 const CATS=["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -628,11 +629,12 @@ function stockV(v){
   const cats=[...new Set(S.items.map(i=>i.category||'Other'))];
   v.innerHTML=`<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A919C" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="sq" placeholder="Search lathe, 6 ft, model, serial…" value="${esc(ui.q)}" autocomplete="off">${micBtn('search')}</div>
   <div class="row" style="margin-bottom:8px"><select id="sloc" class="sel"><option value="all">All locations</option>${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${ui.fLoc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select><button class="chip ${ui.showSold?'on':''}" id="ssold">Sold too</button></div>
+  ${MODE==='sheet'?`<button class="btn soft block" id="scanBtn" style="margin-bottom:10px">📷 Scan QR sticker</button>`:''}
   <div class="chips"><button class="chip ${ui.fCat==='all'?'on':''}" data-fcat="all">All</button>${cats.map(c=>`<button class="chip ${ui.fCat===c?'on':''}" data-fcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div id="list"></div><div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="copyList">Copy list for Excel / WhatsApp</button></div>`;
   renderList();
 }
-function filtered(){const t=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);return S.items.filter(i=>{if(!ui.showSold&&!live(i))return false;if(ui.fLoc!=='all'&&i.locationId!==ui.fLoc)return false;if(ui.fCat!=='all'&&(i.category||'Other')!==ui.fCat)return false;if(t.length){const hay=[i.name,groupOf(i),i.type,i.size,i.brand,i.model,i.serial,i.category,locNm(i.locationId),i.notes,...(i.specs||[]).map(s=>s.label+' '+s.value)].join(' ').toLowerCase();if(!t.every(w=>hay.includes(w)))return false}return true})}
+function filtered(){const t=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);return S.items.filter(i=>{if(!ui.showSold&&!live(i))return false;if(ui.fLoc!=='all'&&i.locationId!==ui.fLoc)return false;if(ui.fCat!=='all'&&(i.category||'Other')!==ui.fCat)return false;if(t.length){const hay=[i.name,groupOf(i),i.type,i.size,i.brand,i.model,i.serial,i.category,locNm(i.locationId),i.notes,stkCode(i.id),...(i.specs||[]).map(s=>s.label+' '+s.value)].join(' ').toLowerCase();if(!t.every(w=>hay.includes(w)))return false}return true})}
 function renderList(){
   const el=$('#list');if(!el)return;const F=filtered();
   if(!F.length){el.innerHTML=`<div class="empty"><b>${S.items.length?'Nothing matches':'No stock yet'}</b>${S.items.length?'Try another search or location.':'Tap the red camera to snap your first machine.'}</div>`;return}
@@ -661,6 +663,7 @@ function machineHTML(){
   if(!snap.active)return `<div class="card snap-hero">
       <label class="bigcam" for="mPick" aria-label="Take or choose a photo">${IC.cam}</label>
       <h2>Snap a machine</h2>
+      ${LAST_SAVED&&MODE==='sheet'?`<button class="btn soft" data-stk="${esc(LAST_SAVED.id)}" data-stkn="${esc(LAST_SAVED.qty)}" style="margin:0 auto 10px;display:block">🏷 Print sticker${LAST_SAVED.qty>1&&!LAST_SAVED.serial?'s':''} for ${esc(LAST_SAVED.name)}${LAST_SAVED.qty>1&&!LAST_SAVED.serial?' (×'+LAST_SAVED.qty+')':''}</button>`:''}
       <p>Tap the camera → <b>Take Photo</b>. AI reads the type, size &amp; nameplate and files it under the right group.<br>Tip: add up to 6 photos — front, side, nameplate, accessories. The nameplate gives the exact model &amp; serial.</p>
       <div class="row" style="justify-content:center;flex-wrap:wrap"><label class="btn ghost" for="mCam">Open camera</label><label class="btn ghost" for="mGal">From gallery</label><button class="btn ghost" id="manualGo">Type it in</button>${micAvail()?`<button class="btn ghost" data-mic="snapAll">🎤 Say it</button>`:''}</div>
     </div>${aiNote()}
@@ -812,6 +815,7 @@ function placesV(v){
   v.innerHTML=`<div class="h">Showrooms &amp; warehouses ${isAdmin()?'<button id="addLoc">＋ Add</button>':''}</div>
   ${sortedLocs().map(l=>{const its=L.filter(i=>i.locationId===l.id);const n=its.reduce((a,i)=>a+q(i),0);const g=new Set(its.map(groupOf)).size;
     return `<div class="card" style="display:flex;align-items:center;gap:12px"><button style="flex:1;text-align:left" data-loc="${esc(l.id)}"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:17px">${esc(l.name)}</b><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'Warehouse':'Showroom'}</span></div><div class="muted">${esc(l.city||'')}${l.city?' · ':''}${g} groups${l.id===myLoc()?' · <b style="color:var(--red)">You are here</b>':''}</div></button><div class="num" style="font-size:24px;color:var(--blue)">${n}</div>${isAdmin()?`<button class="btn ghost" style="padding:8px 10px" data-editloc="${esc(l.id)}">${IC.edit.replace('<svg','<svg width="18" height="18"')}</button>`:''}</div>`}).join('')||`<div class="empty"><b>No locations yet</b></div>`}
+  ${MODE==='sheet'&&canPhoto()?stickerCard():''}
   ${isAdmin()&&MODE==='sheet'?`<div class="card"><div class="h" style="margin-top:0">Staff setup link</div><div class="muted" style="margin-bottom:8px">Send to a branch — opens the app with their location set. They sign in with the email &amp; password you create in ⚙ → Users.</div><select class="sel" id="linkLoc">${locOptions('','Any location')}</select><button class="btn soft block" id="copyLink" style="margin-top:8px">Copy setup link</button></div>`:''}
   ${!isAdmin()?'<div class="foot">Only admins can add or rename locations.</div>':''}`;
 }
@@ -838,6 +842,7 @@ function openItem(id){
      <button class="act" data-a="reserve" ${live(i)?'':'disabled'}>${IC.res}${i.status==='Reserved'?'Release':'Reserve'}</button>
      <button class="act" data-a="inc">${IC.plus}+1 Unit</button><button class="act" data-a="dec" ${q(i)>0?'':'disabled'}>${IC.minus}−1 Unit</button><button class="act" data-a="edit">${IC.edit}Edit</button>
    </div>
+   ${MODE==='sheet'?`<button class="btn soft block" data-stk="${esc(i.id)}" style="margin-bottom:8px">🏷 Print QR sticker</button>`:''}
    <a class="btn block" style="background:#1FA855;text-decoration:none" href="${esc(waLink(i))}" target="_blank" rel="noopener">${IC.wa.replace('<svg','<svg width="20" height="20"')} Share specs on WhatsApp</a>
    <div class="foot">Added by ${esc(who(i.addedBy))} ${esc(ago(i.createdAt))} · updated ${esc(ago(i.updatedAt))} by ${esc(who(i.updatedBy))}</div>
    ${isAdmin()?`<button class="btn ghost block" data-a="delete" style="margin-top:10px;color:var(--red)">${IC.del.replace('<svg','<svg width="18" height="18"')} Delete record</button>`:''}`);
@@ -1034,9 +1039,9 @@ async function saveSnap(){
   if(!f.name&&!f.group){toast('Give the machine a name or group');return}if(!f.locationId){toast('Choose the location');return}
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
   const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
-  if(await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Saved ✓ '+item.name+' × '+item.qty)){await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
+  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Saved ✓ '+item.name+' × '+item.qty);if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
-async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
+async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
 
 
 /* ================= SALES INVOICES & CLIENTS ================= */
@@ -1913,6 +1918,101 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
     if(!company.name){toast('Company name needed');return}if(await act('saveCompany',{company},'Company saved ✓')){await SB.refresh(true);openCos()}return}
   if(t.id==='coDel'){if(await act('deleteCompany',{id:t.dataset.id},'Company deleted')){await SB.refresh(true);openCos()}return}
 });
+
+/* ================= QR STICKERS (thermal label printers) =================
+   Each sticker: QR → this app at that machine (#i=ID&g=group), plus name, size/model,
+   serial, branch and a short code. Only signed-in staff can open it. */
+var LAST_SAVED=null;
+const LBL={'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'75x50':[75,50],'100x50':[100,50]};
+function lblSize(){const k=lsGet('tlp_lbl')||'50x25';return LBL[k]?k:'50x25'}
+let QRLIB=null;
+function loadQR(){if(window.qrcode)return Promise.resolve();if(QRLIB)return QRLIB;QRLIB=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';sc.onload=ok;sc.onerror=()=>{QRLIB=null;no(new Error('Could not load the QR maker — check internet'))};document.head.appendChild(sc)});return QRLIB}
+function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c} ${r}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+function appBase(){return location.origin+location.pathname}
+function stickerUrl(i){return appBase()+'#i='+encodeURIComponent(i.id)+'&g='+groupOf(i).replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)}
+function stkCode(id){return 'TL-'+String(id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase()}
+function labelHTML(i){const [w,h]=LBL[lblSize()].map(Number),qs=Math.min(h-3,w*0.48);
+  const l2=[i.size,i.model].filter(Boolean).join(' · ')||groupOf(i);
+  return `<div class="lbl" style="width:${w}mm;height:${h}mm"><div class="q" style="width:${qs}mm;height:${qs}mm">${qrSvg(stickerUrl(i))}</div>
+   <div class="t"><div class="b">TL PATHAK GROUP</div><div class="n">${esc(i.name||groupOf(i))}</div><div class="s">${esc(l2)}</div>${i.serial?`<div class="s">S/N ${esc(i.serial)}</div>`:''}<div class="c">${esc(shortLoc(i.locationId))}</div><div class="c">${esc(stkCode(i.id))}</div></div></div>`}
+function stickerDoc(list){const [w,h]=LBL[lblSize()];const fs=h<=25?1:h<=30?1.1:h<=40?1.3:1.6;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TL Pathak stickers</title><style>
+  @page{size:${w}mm ${h}mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}html,body{background:#fff}
+  .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;overflow:hidden;page-break-after:always;break-after:page;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .lbl:last-child{page-break-after:auto;break-after:auto}.q{flex:none}.q svg{width:100%;height:100%;display:block}
+  .t{flex:1;min-width:0;line-height:1.12}.b{font-size:${5.2*fs}pt;font-weight:700;letter-spacing:.04em}
+  .n{font-size:${7.6*fs}pt;font-weight:700;margin-top:.4mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .s{font-size:${6.2*fs}pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c{font-size:${6*fs}pt;font-weight:700;margin-top:.4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media screen{body{background:#ddd;padding:10px}.lbl{background:#fff;margin:0 auto 8px;box-shadow:0 1px 4px rgba(0,0,0,.25)}}
+  </style></head><body>${list.join('')}<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body></html>`}
+/* items: [{item, copies}] */
+async function printStickers(entries){
+  const w=window.open('','_blank');if(!w){toast('Allow pop-ups for this site to print stickers');return}
+  w.document.write('<p style="font:16px Arial;padding:20px">Preparing stickers…</p>');
+  try{await loadQR()}catch(e){w.close();toast(e.message);return}
+  const list=[];entries.forEach(({item,copies})=>{for(let k=0;k<Math.max(1,Math.min(200,copies||1));k++)list.push(labelHTML(item))});
+  if(list.length>400){w.close();toast('Too many at once — print up to 400 stickers at a time');return}
+  w.document.open();w.document.write(stickerDoc(list));w.document.close();
+}
+function sizeSelect(){return `<label class="fld"><span>Label size (as loaded in the printer)</span><select class="sel" id="lblSize">${Object.keys(LBL).map(k=>`<option value="${k}" ${k===lblSize()?'selected':''}>${k.replace('x',' × ')} mm</option>`).join('')}</select></label>`}
+async function openSticker(id,n){
+  const i=S.items.find(x=>x.id===id);if(!i){toast('Machine not found — refresh');return}
+  const def=n?+n:(i.serial?1:Math.max(1,q(i)));
+  openSheet(`<div class="sh-t">🏷 QR sticker</div><div class="sh-s">${esc(i.name||groupOf(i))} · ${esc(locNm(i.locationId))}</div>
+   <div id="stkPrev" style="background:#e6e6e6;border-radius:12px;padding:14px;margin-bottom:12px;display:flex;justify-content:center;min-height:90px"><div class="muted">Making preview…</div></div>
+   ${sizeSelect()}
+   <label class="fld"><span>How many stickers${i.serial?'':' (one per piece)'}</span><input class="inp" id="stkN" inputmode="numeric" value="${def}"></label>
+   <button class="btn block" id="stkGo" data-id="${esc(i.id)}">Print</button>
+   <div class="muted" style="font-size:12.5px;margin-top:10px">In the print box choose your label printer, margins <b>None</b>, scale <b>100%</b>.</div>`);
+  try{await loadQR();const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div style="transform:scale(${Math.min(2.6,300/(LBL[lblSize()][0]*3.78))});transform-origin:top center;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)">${labelHTML(i)}</div>`;
+    const st=document.createElement('style');st.textContent='#stkPrev .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;font-family:Arial;color:#000;line-height:1.12}#stkPrev .q svg{width:100%;height:100%}#stkPrev .b{font-size:5pt;font-weight:700}#stkPrev .n{font-size:7.5pt;font-weight:700}#stkPrev .s,#stkPrev .c{font-size:6pt}#stkPrev .c{font-weight:700}#stkPrev .t{min-width:0;overflow:hidden}';pv&&pv.appendChild(st);
+    const box=pv&&pv.firstElementChild;if(box){pv.style.height=(box.getBoundingClientRect().height+28)+'px'}}catch(e){const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div class="muted">${esc(e.message)}</div>`}
+}
+function stickerCard(){return `<div class="card"><div class="h" style="margin-top:0">🏷 QR stickers</div><div class="muted" style="margin-bottom:8px">Print stickers for machines already in stock. One per piece for bulk items.</div>
+  <select class="sel" id="stkLoc">${myBranch()?branchOptions(myLoc(),''):locOptions(myLoc(),'— Choose branch —')}</select>
+  <select class="sel" id="stkWhen" style="margin-top:8px"><option value="1">Added today</option><option value="7">Added in the last 7 days</option><option value="30">Added in the last 30 days</option><option value="0" selected>Everything in stock</option></select>
+  ${sizeSelect()}
+  <button class="btn soft block" id="stkBulk" style="margin-top:4px">Print stickers</button></div>`}
+function bulkStickers(){
+  const loc=$('#stkLoc').value,days=+$('#stkWhen').value;if(!loc){toast('Choose the branch');return}
+  const since=days?Date.now()-days*86400000:0;
+  const its=S.items.filter(i=>live(i)&&i.locationId===loc&&(!since||(i.createdAt||0)>=since)).sort((a,b)=>groupOf(a).localeCompare(groupOf(b)));
+  if(!its.length){toast('No machines match');return}
+  const n=its.reduce((a,i)=>a+(i.serial?1:Math.max(1,q(i))),0);
+  if(n>60&&!confirmBulk(n))return;
+  printStickers(its.map(i=>({item:i,copies:i.serial?1:Math.max(1,q(i))})));
+}
+let bulkOk=0;function confirmBulk(n){if(Date.now()-bulkOk<8000)return true;bulkOk=Date.now();toast(n+' stickers — tap Print stickers again to go ahead');return false}
+/* ---- opening a sticker ---- */
+function parseSticker(text){const t=String(text||'');const m=t.match(/[#&?]i=([^&\s]+)/);if(!m)return null;const g=t.match(/[&?]g=([^&\s]*)/);return {id:decodeURIComponent(m[1]),g:g?decodeURIComponent(g[1]).replace(/_/g,' '):''}}
+let PENDING_STK=parseSticker(START_HASH);
+function openFromSticker(st){
+  const i=S.items.find(x=>x.id===st.id);closeSheet();
+  try{history.replaceState(null,'','#stock')}catch(e){}
+  if(i){ui.view='stock';renderView();openItem(i.id);if(!live(i))toast('This machine is marked '+(i.status||'sold'));return}
+  ui.q=st.g||'';ui.fLoc='all';ui.fCat='all';go('stock');toast(st.g?'Not in your list (another branch, or sold) — showing similar machines':'Machine not found');
+}
+{const _ap=applyState;applyState=function(d){_ap(d);if(PENDING_STK&&S.loaded){const st=PENDING_STK;PENDING_STK=null;openFromSticker(st)}}}
+window.addEventListener('hashchange',()=>{const st=parseSticker(location.hash);if(st){if(S.loaded)openFromSticker(st);else PENDING_STK=st}});
+async function openScanner(){
+  if(!('BarcodeDetector' in window)){openSheet(`<div class="sh-t">Scan a sticker</div><div class="sh-s">This phone’s browser can’t scan inside the app.</div><div class="card">Open your phone’s <b>Camera</b>, point it at the sticker and tap the link that appears. The machine opens here.</div>`);return}
+  let det;try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){toast('Scanner not available');return}
+  openSheet(`<div class="sh-t">Scan a sticker</div><video id="scV" playsinline muted style="width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover"></video><div class="muted" id="scM" style="text-align:center;margin-top:8px">Point at the QR on the sticker</div>`);
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){const m=$('#scM');if(m)m.textContent='Camera blocked — allow camera for this site';return}
+  const v=$('#scV');if(!v){stream.getTracks().forEach(t=>t.stop());return}v.srcObject=stream;try{await v.play()}catch(e){}
+  const stop=()=>stream.getTracks().forEach(t=>t.stop());
+  const tick=async()=>{if(!document.body.contains(v)||!$('#sheet')||!v.isConnected){stop();return}
+    try{const r=await det.detect(v);if(r&&r.length){const st=parseSticker(r[0].rawValue);if(st){stop();if(navigator.vibrate)navigator.vibrate(60);openFromSticker(st);return}const m=$('#scM');if(m)m.textContent='That QR is not a TL Pathak stock sticker'}}catch(e){}
+    setTimeout(tick,220)};tick();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.stk){openSticker(t.dataset.stk,t.dataset.stkn);return}
+  if(t.id==='stkGo'){const i=S.items.find(x=>x.id===t.dataset.id);if(i)printStickers([{item:i,copies:parseInt($('#stkN').value)||1}]);return}
+  if(t.id==='stkBulk'){bulkStickers();return}
+  if(t.id==='scanBtn'){openScanner();return}
+});
+document.addEventListener('change',e=>{if(e.target.id==='lblSize'){lsSet('tlp_lbl',e.target.value);const id=$('#stkGo')&&$('#stkGo').dataset.id;if(id)openSticker(id,$('#stkN').value)}});
 </script>
 </body>
 
