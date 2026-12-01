@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TL Pathak Stock Live</title>
 <meta name="theme-color" content="#0D2F6E">
+<link rel="icon" type="image/png" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -29,12 +30,15 @@ input,select,textarea{font:inherit;color:inherit}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .logo{width:38px;height:38px;border-radius:9px;background:#fff;color:var(--red);display:grid;place-items:center;font:700 19px "Barlow Condensed";letter-spacing:-.02em;flex:none;box-shadow:inset 0 -4px 0 var(--blue)}
 .bn{font:700 17px "Barlow Condensed";letter-spacing:.06em;line-height:1}
+.bs2{font:700 13px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.brand{flex:1 1 auto;overflow:hidden}
+.logoimg{height:38px;width:auto;background:#fff;border-radius:9px;padding:3px 6px;flex:none;display:block}
 .bs{font-size:12.5px;opacity:.85;display:flex;align-items:center;gap:6px;margin-top:3px}
 .dot{width:8px;height:8px;border-radius:50%;background:#999;display:inline-block}
 .dot.on{background:#3DDC84;box-shadow:0 0 0 3px rgba(61,220,132,.25);animation:pulse 2s infinite}
 .dot.off{background:var(--red)}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(61,220,132,0)}}
-.locchip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:600;color:#fff;max-width:48vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.locchip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:600;color:#fff;max-width:38vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 main{max-width:780px;margin:0 auto;padding:14px 14px calc(110px + var(--sb))}
 #banner:empty{display:none}
@@ -251,8 +255,8 @@ label.btn,label.bigcam,label.ph{cursor:pointer}
 <body>
 <header class="top">
   <div class="brand">
-    <div class="logo">TL</div>
-    <div><div class="bn">TL PATHAK GROUP</div><div class="bs">Stock Live <span id="live" class="dot"></span><span id="liveTxt">connecting…</span></div></div>
+    <img class="logoimg" src="logo.png" alt="TL Pathak Group">
+    <div style="min-width:0"><div class="bs2">STOCK LIVE</div><div class="bs" style="margin-top:2px"><span id="live" class="dot"></span><span id="liveTxt">connecting…</span></div></div>
   </div>
   <div style="display:flex;gap:6px;align-items:center"><button id="locBtn" class="locchip" aria-label="Where am I">📍 <span id="locName">I'm at…</span></button><button id="setBtn" class="locchip" aria-label="Settings" style="padding:7px 10px">⚙</button></div>
 </header>
@@ -387,8 +391,9 @@ function invoicePrompt(groups){return `These photo(s) are the pages of ONE purch
 Numbers: plain numbers, no commas, no ₹. Date: YYYY-MM-DD.
 For EACH line item: desc (as written), hsn, qty, unit (Nos/Set/Kg…), rate (per unit, BEFORE GST), amount (line taxable value, BEFORE GST), gst (GST rate % if shown, else 0), isMachine (true for machines/equipment we would keep in stock, false for spares, consumables, services, freight), group: for machines, return the matching stock group EXACTLY if one of these is the same kind and size: ${JSON.stringify(groups.slice(0,150))}; otherwise propose "<Machine Type> · <Size>" (e.g. "All-Geared Lathe · 6 ft"); "" for non-machines.
 Also: supplier (seller's name), gstin (seller's GSTIN), invoiceNo, date, subtotal (total taxable value), tax (total GST = CGST+SGST or IGST), freight (freight/transport/packing/loading/other charges, before GST, 0 if none), total (grand total payable), confidence ("high"|"medium"|"low"), notes (short: anything unclear).
+Per line ALSO give model (model / type no. if written, else "") and specs: the technical specifications written for that item anywhere on the bill (description, sub-lines, notes), as [{"label":"","value":""}] e.g. {"label":"Swing over bed","value":"450 mm"}, {"label":"Motor","value":"3 HP"}. Only what is printed — never guess; [] if none.
 Also buyerGstin = the BUYER's GSTIN (that is us, TL Pathak Group's company in "Bill to"), "" if not printed.
-Reply with ONLY this JSON: {"supplier":"","gstin":"","buyerGstin":"","invoiceNo":"","date":"","lines":[{"desc":"","hsn":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":""}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
+Reply with ONLY this JSON: {"supplier":"","gstin":"","buyerGstin":"","invoiceNo":"","date":"","lines":[{"desc":"","hsn":"","qty":0,"unit":"","rate":0,"amount":0,"gst":0,"isMachine":true,"group":"","model":"","specs":[]}],"subtotal":0,"tax":0,"freight":0,"total":0,"confidence":"","notes":""}`}
 
 /* ================= BACKEND: Claude-hosted ================= */
 const CB={
@@ -529,7 +534,7 @@ async function readInvoice(){
     f.buyerGstin=String(o.buyerGstin||'');{const c=coMatch(f.buyerGstin);if(c)f.company=c}
     if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))f.date=o.date;
     f.tax=num(o.tax);f.freight=num(o.freight);f.total=num(o.total);
-    f.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),addStock:!!l.isMachine&&!!l.group}});
+    f.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),model:String(l.model||'').slice(0,60),specs:cleanSpecs(l.specs),group:String(l.group||'').slice(0,90),addStock:!!l.isMachine&&!!l.group}});
     inv.aiDone=true;
   }catch(e){inv.err=aiErr(e)}
   inv.busy=false;renderView();
@@ -752,7 +757,7 @@ async function saveInv(){
   if(f.lines.some(l=>l.addStock&&l.group)&&!f.locationId){toast('Choose where the goods were received');return}
   invTotals();
   const rec={supplier:f.supplier.trim(),gstin:(f.gstin||'').toUpperCase().trim(),invoiceNo:f.invoiceNo.trim(),date:f.date,locationId:f.locationId,
-    lines:f.lines.filter(l=>l.desc||l.group||num(l.amount)).map(l=>({desc:l.desc,hsn:l.hsn||'',qty:num(l.qty),unit:l.unit||'Nos',rate:num(l.rate),amount:num(l.amount),gst:num(l.gst),group:(l.group||'').trim(),addStock:!!l.addStock})),
+    lines:f.lines.filter(l=>l.desc||l.group||num(l.amount)).map(l=>({desc:l.desc,hsn:l.hsn||'',qty:num(l.qty),unit:l.unit||'Nos',rate:num(l.rate),amount:num(l.amount),gst:num(l.gst),group:(l.group||'').trim(),addStock:!!l.addStock,model:l.model||'',specs:l.specs||[]})),
     subtotal:f.lines.reduce((a,l)=>a+num(l.amount),0),tax:num(f.tax),freight:num(f.freight),total:num(f.total)||0,notes:f.notes||'',company:f.company||'',buyerGstin:f.buyerGstin||''};
   if(!rec.total)rec.total=+(rec.subtotal+rec.tax+rec.freight).toFixed(2);
   const dup=S.purchases.find(p=>p.invoiceNo&&rec.invoiceNo&&p.invoiceNo.toLowerCase()===rec.invoiceNo.toLowerCase()&&(p.supplier||'').toLowerCase()===rec.supplier.toLowerCase());
@@ -842,7 +847,7 @@ function openItem(id){
      <button class="act" data-a="reserve" ${live(i)?'':'disabled'}>${IC.res}${i.status==='Reserved'?'Release':'Reserve'}</button>
      <button class="act" data-a="inc">${IC.plus}+1 Unit</button><button class="act" data-a="dec" ${q(i)>0?'':'disabled'}>${IC.minus}−1 Unit</button><button class="act" data-a="edit">${IC.edit}Edit</button>
    </div>
-   ${MODE==='sheet'?`<button class="btn soft block" data-stk="${esc(i.id)}" style="margin-bottom:8px">🏷 Print QR sticker</button>`:''}
+   ${MODE==='sheet'?`<button class="btn soft block" data-stk="${esc(i.id)}" style="margin-bottom:8px">🏷 Print QR sticker</button><button class="btn ghost block" data-fillspec="${esc(i.id)}" style="margin-bottom:8px">✨ Fill missing specs (bill, price list, catalogue)</button>`:''}
    <a class="btn block" style="background:#1FA855;text-decoration:none" href="${esc(waLink(i))}" target="_blank" rel="noopener">${IC.wa.replace('<svg','<svg width="20" height="20"')} Share specs on WhatsApp</a>
    <div class="foot">Added by ${esc(who(i.addedBy))} ${esc(ago(i.createdAt))} · updated ${esc(ago(i.updatedAt))} by ${esc(who(i.updatedBy))}</div>
    ${isAdmin()?`<button class="btn ghost block" data-a="delete" style="margin-top:10px;color:var(--red)">${IC.del.replace('<svg','<svg width="18" height="18"')} Delete record</button>`:''}`);
@@ -1038,8 +1043,9 @@ async function saveSnap(){
   const f=snap.form;f.qty=Math.max(1,parseInt($('#qv')?.value)||1);if(!f.group)f.group=[f.type,f.size].filter(Boolean).join(' · ');
   if(!f.name&&!f.group){toast('Give the machine a name or group');return}if(!f.locationId){toast('Choose the location');return}
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
+  if(f.catalogKey&&typeof catByKey==='function'){const e=catByKey(f.catalogKey);if(e&&e.specs)mergeSpecs(f.specs,Object.keys(e.specs).map(k=>({label:k,value:e.specs[k]})))}
   const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
-  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Saved ✓ '+item.name+' × '+item.qty);if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
+  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
 async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
 
@@ -1353,7 +1359,7 @@ function signOut(expired){if(expired&&MODE==='login')return;if(!expired&&CFG.ses
 function startSheet(){MODE='sheet';S.loaded=false;renderView();if(!SB._started){SB._started=true;SB.init()}else SB.refresh(true)}
 let authView='login';
 function loginHTML(){
-  const head=`<div style="text-align:center"><div class="logo" style="width:64px;height:64px;font-size:30px;margin:4px auto 10px">TL</div><h2>${authView==='login'?'Sign in':'Register'}</h2><p>TL Pathak Stock Live${SB.linked?' · same login as the TL Pathak dashboard':''}</p></div>`;
+  const head=`<div style="text-align:center"><img src="logo.png" alt="TL Pathak Group — Machines for Future" style="width:190px;max-width:70%;display:block;margin:4px auto 12px"><h2>${authView==='login'?'Sign in':'Register'}</h2><p>TL Pathak Stock Live${SB.linked?' · same login as the TL Pathak dashboard':''}</p></div>`;
   if(authView==='done')return `<div class="card snap-hero">${head.replace('Register','Request sent')}<div class="ai-box ok" style="text-align:left"><div>✅</div><div>Your account request has been sent. You can sign in as soon as the admin approves it.</div></div><button class="btn block" onclick="authView='login';renderView()">Back to sign in</button></div>`;
   if(authView==='register')return `<div class="card snap-hero" style="text-align:left">${head}
   <form onsubmit="event.preventDefault();doRegister()"><label class="fld"><span>Full name</span><input class="inp" id="rName" autocomplete="name" placeholder="John Doe"></label>
@@ -1820,10 +1826,10 @@ async function readBill(){
     b.f.buyerGstin=String(o.buyerGstin||'');{const c=coMatch(b.f.buyerGstin);if(c)b.f.company=c}
     if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))b.f.date=o.date;
     b.f.tax=num(o.tax);b.f.freight=num(o.freight);b.f.total=num(o.total);
-    b.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),isMachine:!!l.isMachine}});
+    b.lines=(Array.isArray(o.lines)?o.lines:[]).slice(0,40).map(l=>{const qty=num(l.qty)||1,rate=num(l.rate),amount=num(l.amount)||+(qty*rate).toFixed(2);return {desc:String(l.desc||'').slice(0,160),hsn:String(l.hsn||'').slice(0,12),qty,unit:String(l.unit||'Nos').slice(0,10),rate:rate||(qty?+(amount/qty).toFixed(2):0),amount,gst:num(l.gst),group:String(l.group||'').slice(0,90),isMachine:!!l.isMachine,model:String(l.model||'').slice(0,60),specs:cleanSpecs(l.specs)}});
     b.pick=-1;b.ext={};
     if(b.lines.length===1){b.rate=b.lines[0].rate||'';b.gst=b.lines[0].gst||18;b.lines=[]}
-    else{const g=(snap.form.group||'').toLowerCase();const ix=b.lines.findIndex(l=>g&&(l.group||'').toLowerCase()===g);if(ix>=0){b.pick=ix;billQty(b.lines[ix])}}
+    else{const g=(snap.form.group||'').toLowerCase();const ix=b.lines.findIndex(l=>g&&(l.group||'').toLowerCase()===g);if(ix>=0){b.pick=ix;billQty(b.lines[ix]);billSpecs(b.lines[ix])}}
     b.aiDone=true;
   }catch(e){b.err=aiErr(e)}
   b.busy=false;renderView();
@@ -1869,7 +1875,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
-  if(d.bpick!==undefined){const b=snap.bill;b.pick=+d.bpick;delete b.ext[b.pick];const l=b.lines[b.pick];if(l&&!snap.form.group&&l.group){snap.form.group=l.group;if(!snap.form.name)snap.form.name=l.desc}if(l)billQty(l);const y=window.scrollY;renderView();window.scrollTo(0,y);return}
+  if(d.bpick!==undefined){const b=snap.bill;b.pick=+d.bpick;delete b.ext[b.pick];const l=b.lines[b.pick];if(l&&!snap.form.group&&l.group){snap.form.group=l.group;if(!snap.form.name)snap.form.name=l.desc}if(l){billQty(l);billSpecs(l)}const y=window.scrollY;renderView();window.scrollTo(0,y);return}
   if(d.bext!==undefined){snap.bill.ext[+d.bext]=t.checked;return}
 });
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.bf){const b=snap.bill;if(d.bf==='rate'||d.bf==='gst')b[d.bf]=t.value;else b.f[d.bf]=t.value}});
@@ -1924,6 +1930,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
    Each sticker: QR → this app at that machine (#i=ID&g=group), plus name, size/model,
    serial, branch and a short code. Only signed-in staff can open it. */
 var LAST_SAVED=null;
+let LOGO_K='';
+async function loadLogoK(){if(LOGO_K)return;try{const b=await (await fetch(appDir()+'logo-k.png')).blob();LOGO_K=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)})}catch(e){}}
 const LBL={'50x25':[50,25],'50x30':[50,30],'60x40':[60,40],'75x50':[75,50],'100x50':[100,50]};
 function lblSize(){const k=lsGet('tlp_lbl')||'50x25';return LBL[k]?k:'50x25'}
 let QRLIB=null;
@@ -1936,13 +1944,13 @@ function stkCode(id){return 'TL-'+String(id).replace(/[^a-z0-9]/gi,'').slice(-6)
 function labelHTML(i){const [w,h]=LBL[lblSize()].map(Number),qs=Math.min(h-3,w*0.48);
   const l2=[i.size,i.model].filter(Boolean).join(' · ')||groupOf(i);
   return `<div class="lbl" style="width:${w}mm;height:${h}mm"><div class="q" style="width:${qs}mm;height:${qs}mm">${qrSvg(stickerUrl(i))}</div>
-   <div class="t"><div class="b">TL PATHAK GROUP</div><div class="n">${esc(i.name||groupOf(i))}</div><div class="s">${esc(l2)}</div>${i.serial?`<div class="s">S/N ${esc(i.serial)}</div>`:''}<div class="c">${esc(shortLoc(i.locationId))}</div><div class="c">${esc(stkCode(i.id))}</div></div></div>`}
+   <div class="t"><img class="lg" src="${LOGO_K||esc(appDir()+'logo-k.png')}" alt="TL Pathak Group"><div class="n">${esc(i.name||groupOf(i))}</div><div class="s">${esc(l2)}</div>${i.serial?`<div class="s">S/N ${esc(i.serial)}</div>`:''}<div class="c">${esc(shortLoc(i.locationId))}</div><div class="c">${esc(stkCode(i.id))}</div></div></div>`}
 function stickerDoc(list){const [w,h]=LBL[lblSize()];const fs=h<=25?1:h<=30?1.1:h<=40?1.3:1.6;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TL Pathak stickers</title><style>
   @page{size:${w}mm ${h}mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}html,body{background:#fff}
   .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;overflow:hidden;page-break-after:always;break-after:page;font-family:Arial,Helvetica,sans-serif;color:#000}
   .lbl:last-child{page-break-after:auto;break-after:auto}.q{flex:none}.q svg{width:100%;height:100%;display:block}
-  .t{flex:1;min-width:0;line-height:1.12}.b{font-size:${5.2*fs}pt;font-weight:700;letter-spacing:.04em}
+  .t{flex:1;min-width:0;line-height:1.12}.b{font-size:${5.2*fs}pt;font-weight:700;letter-spacing:.04em}.lg{display:block;height:${5.8*fs}mm;width:auto;margin-bottom:.4mm}
   .n{font-size:${7.6*fs}pt;font-weight:700;margin-top:.4mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .s{font-size:${6.2*fs}pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c{font-size:${6*fs}pt;font-weight:700;margin-top:.4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media screen{body{background:#ddd;padding:10px}.lbl{background:#fff;margin:0 auto 8px;box-shadow:0 1px 4px rgba(0,0,0,.25)}}
@@ -1952,6 +1960,7 @@ async function printStickers(entries){
   const w=window.open('','_blank');if(!w){toast('Allow pop-ups for this site to print stickers');return}
   w.document.write('<p style="font:16px Arial;padding:20px">Preparing stickers…</p>');
   try{await loadQR()}catch(e){w.close();toast(e.message);return}
+  await loadLogoK();
   const list=[];entries.forEach(({item,copies})=>{for(let k=0;k<Math.max(1,Math.min(200,copies||1));k++)list.push(labelHTML(item))});
   if(list.length>400){w.close();toast('Too many at once — print up to 400 stickers at a time');return}
   w.document.open();w.document.write(stickerDoc(list));w.document.close();
@@ -1966,8 +1975,8 @@ async function openSticker(id,n){
    <label class="fld"><span>How many stickers${i.serial?'':' (one per piece)'}</span><input class="inp" id="stkN" inputmode="numeric" value="${def}"></label>
    <button class="btn block" id="stkGo" data-id="${esc(i.id)}">Print</button>
    <div class="muted" style="font-size:12.5px;margin-top:10px">In the print box choose your label printer, margins <b>None</b>, scale <b>100%</b>.</div>`);
-  try{await loadQR();const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div style="transform:scale(${Math.min(2.6,300/(LBL[lblSize()][0]*3.78))});transform-origin:top center;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)">${labelHTML(i)}</div>`;
-    const st=document.createElement('style');st.textContent='#stkPrev .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;font-family:Arial;color:#000;line-height:1.12}#stkPrev .q svg{width:100%;height:100%}#stkPrev .b{font-size:5pt;font-weight:700}#stkPrev .n{font-size:7.5pt;font-weight:700}#stkPrev .s,#stkPrev .c{font-size:6pt}#stkPrev .c{font-weight:700}#stkPrev .t{min-width:0;overflow:hidden}';pv&&pv.appendChild(st);
+  try{await loadQR();await loadLogoK();const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div style="transform:scale(${Math.min(2.6,300/(LBL[lblSize()][0]*3.78))});transform-origin:top center;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)">${labelHTML(i)}</div>`;
+    const st=document.createElement('style');st.textContent='#stkPrev .lbl{display:flex;align-items:center;gap:1.6mm;padding:1.2mm 1.6mm;font-family:Arial;color:#000;line-height:1.12}#stkPrev .q svg{width:100%;height:100%}#stkPrev .lg{display:block;height:5.8mm;width:auto}#stkPrev .n{font-size:7.5pt;font-weight:700}#stkPrev .s,#stkPrev .c{font-size:6pt}#stkPrev .c{font-weight:700}#stkPrev .t{min-width:0;overflow:hidden}';pv&&pv.appendChild(st);
     const box=pv&&pv.firstElementChild;if(box){pv.style.height=(box.getBoundingClientRect().height+28)+'px'}}catch(e){const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div class="muted">${esc(e.message)}</div>`}
 }
 function stickerCard(){return `<div class="card" id="stkCard"><div class="h" style="margin-top:0">🏷 QR stickers</div><div class="muted" style="margin-bottom:8px">Print stickers for machines already in stock. One per piece for bulk items.</div>
@@ -2026,12 +2035,27 @@ function permPicker(u){if(u.role==='admin')return `<div class="muted" style="fon
   <div class="muted" style="font-size:12px;margin-top:4px">Confirming works at their own branch, or every branch if “Sees all branches” is ticked.</div></div></div>`}
 function permRead(){const o={};document.querySelectorAll('[data-perm]').forEach(x=>o[x.dataset.perm]=x.checked);return Object.keys(o).length?o:undefined}
 const PERM_SEL=[['[data-a="inc"]','add'],['label[for="xPick"]','add'],['#addToMatch','add'],['[data-a="dec"]','edit'],['[data-a="edit"]','edit'],['[data-a="reserve"]','edit'],['[data-a="move"]','move'],['[data-a="sell"]','sell'],
-  ['[data-smode="machine"]','add'],['[data-smode="sale"]','sell'],['[data-smode="inv"]','buy'],['#billOn','buy'],['[data-goinv]','buy'],['[data-gosale]','sell'],['[data-stk]','stickers'],['#stkCard','stickers']];
+  ['[data-smode="machine"]','add'],['[data-smode="sale"]','sell'],['[data-smode="inv"]','buy'],['#billOn','buy'],['[data-goinv]','buy'],['[data-gosale]','sell'],['[data-stk]','stickers'],['[data-fillspec]','edit'],['#stkCard','stickers']];
 function permSweep(){if(MODE!=='sheet'||isAdmin())return;for(const [sel,k] of PERM_SEL)if(!can(k))document.querySelectorAll(sel).forEach(el=>el.style.display='none');
   const st=document.querySelector('.tab[data-v="snap"]');if(st)st.style.display=(can('add')||can('sell')||can('buy'))?'':'none'}
 {const _rv=renderView;renderView=function(){if(ui.view==='snap'&&MODE==='sheet'&&!isAdmin()){const m={machine:'add',sale:'sell',inv:'buy'};if(!can(m[ui.snapMode]||'add')){const f=['machine','sale','inv'].find(x=>can(m[x]));if(f)ui.snapMode=f;else{ui.view='home'}}}_rv.apply(this,arguments);permSweep()}}
 {const _os=openSheet;openSheet=function(){_os.apply(this,arguments);permSweep()}}
 {const _r=render;render=function(){_r.apply(this,arguments);permSweep()}}
+
+/* ================= SPECS FROM BILLS / PRICE LISTS / CATALOGUE ================= */
+function appDir(){return location.origin+location.pathname.replace(/[^/]*$/,'')}
+function cleanSpecs(a){return (Array.isArray(a)?a:[]).filter(x=>x&&x.label&&String(x.value??'').trim()).slice(0,14).map(x=>({label:String(x.label).slice(0,40),value:String(x.value).slice(0,80)}))}
+const specK=l=>String(l||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function mergeSpecs(mine,more){const have=new Set(mine.filter(x=>x.label||x.value).map(x=>specK(x.label)));let n=0;for(let i=mine.length-1;i>=0;i--)if(!mine[i].label&&!mine[i].value)mine.splice(i,1);
+  cleanSpecs(more).forEach(x=>{const k=specK(x.label);if(k&&!have.has(k)&&mine.length<16){mine.push(x);have.add(k);n++}});return n}
+function billSpecs(l){const f=snap.form;let n=mergeSpecs(f.specs,l.specs||[]);if(!f.model&&l.model){f.model=l.model;n++}if(n)toast('Specs filled from the bill ('+(l.specs||[]).length+')')}
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t||!t.dataset.fillspec)return;
+  const i=S.items.find(x=>x.id===t.dataset.fillspec);if(!i)return;let extra=[];
+  if(i.catalogKey&&typeof catByKey==='function'){const c=catByKey(i.catalogKey);if(c&&c.specs)extra=Object.keys(c.specs).map(k=>({label:k,value:c.specs[k]}))}
+  t.disabled=true;t.textContent='Looking…';
+  const r=await act('fillSpecs',{id:i.id,extra},'');const res=r&&r.res;
+  if(res)toast(res.added?res.added+' spec'+(res.added>1?'s':'')+' added from '+res.from.join(' & '):'No new specs found — the bill, price list and catalogue have nothing extra for it');
+  if(MODE==='sheet')await SB.refresh(true);openItem(i.id)});
 </script>
 </body>
 

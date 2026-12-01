@@ -165,6 +165,7 @@ function handle_(p, isPost) {
       const need = a === 'adjust' ? ((+p.delta || 0) > 0 ? 'add' : 'edit') : NEED[a];
       if (need && !admin && !(me.perms && me.perms[need])) throw new Error('Your admin has not allowed you to ' + NEED_TXT[need]);
       switch (a) {
+        case 'fillSpecs': res = fillSpecsAction_(p.id, p.extra || [], by); break;
         case 'addItem': res = addItem_(p.item || {}, p.photos || [], by); break;
         case 'adjust': res = adjust_(p.id, +p.delta || 0, by, p.photos); break;
         case 'updateItem': res = updateItem_(p.id, p.patch || {}, by); break;
@@ -230,7 +231,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED = { fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -300,7 +301,7 @@ function guardBranch_(a, p, br) {
   const no = () => { throw new Error('You can only change stock at your own branch'); };
   if (a === 'addItem') { p.item = p.item || {}; p.item.locationId = br; return; }
   if (a === 'savePurchase' || a === 'saveSale') { p.rec = p.rec || {}; p.rec.locationId = br; return; }
-  if (['adjust','updateItem','move','sell','reserve','addPhotos'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
+  if (['adjust','updateItem','move','sell','reserve','addPhotos','fillSpecs'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
 }
 function groupOf_(i) { return i.group || [i.type, i.size].filter(Boolean).join(' · ') || i.name || 'Ungrouped'; }
 function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
@@ -490,9 +491,10 @@ function addItem_(it, photos, by) {
     matchedBy: it.catalogKey ? by : '', matchedAt: it.catalogKey ? now : ''
   };
   if (!item.locationId) throw new Error('Location missing');
+  const src = fillSpecs_(item, []);
   writeItem_(0, item);
   log_({ by: by, action: 'add', itemId: item.id, itemName: item.name, qty: item.qty, to: item.locationId });
-  return { id: item.id };
+  return { id: item.id, specsFrom: src };
 }
 function adjust_(id, delta, by, photos) {
   const r = findItem_(id), it = toItem_(r);
@@ -571,6 +573,46 @@ function linkBillLine_(id, n, group, br, onlyBy) {
   const pr = rows_(SH_PUR, PUR_COLS).filter(x => String(x.invoiceId) === String(id));
   if (pr[n]) ss_().getSheetByName(SH_PUR).getRange(pr[n]._row, PUR_COLS.indexOf('group') + 1).setValue(group);
   return {};
+}
+/* ---------------- specs: fill the gaps from what we already know ----------------
+   Never overwrites a value someone typed. Sources, best first: the purchase bill line
+   for this machine, the manufacturer price list (by model), then anything the app sends (catalogue). */
+function specKey_(l) { return String(l || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function cleanSpecs_(a) { return (Array.isArray(a) ? a : []).filter(x => x && x.label && String(x.value || '').trim()).slice(0, 14).map(x => ({ label: String(x.label).slice(0, 40), value: String(x.value).slice(0, 80) })); }
+function parseSpecText_(t) {
+  return String(t || '').split(/\s*[;|\n]\s*/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(.{2,40}?)\s*[:=]\s*(.+)$/) || x.match(/^([^\d]{2,40}?)\s+(\d.*)$/);
+    return m ? { label: m[1].trim(), value: m[2].trim() } : { label: 'Spec', value: x };
+  });
+}
+function mergeSpecs_(mine, more) {
+  const have = {}; (mine || []).forEach(s => have[specKey_(s.label)] = 1); let n = 0;
+  cleanSpecs_(more).forEach(s => { const k = specKey_(s.label); if (k && !have[k] && mine.length < 16) { mine.push(s); have[k] = 1; n++; } });
+  return n;
+}
+function plSpecs_(item) {
+  const rows = rows_(SH_PLI, PLI_COLS), md = specKey_(item.model);
+  let r = md ? rows.find(x => specKey_(x.model) === md) : null;
+  if (!r && item.group) { const g = rows.filter(x => String(x.group || '').toLowerCase() === String(item.group).toLowerCase() && x.specs); if (g.length === 1 || (g.length && g.every(x => x.specs === g[0].specs))) r = g[0]; }
+  return r && r.specs ? parseSpecText_(r.specs) : [];
+}
+function billSpecs_(item) {
+  const g = String(groupOf_(item)).toLowerCase(), md = specKey_(item.model), out = [];
+  rows_(SH_INV, INV_COLS).slice(-300).reverse().forEach(r => { let L = []; try { L = JSON.parse(r.linesJson || '[]'); } catch (e) {}
+    L.forEach(l => { if ((l.specs || []).length && ((md && specKey_(l.model) === md) || String(l.group || '').toLowerCase() === g)) out.push.apply(out, l.specs); }); });
+  return out;
+}
+function fillSpecs_(item, extra) {
+  item.specs = cleanSpecs_(item.specs); const src = [];
+  try { if (mergeSpecs_(item.specs, billSpecs_(item))) src.push('purchase bill'); } catch (e) {}
+  try { if (mergeSpecs_(item.specs, plSpecs_(item))) src.push('price list'); } catch (e) {}
+  if (mergeSpecs_(item.specs, extra)) src.push('catalogue');
+  return src;
+}
+function fillSpecsAction_(id, extra, by) {
+  const r = findItem_(id), it = toItem_(r), before = it.specs.length, src = fillSpecs_(it, extra);
+  if (it.specs.length > before) { it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it); }
+  return { added: it.specs.length - before, from: src };
 }
 function deleteItem_(id, by) {
   const r = findItem_(id);
@@ -657,19 +699,19 @@ function addOrInc_(it, qty, by) {
   const all = rows_(SH_ITEMS, ITEM_COLS), now = Date.now();
   const mr = all.find(x => { const d = toItem_(x); return isLive_(d) && d.locationId === it.locationId && groupOf_(d).toLowerCase() === groupOf_(it).toLowerCase() && !d.serial && d.status === 'In stock' && (d.condition || 'New') === 'New' && !d.model; });
   if (mr) { const d = toItem_(mr); d.qty += qty; d.updatedAt = now; d.updatedBy = by; writeItem_(mr._row, d); log_({ by: by, action: 'add', itemId: d.id, itemName: d.name, qty: qty, to: d.locationId }); return; }
-  const item = { id: 'it' + now.toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, category: it.category || 'Machine Tools', type: '', size: '', group: it.group, brand: '', model: '', serial: '', condition: 'New', specs: [], locationId: it.locationId, qty: qty, status: 'In stock', reservedFor: '', notes: it.notes || '', photos: [], addedBy: by, updatedBy: by, createdAt: now, updatedAt: now, soldAt: '' };
-  writeItem_(0, item); log_({ by: by, action: 'add', itemId: item.id, itemName: item.name, qty: qty, to: item.locationId });
+  const item = { id: 'it' + now.toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, category: it.category || 'Machine Tools', type: '', size: '', group: it.group, brand: '', model: it.model || '', serial: '', condition: 'New', specs: it.specs || [], locationId: it.locationId, qty: qty, status: 'In stock', reservedFor: '', notes: it.notes || '', photos: [], addedBy: by, updatedBy: by, createdAt: now, updatedAt: now, soldAt: '' };
+  fillSpecs_(item, []); writeItem_(0, item); log_({ by: by, action: 'add', itemId: item.id, itemName: item.name, qty: qty, to: item.locationId });
 }
 function savePurchase_(rec, photos, by) {
   const now = Date.now(), id = 'pi' + now.toString(36) + Math.random().toString(36).slice(2, 5);
-  const lines = (rec.lines || []).slice(0, 60).map(l => ({ desc: String(l.desc || '').slice(0, 200), hsn: String(l.hsn || ''), qty: n_(l.qty), unit: String(l.unit || 'Nos'), rate: n_(l.rate), amount: n_(l.amount), gst: n_(l.gst), group: String(l.group || '').trim(), addStock: !!l.addStock }));
+  const lines = (rec.lines || []).slice(0, 60).map(l => ({ desc: String(l.desc || '').slice(0, 200), hsn: String(l.hsn || ''), qty: n_(l.qty), unit: String(l.unit || 'Nos'), rate: n_(l.rate), amount: n_(l.amount), gst: n_(l.gst), group: String(l.group || '').trim(), addStock: !!l.addStock, model: String(l.model || '').slice(0, 60), specs: cleanSpecs_(l.specs) }));
   const sub = lines.reduce((a, l) => a + l.amount, 0) || 1, freight = n_(rec.freight), ln = locName_(rec.locationId || '');
   const images = savePhotos_(photos, (rec.supplier || 'invoice') + ' ' + (rec.invoiceNo || ''), true);
   hdr_(SH_INV, INV_COLS);
   ss_().getSheetByName(SH_INV).appendRow([id, rec.date || '', rec.supplier || '', rec.gstin || '', "'" + (rec.invoiceNo || ''), rec.locationId || '', ln, n_(rec.subtotal), n_(rec.tax), freight, n_(rec.total), images.join(' '), rec.notes || '', by, now, JSON.stringify(lines), billCo_(rec, rec.buyerGstin)]);
   const pur = ss_().getSheetByName(SH_PUR);
   lines.forEach(l => { const landed = l.rate + (freight * l.amount / sub) / (l.qty || 1); pur.appendRow([id, rec.date || '', rec.supplier || '', "'" + (rec.invoiceNo || ''), l.group, l.desc, l.hsn, l.qty, l.unit, l.rate, l.amount, l.gst, Math.round(landed * 100) / 100, ln]); });
-  lines.filter(l => l.addStock && l.group && l.qty > 0).forEach(l => addOrInc_({ name: l.desc || l.group, group: l.group, locationId: rec.locationId, notes: 'From invoice ' + (rec.invoiceNo || '') + ' · ' + (rec.supplier || '') }, Math.round(l.qty), by));
+  lines.filter(l => l.addStock && l.group && l.qty > 0).forEach(l => addOrInc_({ name: l.desc || l.group, group: l.group, model: l.model, specs: l.specs, locationId: rec.locationId, notes: 'From invoice ' + (rec.invoiceNo || '') + ' · ' + (rec.supplier || '') }, Math.round(l.qty), by));
   log_({ by: by, action: 'purchase', itemName: (rec.supplier || 'Supplier') + ' inv ' + (rec.invoiceNo || ''), to: rec.locationId || '', note: lines.some(l => l.addStock) ? 'stock added' : '' });
   return { id: id };
 }
