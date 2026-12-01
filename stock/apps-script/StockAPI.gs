@@ -147,6 +147,7 @@ function handle_(p, isPost) {
       if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', br || p.location || '') }, cb);
       if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
       if (a === 'byKey') return out_({ ok: true, data: byKey_(String(p.key || '')) }, cb);
+      if (a === 'keys') return out_({ ok: true, data: keys_(br) }, cb);
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
     if (viewer) return out_({ ok: false, error: 'Your account is view-only' });
@@ -318,6 +319,18 @@ function catalogue_() {
 }
 
 // What is on the floor for one catalog machine, split by the specs that decide a variant.
+// Every catalogue machine on the floor at once (for the sales app Dashboard cards). Staff see only their own branch.
+function keys_(location) {
+  const locs = locs_(), ln = id => (locs.find(l => l.id === id) || {}).name || 'Unassigned'; const out = {};
+  rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(isLive_).forEach(i => {
+    const k = String(i.catalogKey || '').trim().toLowerCase(); if (!k) return; if (location && i.locationId !== location) return;
+    const K = out[k] = out[k] || { total: 0, free: 0, byLocation: {} };
+    K.total += i.qty; if (i.status === 'In stock') K.free += i.qty;
+    const nm = ln(i.locationId); K.byLocation[nm] = (K.byLocation[nm] || 0) + i.qty;
+  });
+  return { keys: out, ver: P.getProperty('VER') || '0' };
+}
+
 function byKey_(key) {
   key = String(key || '').trim().toLowerCase();
   if (!key) return { key: '', lines: [], unconfirmed: 0 };
