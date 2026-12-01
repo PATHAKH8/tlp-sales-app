@@ -6641,7 +6641,11 @@ async function clickSyncButton() {
     let tlpPriceRows = [], tlpPriceView = { cat: '', sub: '', q: '', sort: 'high' }, tlpPriceOpen = '';
     const tlpCanCost = () => !!(tlpIsAdmin() || (tlpProfile && tlpProfile.can_view_cost === true) || (currentUser && currentUser.can_view_cost === true));
     const tlpCanSetPrice = () => !!(tlpIsAdmin() || (tlpProfile && tlpProfile.can_edit_prices === true) || (currentUser && currentUser.can_edit_prices === true));
-    const tlpPriceKey = p => (String(p.category || '') + '|' + String(p.name || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+    // One machine = category + name, plus whichever specs tell apart rows that share a name
+    // (the same pallet truck in six capacities). tlpProductKey lives in the stock-link module.
+    const tlpPriceKey = p => (typeof tlpProductKey === 'function')
+        ? tlpProductKey(p)
+        : (String(p.category || '') + '|' + String(p.name || '')).toLowerCase().replace(/\s+/g, ' ').trim();
     const tlpPriceRow = p => tlpPriceRows.find(r => String(r.product_key) === tlpPriceKey(p)) || null;
     const tlpNum = v => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? n : null; };
     const tlpRs = n => n === null || n === undefined || n === '' ? '' : '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -6785,8 +6789,14 @@ async function clickSyncButton() {
     }
     function tlpSpecLine(p) {
         const s = p.specs || {};
-        const keys = Object.keys(s).slice(0, 2);
-        return keys.map(k => String(s[k])).filter(Boolean).join(' · ').slice(0, 44) || String(p.category || '');
+        // When several machines share a name, lead with the spec that tells them apart.
+        let keys = Object.keys(s);
+        if (typeof tlpKeyExtras === 'object' && typeof tlpCatKey === 'function') {
+            const extra = (tlpKeyExtras || {})[tlpCatKey(p.category, p.name)];
+            if (extra && extra.length) keys = extra.concat(keys.filter(k => extra.indexOf(k) < 0));
+        }
+        keys = keys.slice(0, 2);
+        return keys.map(k => String(s[k] == null ? '' : s[k])).filter(Boolean).join(' · ').slice(0, 44) || String(p.category || '');
     }
     function tlpPriceFilter() { const el = document.getElementById('price-q'); tlpPriceView.q = el ? el.value : ''; tlpRenderPrices(); const n = document.getElementById('price-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
     function tlpPriceCat(c) { tlpPriceView.cat = c; tlpPriceView.sub = ''; tlpRenderPrices(); }
@@ -7178,6 +7188,56 @@ function tlpCatKey(category, name) {
 }
 let tlpVariants = [], tlpSpecRules = {}, tlpVariantsAt = 0;
 
+// Several catalog rows can carry one name — the same pallet truck in six capacities, each with
+// its own price. The key therefore carries whichever specs actually differ inside that group,
+// so the six never collapse into one machine in the price list or in stock.
+let tlpKeyExtras = null;
+function tlpBuildKeyExtras() {
+    tlpKeyExtras = {};
+    if (!Array.isArray(products)) return;
+    const groups = {};
+    products.forEach(p => { const k = tlpCatKey(p.category, p.name); (groups[k] = groups[k] || []).push(p); });
+    Object.keys(groups).forEach(k => {
+        const g = groups[k];
+        if (g.length < 2) return;
+        const labels = new Set();
+        g.forEach(p => Object.keys((p && p.specs) || {}).forEach(l => labels.add(l)));
+        const valsOf = l => g.map(p => String(((p && p.specs) || {})[l] == null ? '' : p.specs[l]).trim());
+        const candidates = [...labels].filter(l => {
+            if (String(l).length > 28) return false;                       // a sentence, not a spec
+            const vals = valsOf(l);
+            if (vals.some(v => v.length > 40)) return false;
+            return new Set(vals.map(v => v.toLowerCase())).size > 1;       // it actually tells them apart
+        }).sort((a, b) => new Set(valsOf(b).map(v => v.toLowerCase())).size - new Set(valsOf(a).map(v => v.toLowerCase())).size
+                       || a.length - b.length);
+        // Take the fewest labels that give every row in the group its own key: usually just one.
+        const picked = [];
+        for (const l of candidates) {
+            picked.push(l);
+            const sigs = g.map(p => picked.map(x => String(((p && p.specs) || {})[x] == null ? '' : p.specs[x]).trim().toLowerCase()).join(';'));
+            if (new Set(sigs).size === g.length || picked.length >= 2) break;
+        }
+        if (picked.length) tlpKeyExtras[k] = picked;
+    });
+}
+function tlpProductKey(p) {
+    const base = tlpCatKey(p && p.category, p && p.name);
+    if (!tlpKeyExtras) tlpBuildKeyExtras();
+    const labels = tlpKeyExtras[base];
+    if (!labels || !labels.length) return base;
+    const bits = labels.map(l => l.toLowerCase().trim() + '=' + String(((p && p.specs) || {})[l] == null ? '' : p.specs[l]).trim().toLowerCase())
+        .filter(b => !b.endsWith('='));
+    return bits.length ? base + '|' + bits.join(';') : base;
+}
+// What to call it on screen when the name alone is not enough.
+function tlpProductLabel(p) {
+    const base = tlpCatKey(p && p.category, p && p.name);
+    if (!tlpKeyExtras) tlpBuildKeyExtras();
+    const labels = tlpKeyExtras[base] || [];
+    const bits = labels.map(l => String(((p && p.specs) || {})[l] == null ? '' : p.specs[l]).trim()).filter(Boolean);
+    return bits.length ? (p.name + ' \u2014 ' + bits.join(', ')) : (p && p.name) || '';
+}
+
 // The stock app signs in with the same token this app uses, because both read one Users tab.
 async function tlpStockGet(action, extra) {
     const token = localStorage.getItem('tlp_session_token') || '';
@@ -7195,12 +7255,13 @@ async function tlpCatPush() {
     try {
         if (!Array.isArray(products) || !products.length) return;
         if (!(tlpCan('admin') || (tlpUser && tlpUser.role === 'admin'))) return;
+        tlpBuildKeyExtras();
         const items = products.map(p => ({
-            name: p.name, category: p.category || '', subcategory: p.subcategory || '',
+            key: tlpProductKey(p), name: tlpProductLabel(p), category: p.category || '', subcategory: p.subcategory || '',
             specs: (p.specs && typeof p.specs === 'object') ? p.specs : {}
-        })).filter(p => p.name);
+        })).filter(p => p.name && p.key);
         if (!items.length) return;
-        const stamp = items.length + ':' + items.map(p => tlpCatKey(p.category, p.name)).join('|');
+        const stamp = items.length + ':' + items.map(p => p.key).join('|');
         let hash = 0;
         for (let i = 0; i < stamp.length; i++) { hash = ((hash << 5) - hash + stamp.charCodeAt(i)) | 0; }
         const mark = String(hash) + ':' + Math.floor(Date.now() / 86400000);
@@ -7232,7 +7293,7 @@ async function tlpLoadVariants(force) {
 // ---------- what is on the floor for one machine ----------
 const tlpFloorSeen = {};
 async function tlpFloor(p, force) {
-    const key = tlpCatKey(p.category, p.name);
+    const key = tlpProductKey(p);
     if (!force && tlpFloorSeen[key] !== undefined) return tlpFloorSeen[key];
     try {
         const d = await tlpStockGet('byKey', { key: key });
