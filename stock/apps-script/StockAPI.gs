@@ -23,8 +23,8 @@
 
 const P = PropertiesService.getScriptProperties();
 const SH_ITEMS = 'Stock', SH_LOC = 'Stock_Locations', SH_LOG = 'Stock_Log', SH_INV = 'Purchase_Invoices', SH_PUR = 'Purchases';
-const INV_COLS = ['id','date','supplier','gstin','invoiceNo','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson'];
-const SINV_COLS = ['id','date','invoiceNo','seller','clientKey','clientName','clientGstin','clientPhone','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson','stockOutJson'];
+const INV_COLS = ['id','date','supplier','gstin','invoiceNo','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson','company'];
+const SINV_COLS = ['id','date','invoiceNo','seller','clientKey','clientName','clientGstin','clientPhone','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson','stockOutJson','company'];
 const SAL_COLS = ['invoiceId','date','invoiceNo','clientName','group','desc','serial','qty','rate','amount','gst','locationName'];
 const CLI_COLS = ['key','name','contactPerson','phone','email','gstin','address','city','state','firstSeen','lastSale','updatedAt'];
 const PL_COLS = ['id','manufacturer','brand','validFrom','currency','discount','terms','fileName','pages','itemCount','by','createdAt'];
@@ -178,6 +178,8 @@ function handle_(p, isPost) {
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
         case 'linkBillLine': res = linkBillLine_(p.id, +p.line, String(p.group || ''), br, cost ? '' : by); break;
+        case 'saveCompany': if (!admin) throw new Error('Admins only'); res = saveCompany_(p.company || {}); break;
+        case 'deleteCompany': if (!admin) throw new Error('Admins only'); res = deleteCompany_(String(p.id || '')); break;
         case 'savePurchase': res = savePurchase_(p.rec || {}, p.photos || [], by); break;   // anyone (not view-only) may record a bill; seeing bills is controlled in state_
         case 'saveSale': res = saveSale_(p.rec || {}, p.photos || [], by); break;
         case 'deleteSale': if (!admin) throw new Error('Admins only'); res = deleteSale_(p.id); break;
@@ -196,6 +198,36 @@ function handle_(p, isPost) {
 }
 
 /* ---------------- table helpers ---------------- */
+/* ---------------- companies (bills belong to one of the group's companies) ---------------- */
+function companies_() { try { return JSON.parse(P.getProperty('COMPANIES') || '[]'); } catch (e) { return []; } }
+function coOfLoc_(locId) { const c = companies_().find(x => (x.locs || []).indexOf(String(locId || '')) >= 0); return c ? c.id : ''; }
+function gst_(g) { return String(g || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15); }
+/* the bill's company: chosen on the bill, else our GSTIN printed on it, else the branch's company */
+function billCo_(rec, ourGstin) {
+  const cos = companies_(), pick = String(rec.company || '');
+  if (pick && cos.some(c => c.id === pick)) return pick;
+  const g = gst_(ourGstin); const byG = g.length === 15 ? cos.find(c => gst_(c.gstin) === g) : null;
+  return byG ? byG.id : coOfLoc_(rec.locationId);
+}
+function saveCompany_(c) {
+  const name = String(c.name || '').trim(); if (!name) throw new Error('Company name needed');
+  const cos = companies_(), id = c.id || ('co-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24) + '-' + Date.now().toString(36).slice(-3));
+  const locs = (c.locs || []).map(String);
+  cos.forEach(x => { if (x.id !== id) x.locs = (x.locs || []).filter(l => locs.indexOf(l) < 0); });   // a branch bills as one company
+  const rec = { id: id, name: name.slice(0, 80), gstin: gst_(c.gstin), locs: locs };
+  const ix = cos.findIndex(x => x.id === id); if (ix >= 0) cos[ix] = rec; else cos.push(rec);
+  P.setProperty('COMPANIES', JSON.stringify(cos)); return { id: id };
+}
+function deleteCompany_(id) { P.setProperty('COMPANIES', JSON.stringify(companies_().filter(x => x.id !== id))); return {}; }
+/* who sees which bills: own bills always; plus the companies listed ('*' = all). Older settings carry over. */
+function vis_(email, admin, cost) {
+  if (admin) return { b: ['*'], s: ['*'] };
+  let v = null; try { v = JSON.parse(P.getProperty('VIS_' + email) || 'null'); } catch (e) {}
+  if (!v) v = { b: cost ? ['*'] : [], s: P.getProperty('SALES_' + email) === '1' ? ['*'] : [] };
+  return { b: (v.b || []).map(String), s: (v.s || []).map(String) };
+}
+function canSee_(list, co) { return list.indexOf('*') >= 0 || (!!co && list.indexOf(co) >= 0); }
+function hdr_(name, cols) { const sh = ss_().getSheetByName(name), h = sh.getRange(1, 1, 1, cols.length).getValues()[0]; cols.forEach((c, i) => { if (h[i] !== c) sh.getRange(1, i + 1).setValue(c); }); }
 function rows_(name, cols) {
   const sh = ss_().getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -235,16 +267,18 @@ function log_(o) {
 /* what a login sees: branch (br) first, then bills —
    buy-price logins see every purchase bill, 'sales' logins every sales bill & client; others only the bills they entered */
 function state_(admin, br, me) {
-  const myBy = me ? String(me.name || me.email).slice(0, 40) : '', salesAll = !me || me.role === 'admin' || !!me.salesAll;
+  const myBy = me ? String(me.name || me.email).slice(0, 40) : '', V = me ? (me.vis || vis_(me.email, me.role === 'admin', admin)) : { b: ['*'], s: ['*'] };
   const mine = x => !br || String(x.locationId || '') === br;
   const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
   const lg = rows_(SH_LOG, LOG_COLS).filter(r => !br || String(r.from) === br || String(r.to) === br).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
   const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '' };
-  st.sales = sales_().filter(mine).filter(x => salesAll || String(x.by) === myBy);
+  st.sales = sales_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.s, x.company));
   const ck = {}; st.sales.forEach(x => ck[x.clientKey] = 1);
-  st.clients = clients_().filter(c => (salesAll && !br) || ck[c.key]);
-  st.purchases = purchases_().filter(mine).filter(x => admin || String(x.by) === myBy);
-  st.see = { buys: !!admin, sales: salesAll };
+  st.clients = clients_().filter(c => (V.s.indexOf('*') >= 0 && !br) || ck[c.key]);
+  st.purchases = purchases_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.b, x.company));
+  const lvl = l => l.indexOf('*') >= 0 ? 'all' : l.length ? 'some' : 'own';
+  st.see = { buys: lvl(V.b), sales: lvl(V.s) };
+  st.companies = companies_().map(c => ({ id: c.id, name: c.name, gstin: c.gstin, locs: c.locs || [] }));
   if (admin) st.priceLists = priceLists_();
   return st;
 }
@@ -602,7 +636,7 @@ function purchases_() {
     const d = r.date instanceof Date ? Utilities.formatDate(r.date, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r.date || '');
     return { id: String(r.id), date: d, supplier: r.supplier, gstin: r.gstin, invoiceNo: String(r.invoiceNo || ''), locationId: r.locationId,
       subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean) : [],
-      notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines };
+      notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines, company: String(r.company || '') || coOfLoc_(r.locationId) };
   });
 }
 function addOrInc_(it, qty, by) {
@@ -617,7 +651,8 @@ function savePurchase_(rec, photos, by) {
   const lines = (rec.lines || []).slice(0, 60).map(l => ({ desc: String(l.desc || '').slice(0, 200), hsn: String(l.hsn || ''), qty: n_(l.qty), unit: String(l.unit || 'Nos'), rate: n_(l.rate), amount: n_(l.amount), gst: n_(l.gst), group: String(l.group || '').trim(), addStock: !!l.addStock }));
   const sub = lines.reduce((a, l) => a + l.amount, 0) || 1, freight = n_(rec.freight), ln = locName_(rec.locationId || '');
   const images = savePhotos_(photos, (rec.supplier || 'invoice') + ' ' + (rec.invoiceNo || ''), true);
-  ss_().getSheetByName(SH_INV).appendRow([id, rec.date || '', rec.supplier || '', rec.gstin || '', "'" + (rec.invoiceNo || ''), rec.locationId || '', ln, n_(rec.subtotal), n_(rec.tax), freight, n_(rec.total), images.join(' '), rec.notes || '', by, now, JSON.stringify(lines)]);
+  hdr_(SH_INV, INV_COLS);
+  ss_().getSheetByName(SH_INV).appendRow([id, rec.date || '', rec.supplier || '', rec.gstin || '', "'" + (rec.invoiceNo || ''), rec.locationId || '', ln, n_(rec.subtotal), n_(rec.tax), freight, n_(rec.total), images.join(' '), rec.notes || '', by, now, JSON.stringify(lines), billCo_(rec, rec.buyerGstin)]);
   const pur = ss_().getSheetByName(SH_PUR);
   lines.forEach(l => { const landed = l.rate + (freight * l.amount / sub) / (l.qty || 1); pur.appendRow([id, rec.date || '', rec.supplier || '', "'" + (rec.invoiceNo || ''), l.group, l.desc, l.hsn, l.qty, l.unit, l.rate, l.amount, l.gst, Math.round(landed * 100) / 100, ln]); });
   lines.filter(l => l.addStock && l.group && l.qty > 0).forEach(l => addOrInc_({ name: l.desc || l.group, group: l.group, locationId: rec.locationId, notes: 'From invoice ' + (rec.invoiceNo || '') + ' · ' + (rec.supplier || '') }, Math.round(l.qty), by));
@@ -649,7 +684,7 @@ function sales_() {
     return { id: String(r.id), date: d_(r.date), invoiceNo: String(r.invoiceNo || ''), seller: r.seller, clientKey: String(r.clientKey), locationId: r.locationId,
       client: { name: r.clientName || c.name || '', gstin: r.clientGstin || c.gstin || '', phone: String(r.clientPhone || c.phone || ''), email: c.email || '', address: c.address || '', city: c.city || '', state: c.state || '', contactPerson: c.contactPerson || '' },
       subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean) : [],
-      notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines, stockOut: so };
+      notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines, stockOut: so, company: String(r.company || '') || coOfLoc_(r.locationId) };
   });
 }
 function clients_() {
@@ -680,7 +715,8 @@ function saveSale_(rec, photos, by) {
       });
   });
   const images = savePhotos_(photos, c.name + ' ' + (rec.invoiceNo || ''), 'sale'), ln = locName_(rec.locationId || '');
-  ss.getSheetByName(SH_SINV).appendRow([id, rec.date || '', "'" + (rec.invoiceNo || ''), rec.seller || '', key, c.name, c.gstin || '', "'" + (c.phone || ''), rec.locationId || '', ln, n_(rec.subtotal), n_(rec.tax), n_(rec.freight), n_(rec.total), images.join(' '), rec.notes || '', by, now, JSON.stringify(lines), JSON.stringify(stockOut)]);
+  hdr_(SH_SINV, SINV_COLS);
+  ss.getSheetByName(SH_SINV).appendRow([id, rec.date || '', "'" + (rec.invoiceNo || ''), rec.seller || '', key, c.name, c.gstin || '', "'" + (c.phone || ''), rec.locationId || '', ln, n_(rec.subtotal), n_(rec.tax), n_(rec.freight), n_(rec.total), images.join(' '), rec.notes || '', by, now, JSON.stringify(lines), JSON.stringify(stockOut), billCo_(rec, rec.sellerGstin)]);
   const sal = ss.getSheetByName(SH_SAL);
   lines.forEach(l => sal.appendRow([id, rec.date || '', "'" + (rec.invoiceNo || ''), c.name, l.group, l.desc, l.serial, l.qty, l.rate, l.amount, l.gst, ln]));
   if (!stockOut.length) log_({ by: by, action: 'sale', itemName: c.name + ' inv ' + (rec.invoiceNo || ''), from: rec.locationId || '' });
@@ -753,14 +789,14 @@ function userFrom_(raw) {
     const admin = String(raw.role || '').toLowerCase() === 'admin';
     return { id: String(raw.id || ''), email: norm_(raw.email), name: raw.full_name || raw.email, role: admin ? 'admin' : 'staff', cost: admin || tru_(raw.can_view_cost),
       active: tru_(raw.approved) && (admin || hasStock_(raw.access)), pending: !tru_(raw.approved), noStock: tru_(raw.approved) && !admin && !hasStock_(raw.access),
-      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', salesAll: admin || P.getProperty('SALES_' + norm_(raw.email)) === '1', mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
+      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), admin, admin || tru_(raw.can_view_cost)), mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
       _salt: raw.salt, _hash: raw.password_hash, _raw: raw };
   }
   return { id: norm_(raw.email), email: norm_(raw.email), name: raw.name || raw.email, role: raw.role || 'staff', cost: raw.role === 'admin', active: tru_(raw.active),
     pending: !tru_(raw.active) && P.getProperty('PEND_' + norm_(raw.email)) === '1',
-    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', salesAll: raw.role === 'admin' || P.getProperty('SALES_' + norm_(raw.email)) === '1', mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
+    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), raw.role === 'admin', raw.role === 'admin'), mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
 }
-function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, salesAll: !!u.salesAll, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
+function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, vis: u.vis || { b: [], s: [] }, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
 function allUsers_() { return linked_() ? appUsers_().rows.map(userFrom_) : rows_(SH_USR, USR_COLS).map(userFrom_); }
 function findUser_(email) { const e = norm_(email); return e ? allUsers_().find(u => u.email === e) || null : null; }
 /* hashing: linked mode uses the dashboard's exact scheme so passwords match in both apps */
@@ -785,7 +821,7 @@ function upsertUser_(u, newTempPassword) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email');
   const ex = findUser_(email), now = Date.now();
   if (u.location !== undefined) { if (u.location) P.setProperty('LOC_' + email, u.location); else P.deleteProperty('LOC_' + email); }
-  if (u.salesAll !== undefined) { if (u.salesAll === true || u.salesAll === 'true') P.setProperty('SALES_' + email, '1'); else P.deleteProperty('SALES_' + email); }
+  if (u.vis && typeof u.vis === 'object') P.setProperty('VIS_' + email, JSON.stringify({ b: (u.vis.b || []).map(String).slice(0, 30), s: (u.vis.s || []).map(String).slice(0, 30) }));
   if (u.allBranches !== undefined) { if (u.allBranches === true || u.allBranches === 'true') P.setProperty('ALLB_' + email, '1'); else P.deleteProperty('ALLB_' + email); }
   if (linked_()) {
     const t = appUsers_();
