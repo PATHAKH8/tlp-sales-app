@@ -317,8 +317,10 @@ const CFG={api:lsGet('tlp_api')||'',session:lsGet('tlp_sess')||'',user:null};try
   if(ch)history.replaceState(null,'',u.pathname+u.search+u.hash);
 }catch(e){}})();
 function myBranch(){if(MODE!=='sheet')return '';if(S.loaded)return S.branch||'';const u=CFG.user;return !u||u.role==='admin'||u.allBranches?'':(u.location||'-none-')}
-function myLoc(){const b=myBranch();return b&&b!=='-none-'?b:(b?'':lsGet('tlp_myloc')||'')}
-function branchOptions(sel,blank){const b=myBranch();if(!b)return locOptions(sel,blank);const l=locById(b);return l?`<option value="${esc(l.id)}" selected>${esc(l.name)}</option>`:`<option value="">No branch set — ask admin</option>`}
+function myWriteBranch(){if(MODE!=='sheet')return '';if(S.loaded&&S.writeBranch!==undefined)return S.writeBranch||'';const u=CFG.user;return !u||u.role==='admin'||u.allBranches?'':(u.location||'-none-')}
+function isManagerView(){return MODE==='sheet'&&!myBranch()&&!!myWriteBranch()}
+function myLoc(){const b=myWriteBranch();return b&&b!=='-none-'?b:(b?'':lsGet('tlp_myloc')||'')}
+function branchOptions(sel,blank){const b=myWriteBranch();if(!b)return locOptions(sel,blank);const l=locById(b);return l?`<option value="${esc(l.id)}" selected>${esc(l.name)}</option>`:`<option value="">No branch set — ask admin</option>`}
 
 /* ================= state ================= */
 let MODE=null; // 'claude' (hosted in Claude, live db) | 'sheet' (your Google Sheet via Apps Script) | 'none'
@@ -487,7 +489,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.counts=d.counts||[];S.backup=d.backup||null;S.loaded=true;setLive('on');render()}
+function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.writeBranch=d.writeBranch;S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.counts=d.counts||[];S.backup=d.backup||null;S.lows=d.lows||[];S.mins=d.mins||[];S.alerts=d.alerts||null;S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -576,7 +578,7 @@ function tabsHTML(){
 }
 function render(){
   tabsHTML();
-  const ml=locById(myLoc());$('#locName').textContent=myBranch()?(ml?'🔒 '+ml.name:'🔒 No branch'):ml?ml.name:'I’m at…';
+  const ml=locById(myLoc());$('#locName').textContent=myWriteBranch()?(ml?'🔒 '+ml.name:'🔒 No branch'):ml?ml.name:'I’m at…';
   if(ui.view==='snap'&&(snap.active||inv.active||sale.active))return;
   if(ui.view==='buy'&&pl.active)return;
   const ae=document.activeElement;if(ae&&['askQ','bq'].includes(ae.id))return;
@@ -601,7 +603,7 @@ function homeV(v){
   const byLoc={};L.forEach(i=>{byLoc[i.locationId]=(byLoc[i.locationId]||0)+q(i)});const maxL=Math.max(1,...Object.values(byLoc));
   const byCat={};L.forEach(i=>{const c=i.category||'Other';byCat[c]=(byCat[c]||0)+q(i)});const maxC=Math.max(1,...Object.values(byCat));
   const recent=[...S.items].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,5);
-  const brNote=myBranch()==='-none-'?`<div class="card" style="border-left:4px solid var(--red)"><b>No branch set for your login</b><div class="muted">Ask your admin to choose your branch in ⚙ → Users. Until then you can’t see any stock.</div></div>`:myBranch()?`<div class="muted" style="margin:0 2px 10px">🔒 Showing <b>${esc(locNm(myBranch()))}</b> only. Other branches are visible to admins.</div>`:'';
+  const brNote=isManagerView()?`<div class="muted" style="margin:0 2px 10px">👁 Manager view: you see <b>every branch</b>. You can add, sell or move stock only at <b>${esc(locNm(myWriteBranch()))}</b>.</div>`:myBranch()==='-none-'?`<div class="card" style="border-left:4px solid var(--red)"><b>No branch set for your login</b><div class="muted">Ask your admin to choose your branch in ⚙ → Users. Until then you can’t see any stock.</div></div>`:myBranch()?`<div class="muted" style="margin:0 2px 10px">🔒 Showing <b>${esc(locNm(myBranch()))}</b> only. Other branches are visible to admins.</div>`:'';
   const sv=canCost()?buyTable().reduce((a,b)=>a+b.stockValue,0):0;
   const toCheck=catToConfirm();
   v.innerHTML=`
@@ -872,7 +874,7 @@ function actionSheet(a){
     <button class="btn block" id="doEdit">Save changes</button>${back}`);
 }
 function locSheet(id){const l=id?locById(id):null;openSheet(`<div class="sh-t">${l?'Edit location':'Add location'}</div><div class="sh-s">Shows on every phone.</div><label class="fld"><span>Name</span><input class="inp" id="lN" value="${esc(l?.name||'')}" placeholder="e.g. Dankuni Warehouse"></label><div class="grid2"><label class="fld"><span>Type</span><select class="sel" id="lK"><option value="showroom" ${l?.kind!=='warehouse'?'selected':''}>Showroom</option><option value="warehouse" ${l?.kind==='warehouse'?'selected':''}>Warehouse</option></select></label><label class="fld"><span>City</span><input class="inp" id="lC" value="${esc(l?.city||'')}"></label></div><button class="btn block" id="saveLoc" data-id="${esc(id||'')}">Save</button>${l?`<button class="btn ghost block" style="margin-top:8px;color:var(--red)" id="delLoc" data-id="${esc(id)}">Delete location</button>`:''}`)}
-function pickMyLoc(){if(myBranch()){toast(myBranch()==='-none-'?'Your admin has not set your branch yet':'You work at '+locNm(myBranch())+' — only an admin can change this');return}openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
+function pickMyLoc(){if(myWriteBranch()){toast(myWriteBranch()==='-none-'?'Your admin has not set your branch yet':'You work at '+locNm(myWriteBranch())+' — only an admin can change this');return}openSheet(`<div class="sh-t">Where are you?</div><div class="sh-s">New snaps get added here. Saved on this phone.</div>${sortedLocs().map(l=>`<button class="bar-row" data-myloc="${esc(l.id)}" style="padding:13px 4px"><div class="nm"><span class="t">${esc(l.name)}</span><span class="tag ${l.kind==='warehouse'?'wh':''}">${l.kind==='warehouse'?'WH':'SR'}</span></div><div>${l.id===myLoc()?'✓':''}</div></button>`).join('')||'<div class="empty">No locations yet.</div>'}`)}
 function openSettings(){
   if(MODE==='claude'){openSheet(`<div class="sh-t">About this app</div><div class="sh-s">Running inside Claude — stock is shared live with everyone you share this page with.</div>
     <div class="card"><dl class="kv" style="margin:0"><dt>Your access</dt><dd>${K.canEdit?'Admin (sees buy prices)':K.canWrite?'Staff (can change stock)':'View only'}</dd><dt>AI photo reading</dt><dd>${K.sample===null?'Not available here':K.aiImages===false?'Not in this app view':'Ready'}</dd></dl></div>
@@ -1414,7 +1416,7 @@ async function openUsers(){
 }
 function renderUsers(){
   const R={admin:'Admin',staff:'Staff',viewer:'View only'};const pend=USERS.filter(u=>u.pending),rest=USERS.filter(u=>!u.pending);
-  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+' · buys: '+visTxt((u.vis||{}).b)+' · sales: '+visTxt((u.vis||{}).s)+permTxt(u.perms):''}${u.role==='admin'||u.allBranches?' · all branches':u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
+  const row=u=>`<div class="inv" style="cursor:default"><div class="tx"><b>${esc(u.name)}${u.active?'':u.noStock?' <span class="badge Reserved">no stock access</span>':' <span class="badge Sold">disabled</span>'}</b><small>${esc(u.email)} · ${R[u.role]||u.role}${u.role!=='admin'?(u.cost?' · sees buy prices':'')+' · buys: '+visTxt((u.vis||{}).b)+' · sales: '+visTxt((u.vis||{}).s)+permTxt(u.perms):''}${u.role==='admin'||u.allBranches?' · all branches':u.manager&&u.location?' · manager, works at '+esc(shortLoc(u.location)):u.location?' · only '+esc(shortLoc(u.location)):' · <b style="color:var(--red)">no branch set</b>'}</small><small>${u.mustChange?'Has not set a password yet':u.lastLogin?'Last stock sign-in '+esc(ago(u.lastLogin)):'Not signed in to stock yet'}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Edit</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-resetpw="${esc(u.email)}">Reset password</button></div></div>`;
   openSheet(`<div class="sh-t">Users &amp; passwords</div><div class="sh-s">${USERS_LINKED?'<b>Same accounts as the TL Pathak dashboard app</b> — changes here apply there too. ':''}Admins manage everything. “Sees buy prices” shows purchase bills, price lists, costs &amp; margins. Staff snap, move and sell.</div>
   ${pend.length?`<div class="h" style="margin-top:0">Waiting for approval (${pend.length})</div>${pend.map(u=>`<div class="inv" style="cursor:default;border-color:var(--warn)"><div class="tx"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" style="padding:7px 12px;font-size:13px;background:var(--ok)" data-approve="${esc(u.email)}">Approve</button><button class="btn ghost" style="padding:6px 10px;font-size:13px" data-edituser="${esc(u.email)}">Options</button></div></div>`).join('')}<div class="h">Everyone</div>`:''}
   <button class="btn block" id="newUser" style="margin-bottom:12px">＋ Add a user</button>
@@ -1427,7 +1429,10 @@ function userForm(u){
   <label class="fld"><span>Name</span><input class="inp" id="uName" value="${esc(u.name||'')}" placeholder="e.g. Ravi Kumar"></label>
   <div class="grid2"><label class="fld"><span>Role</span><select class="sel" id="uRole"><option value="staff" ${u.role==='staff'?'selected':''}>Staff</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>${USERS_LINKED?'':`<option value="viewer" ${u.role==='viewer'?'selected':''}>View only</option>`}</select></label>
   <label class="fld"><span>Branch</span><select class="sel" id="uLoc">${locOptions(u.location||'','— Not set —')}</select></label></div>
-  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uAll" ${u.allBranches||u.role==='admin'?'checked':''} ${u.role==='admin'?'disabled':''}> Sees all branches (e.g. a manager). Unticked = only their own branch</label>
+  <label class="fld"><span>Branch access</span><select class="sel" id="uScope" ${u.role==='admin'?'disabled':''}>
+   <option value="own" ${!u.allBranches&&!u.manager&&u.role!=='admin'?'selected':''}>Own branch only — sees and works at their branch</option>
+   <option value="mgr" ${u.manager&&!u.allBranches?'selected':''}>Manager — sees ALL branches, works only at their branch</option>
+   <option value="all" ${u.allBranches||u.role==='admin'?'selected':''}>All branches — sees and works everywhere</option></select></label>
   <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uCost" ${u.cost||u.role==='admin'?'checked':''}> Sees buy prices, stock value &amp; price lists</label>
   ${permPicker(u)}
   ${visPicker('b','Purchase bills they can see',u)}${visPicker('s','Sales bills &amp; clients they can see',u)}
@@ -1436,9 +1441,9 @@ function userForm(u){
   <button class="btn block" id="saveUser">${n?'Create user':'Save'}</button><button class="btn ghost block" style="margin-top:8px" id="backUsers">Back</button>`);
 }
 async function saveUser(){
-  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uAll').checked,cost:$('#uCost').checked,vis:{b:visRead('b'),s:visRead('s')},perms:permRead(),active:$('#uActive')?$('#uActive').checked:true};
+  const user={email:$('#uEmail').value.trim(),name:$('#uName').value.trim(),role:$('#uRole').value,location:$('#uLoc').value,allBranches:$('#uRole').value==='admin'||$('#uScope').value==='all',manager:$('#uRole').value!=='admin'&&$('#uScope').value==='mgr',cost:$('#uCost').checked,vis:{b:visRead('b'),s:visRead('s')},perms:permRead(),active:$('#uActive')?$('#uActive').checked:true};
   if(!user.email){toast('Email needed');return}
-  if(!user.allBranches&&!user.location){toast('Choose their branch, or tick “Sees all branches”');return}
+  if(!user.allBranches&&!user.location){toast(user.manager?'A manager needs their own branch':'Choose their branch, or set Branch access to All branches');return}
   try{const j=await SB.post({action:'saveUser',user});USERS=j.users||USERS;if(j.tempPassword)showTemp(user.email,j.tempPassword,j.users);else{toast('Saved ✓');renderUsers()}}catch(e){toast(e.message)}
 }
 function showTemp(email,pw,users){
@@ -1630,7 +1635,7 @@ function catNeedsCheck(i) { return live(i) && (i.matchStatus || (i.catalogKey ? 
 // An admin sees every machine waiting. A branch in-charge sees their own branch's.
 function catMyBranch() { return (CFG.user && CFG.user.location) || ''; }
 function catCanConfirm() { return isAdmin() || can('confirm'); }
-function catCanConfirmItem(i) { return isAdmin() || (can('confirm') && (!!(CFG.user && CFG.user.allBranches) || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())))); }
+function catCanConfirmItem(i) { return isAdmin() || (can('confirm') && (!myWriteBranch() || (!!catMyBranch() && String(i.locationId || '') === String(catMyBranch())))); }
 function catToConfirm() { return S.items.filter(i => catNeedsCheck(i) && catCanConfirmItem(i)); }
 
 /* ---- the step while adding: which machine is this? ---- */
@@ -1980,7 +1985,7 @@ async function openSticker(id,n){
     const box=pv&&pv.firstElementChild;if(box){pv.style.height=(box.getBoundingClientRect().height+28)+'px'}}catch(e){const pv=$('#stkPrev');if(pv)pv.innerHTML=`<div class="muted">${esc(e.message)}</div>`}
 }
 function stickerCard(){return `<div class="card" id="stkCard"><div class="h" style="margin-top:0">🏷 QR stickers</div><div class="muted" style="margin-bottom:8px">Print stickers for machines already in stock. One per piece for bulk items.</div>
-  <select class="sel" id="stkLoc">${myBranch()?branchOptions(myLoc(),''):locOptions(myLoc(),'— Choose branch —')}</select>
+  <select class="sel" id="stkLoc">${myWriteBranch()?branchOptions(myLoc(),''):locOptions(myLoc(),'— Choose branch —')}</select>
   <select class="sel" id="stkWhen" style="margin-top:8px"><option value="1">Added today</option><option value="7">Added in the last 7 days</option><option value="30">Added in the last 30 days</option><option value="0" selected>Everything in stock</option></select>
   ${sizeSelect()}
   <button class="btn soft block" id="stkBulk" style="margin-top:4px">Print stickers</button></div>`}
@@ -2026,7 +2031,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 document.addEventListener('change',e=>{if(e.target.id==='lblSize'){lsSet('tlp_lbl',e.target.value);const id=$('#stkGo')&&$('#stkGo').dataset.id;if(id)openSticker(id,$('#stkN').value)}});
 
 /* ================= WHO CAN DO WHAT ================= */
-const PERM_LIST=[['add','Add stock (snap, + quantity, add photos)'],['edit','Edit details, − quantity, reserve'],['move','Move stock between branches'],['sell','Sell & record sales bills'],['buy','Record purchase bills'],['confirm','Confirm machines to the catalogue'],['stickers','Print QR stickers']];
+const PERM_LIST=[['add','Add stock (snap, + quantity, add photos)'],['edit','Edit details, − quantity, reserve'],['move','Move stock between branches'],['sell','Sell & record sales bills'],['buy','Record purchase bills'],['confirm','Confirm machines to the catalogue'],['stickers','Print QR stickers'],['count','Do stock counts (scan / count)']];
 function myPerms(){if(MODE!=='sheet')return null;const u=CFG.user||{};if(u.role==='admin')return null;return S.perms||u.perms||null}
 function can(k){if(MODE==='claude')return !!K.canWrite;if(MODE!=='sheet')return false;const u=CFG.user||{};if(u.role==='admin')return true;if(u.role==='viewer')return false;const p=myPerms();return p?!!p[k]:(k==='confirm'?!!u.location:true)}
 function permTxt(p){if(!p)return '';const off=PERM_LIST.filter(([k])=>p[k]===false).map(([k])=>k);return off.length?' · cannot: '+off.join(', '):''}
@@ -2116,7 +2121,7 @@ function countRows(c){const loc=c.locationId,cn=countedNow(c);
 function countV(v){
   if(!ui.cntLoc)ui.cntLoc=myLoc()||((sortedLocs()[0]||{}).id||'');
   const loc=ui.cntLoc,c=openCountFor(loc),past=(S.counts||[]).filter(x=>x.status!=='open'&&x.locationId===loc).slice(0,5);
-  const pick=myBranch()?`<div class="muted" style="margin-bottom:8px">Branch: <b>${esc(locNm(loc))}</b></div>`:`<select class="sel" id="cntLoc" style="margin-bottom:10px">${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${l.id===loc?'selected':''}>${esc(l.name)}${openCountFor(l.id)?' · counting now':''}</option>`).join('')}</select>`;
+  const pick=myWriteBranch()?`<div class="muted" style="margin-bottom:8px">Branch: <b>${esc(locNm(loc))}</b></div>`:`<select class="sel" id="cntLoc" style="margin-bottom:10px">${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${l.id===loc?'selected':''}>${esc(l.name)}${openCountFor(l.id)?' · counting now':''}</option>`).join('')}</select>`;
   const pastHTML=past.length?`<div class="h">Earlier counts here</div>${past.map(x=>{const d=(x.result||[]).filter(r=>r.book!==r.counted).length;return `<button class="inv" data-cntpast="${esc(x.id)}"><div class="tx"><b>${x.status==='applied'?'Applied':'Cancelled'} · ${esc(fdate(x.closedAt))}</b><small>${(x.result||[]).length} lines · ${d} difference${d===1?'':'s'} · by ${esc(x.closedBy||'')}</small></div></button>`}).join('')}`:'';
   if(!c){v.innerHTML=`<div class="h" style="margin-top:0">📋 Stock count</div>${pick}
     <div class="card"><b>How it works</b><ol style="margin:6px 0 0 18px;padding:0;line-height:1.6;font-size:14.5px"><li>Start the count for this branch.</li><li>Everyone walks the floor: <b>scan each sticker</b> (adds 1), or tap <b>＋</b> on the list.</li><li>Found a machine not on the list? Snap it — it is added and counted.</li><li>An admin checks short / extra and taps <b>Apply</b>. Stock then matches what was counted.</li></ol></div>
@@ -2189,7 +2194,7 @@ function reportData(){const r=periodRange(ui.rP||'month'),loc=ui.rLoc||'',co=ui.
   const sales=S.sales.filter(x=>inLoc(x)&&inCo(x)&&inP(x)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const buys=S.purchases.filter(x=>inLoc(x)&&inCo(x)&&inP(x)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const counts=(S.counts||[]).filter(c=>c.status!=='open'&&(!loc||c.locationId===loc)&&c.closedAt>=r.from&&c.closedAt<=r.to);
-  return {r,loc,co,stock:Object.values(stock).sort((a,b)=>a.loc.localeCompare(b.loc)||a.group.localeCompare(b.group)),log,sum,sales,buys,counts,units:items.reduce((a,i)=>a+q(i),0)}}
+  return {items,bt,r,loc,co,stock:Object.values(stock).sort((a,b)=>a.loc.localeCompare(b.loc)||a.group.localeCompare(b.group)),log,sum,sales,buys,counts,units:items.reduce((a,i)=>a+q(i),0)}}
 function actTxt(e){return ({add:'Added',sell:'Sold',move:'Moved',remove:'Removed',edit:'Edited',reserve:'Reserved',delete:'Deleted',purchase:'Purchase bill',sale:'Sales bill',count:'Stock count'}[e.action]||e.action)}
 function reportsV(v){
   const R=periodRange(ui.rP||'month');loadReportLog();
@@ -2214,6 +2219,7 @@ function reportsV(v){
    </div>
    ${RLOG.err?`<div class="ai-box err"><div>⚠️</div><div>Could not load the movement history: ${esc(RLOG.err)}</div></div>`:''}
    <div class="h">Stock now by branch</div><div class="card" style="padding:6px 12px">${D.stock.slice(0,40).map(s=>`<div class="bar-row" style="padding:7px 0"><div class="nm"><span class="t">${esc(s.group)}</span><span class="muted" style="font-size:12px">${esc(shortLoc(s.loc)?s.loc:s.loc)}</span></div><div class="num">${s.qty}</div></div>`).join('')||'<div class="empty">No stock</div>'}${D.stock.length>40?`<div class="muted" style="padding:6px 0">…${D.stock.length-40} more in the PDF / Excel</div>`:''}</div>
+   ${reportExtrasUI(D)}
    <div class="h">Activity</div><div class="card" style="padding:6px 12px">${RLOG.rows?(D.log.slice(-40).reverse().map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px"><b>${esc(actTxt(e))}</b> ${e.qty?esc(e.qty)+' × ':''}${esc(e.itemName||'')} <span class="muted">· ${esc(new Date(e.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${esc(e.by||'')}</span></div>`).join('')||'<div class="empty">Nothing in this period</div>'):'<div class="muted" style="padding:8px 0">Loading…</div>'}${D.log.length>40?`<div class="muted" style="padding:6px 0">Showing latest 40 of ${D.log.length} — all are in the PDF / Excel</div>`:''}</div>
    ${D.counts.length?`<div class="h">Stock counts</div>${D.counts.map(c=>`<button class="inv" data-cntpast="${esc(c.id)}"><div class="tx"><b>${esc(locNm(c.locationId))} · ${c.status}</b><small>${esc(fdate(c.closedAt))} · ${(c.result||[]).filter(r=>r.book!==r.counted).length} differences</small></div></button>`).join('')}`:''}`;
 }
@@ -2242,6 +2248,7 @@ async function reportPdf(){await loadReportLog();const D=reportData(),cost=canCo
   const salesTot=D.sales.reduce((a,x)=>a+num(x.total),0),buyTot=D.buys.reduce((a,x)=>a+num(x.total),0),val=D.stock.reduce((a,s)=>a+s.value,0);
   const body=`<div class="tiles"><div class="tile"><b>${D.units}</b>In stock now</div><div class="tile"><b>${D.sum.added}</b>Added</div><div class="tile"><b>${D.sum.sold}</b>Sold</div><div class="tile"><b>${D.sum.moved}</b>Moved</div><div class="tile"><b>${inr(salesTot)}</b>${D.sales.length} sales bills</div>${D.buys.length?`<div class="tile"><b>${inr(buyTot)}</b>${D.buys.length} purchase bills</div>`:''}${cost&&val?`<div class="tile"><b>${inr(val)}</b>Stock value at cost</div>`:''}</div>
    <h2>Stock now</h2>${tbl(['Branch','Machine group','Category','Qty','Free'].concat(cost?['Value at cost']:[]),D.stock.map(s=>[esc(s.loc),esc(s.group),esc(s.cat),s.qty,s.free].concat(cost?[s.value?inr(s.value):'—']:[])),cost?[3,4,5]:[3,4])}
+   ${reportExtrasPdf(D)}
    <h2>Activity in the period</h2>${tbl(['Date & time','What','Qty','Machine / detail','From','To','By'],D.log.map(e=>[esc(new Date(e.at).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'})),esc(actTxt(e)),e.qty||'',esc(e.itemName||'')+(e.note?`<br><small>${esc(e.note)}</small>`:''),esc(e.from?shortLoc(e.from):''),esc(e.to?shortLoc(e.to):''),esc(e.by||'')]),[2])}
    ${D.sales.length?`<h2>Sales bills</h2>${tbl(['Date','Invoice','Client','Company','Branch','Total'],D.sales.map(x=>[esc(fdate(x.date)),esc(x.invoiceNo||''),esc((x.client&&x.client.name)||''),esc(coName(x.company)||x.seller||''),esc(shortLoc(x.locationId)),inr(x.total)]).concat([['','','','','<b>Total</b>','<b>'+inr(salesTot)+'</b>']]),[5])}`:''}
    ${D.buys.length?`<h2>Purchase bills</h2>${tbl(['Date','Invoice','Supplier','Company','Branch','Total'],D.buys.map(x=>[esc(fdate(x.date)),esc(x.invoiceNo||''),esc(x.supplier||''),esc(coName(x.company)||''),esc(shortLoc(x.locationId)),inr(x.total)]).concat([['','','','','<b>Total</b>','<b>'+inr(buyTot)+'</b>']]),[5])}`:''}
@@ -2251,6 +2258,8 @@ function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'
 async function reportCsv(){await loadReportLog();const D=reportData(),cost=canCost(),L=[];const row=a=>L.push(a.map(csvCell).join(','));
   row(['TL Pathak Group — Stock report']);row([D.r.fd+' to '+D.r.td,D.loc?locNm(D.loc):'All branches',D.co?coName(D.co):'']);row([]);
   row(['STOCK NOW']);row(['Branch','Machine group','Category','Qty','Free'].concat(cost?['Value at cost']:[]));D.stock.forEach(s=>row([s.loc,s.group,s.cat,s.qty,s.free].concat(cost?[Math.round(s.value)]:[])));row([]);
+  {const X=reportExtras(D);if(cost){row(['STOCK VALUE BY COMPANY']);row(['Company','Units','Value at cost']);X.byCo.forEach(c=>row([c.name,c.q,Math.round(c.v)]));row([])}
+   row(['AGEING']);row(['Machine','Group','Branch','Qty','Days in stock','Added on']);X.aged.forEach(a=>row([a.i.name,groupOf(a.i),locNm(a.i.locationId),q(a.i),a.days,dstr(a.i.createdAt||Date.now())]));row([])}
   row(['ACTIVITY']);row(['Date','Time','What','Qty','Machine','Note','From','To','By']);D.log.forEach(e=>{const d=new Date(e.at);row([dstr(d),d.toTimeString().slice(0,5),actTxt(e),e.qty||'',e.itemName||'',e.note||'',e.from?locNm(e.from):'',e.to?locNm(e.to):'',e.by||''])});row([]);
   if(D.sales.length){row(['SALES BILLS']);row(['Date','Invoice','Client','GSTIN','Phone','Company','Branch','Taxable','GST','Total']);D.sales.forEach(x=>row([x.date,x.invoiceNo,(x.client||{}).name,(x.client||{}).gstin,(x.client||{}).phone,coName(x.company)||x.seller,locNm(x.locationId),x.subtotal,x.tax,x.total]));row([])}
   if(D.buys.length){row(['PURCHASE BILLS']);row(['Date','Invoice','Supplier','GSTIN','Company','Branch','Taxable','GST','Freight','Total']);D.buys.forEach(x=>row([x.date,x.invoiceNo,x.supplier,x.gstin,coName(x.company),locNm(x.locationId),x.subtotal,x.tax,x.freight,x.total]))}
@@ -2332,6 +2341,63 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   const d=document.createElement('div');const bk=S.backup||{};
   d.innerHTML=`<button class="btn soft block" id="goReports" style="margin-bottom:8px">📊 Reports &amp; PDF</button>${can('count')?'<button class="btn soft block" id="goCountS" style="margin-bottom:8px">📋 Stock count</button>':''}<button class="btn soft block" id="goHelp" style="margin-bottom:8px">❓ How to use (English · हिन्दी · বাংলা)</button>
    ${isAdmin()?`<div class="card" style="margin:4px 0 8px"><b>💾 Backups</b><div class="muted" style="font-size:12.5px;margin:2px 0 8px">A full copy of the stock sheet is saved to Google Drive every day (last 30 kept).${bk.day?' Last: '+esc(fdate(bk.day))+'.':''}</div><div class="row" style="gap:8px"><button class="btn soft" id="backupNow" style="flex:1">Backup now</button>${bk.url?`<a class="btn ghost" href="${esc(bk.url)}" target="_blank" rel="noopener" style="flex:1;text-decoration:none">Open folder</a>`:''}</div></div>`:''}`;
+  const anchor=card.querySelector('#openChangePw');if(anchor)anchor.parentNode.insertBefore(d,anchor);else card.appendChild(d)}}
+$('#setBtn').onclick=openSettings;
+
+/* ================= MANAGER: other branches are view-only ================= */
+{const _oi=openItem;openItem=function(id){_oi.apply(this,arguments);const wb=myWriteBranch(),i=S.items.find(x=>x.id===id);
+  if(!wb||!i||i.locationId===wb||isAdmin())return;const card=$('#sheetCard');if(!card)return;
+  card.querySelectorAll('[data-a],[data-fillspec],label[for="xPick"],[data-stk]').forEach(el=>el.style.display='none');
+  const n=document.createElement('div');n.className='ai-box lo';n.innerHTML=`<div>👁</div><div><b>View only</b> — this machine is at ${esc(locNm(i.locationId))}. You can change stock only at ${esc(locNm(wb))}.</div>`;
+  const first=card.querySelector('.sh-t');if(first&&first.parentNode)first.parentNode.insertBefore(n,first.nextSibling);else card.prepend(n)}}
+
+/* ================= REPORT EXTRAS: value by company, ageing ================= */
+function reportExtras(D){const byCo={};D.items.forEach(i=>{const k=coName(coOfLoc(i.locationId))||'No company set';const b=D.bt[groupOf(i)];const o=byCo[k]=byCo[k]||{name:k,q:0,v:0};o.q+=q(i);if(b&&b.lastLanded)o.v+=b.lastLanded*q(i)});
+  const now=Date.now(),aged=D.items.map(i=>({i,days:Math.floor((now-(i.createdAt||now))/864e5)})).sort((a,b)=>b.days-a.days);
+  const bk={'0–30 days':0,'31–90 days':0,'91–180 days':0,'Over 180 days':0};aged.forEach(a=>{bk[a.days<=30?'0–30 days':a.days<=90?'31–90 days':a.days<=180?'91–180 days':'Over 180 days']+=q(a.i)});
+  return {byCo:Object.values(byCo).sort((a,b)=>b.v-a.v||b.q-a.q),aged:aged.filter(a=>a.days>90),bk}}
+function reportExtrasUI(D){const X=reportExtras(D),cost=canCost();
+  return `${cost&&(S.companies||[]).length?`<div class="h">Stock value by company</div><div class="card" style="padding:6px 12px">${X.byCo.map(c=>`<div class="bar-row" style="padding:7px 0"><div class="nm"><span class="t">${esc(c.name)}</span><span class="muted" style="font-size:12px">${c.q} units</span></div><div class="num">${c.v?inr(c.v):'—'}</div></div>`).join('')}</div>`:''}
+   <div class="h">Stock age</div><div class="card" style="padding:6px 12px">${Object.entries(X.bk).map(([k,n])=>`<div class="bar-row" style="padding:6px 0"><div class="nm"><span class="t">${k}</span></div><div class="num" style="${/91|Over/.test(k)&&n?'color:var(--red)':''}">${n}</div></div>`).join('')}
+   ${X.aged.length?`<div class="muted" style="font-size:12.5px;padding:6px 0 2px">Oldest: ${X.aged.slice(0,5).map(a=>esc(a.i.name||groupOf(a.i))+' ('+a.days+' d, '+esc(shortLoc(a.i.locationId))+')').join(' · ')}</div>`:''}</div>`}
+function reportExtrasPdf(D){const X=reportExtras(D),cost=canCost();
+  return `${cost?`<h2>Stock value by company</h2>${tbl(['Company','Units','Value at cost'],X.byCo.map(c=>[esc(c.name),c.q,c.v?inr(c.v):'—']),[1,2])}`:''}
+   <h2>Stock age</h2>${tbl(['Age','Units'],Object.entries(X.bk).map(([k,n])=>[k,n]),[1])}
+   ${X.aged.length?`<h2>Old stock — over 90 days (${X.aged.length})</h2>${tbl(['Machine','Group','Branch','Qty','Days'],X.aged.map(a=>[esc(a.i.name||''),esc(groupOf(a.i)),esc(locNm(a.i.locationId)),q(a.i),a.days]),[3,4])}`:''}`}
+
+/* ================= LOW STOCK: minimums + alerts ================= */
+function lowCard(){const L=S.lows||[];if(!L.length)return '';
+  return `<div class="card" style="border-left:4px solid var(--red);margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>⚠ Low stock — ${L.length}</b>${isAdmin()?'<button class="btn ghost" id="openMins" style="padding:5px 10px;font-size:12.5px">Set minimums</button>':''}</div>
+   ${L.slice(0,6).map(l=>`<div class="muted" style="font-size:13.5px;padding:3px 0">${esc(l.group)} · ${esc(l.locationId==='*'?'all branches':shortLoc(l.locationId))}: <b style="color:var(--red)">${l.have}</b> / min ${l.min}</div>`).join('')}${L.length>6?`<div class="muted" style="font-size:12.5px">…and ${L.length-6} more</div>`:''}
+   <button class="btn block" id="lowWa" style="margin-top:8px;background:#1FA855">Send list on WhatsApp</button></div>`}
+function allGroups2(){const g=new Set();S.items.forEach(i=>g.add(groupOf(i)));(S.mins||[]).forEach(m=>g.add(m.group));return [...g].filter(Boolean).sort()}
+function openMins(loc){loc=loc||ui.minLoc||'*';ui.minLoc=loc;const M=S.mins||[],cur=g=>{const m=M.find(x=>x.locationId===loc&&x.group===g);return m?m.min:''};
+  const have=g=>S.items.filter(i=>live(i)&&groupOf(i)===g&&(loc==='*'||i.locationId===loc)).reduce((a,i)=>a+q(i),0);
+  openSheet(`<div class="sh-t">Minimum stock levels</div><div class="sh-s">When stock of a machine group falls below its minimum, it shows on Home and in the daily alert email. Leave blank for no alert.</div>
+   <select class="sel" id="minLoc" style="margin-bottom:10px"><option value="*" ${loc==='*'?'selected':''}>All branches together</option>${sortedLocs().map(l=>`<option value="${esc(l.id)}" ${loc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select>
+   <div style="max-height:52vh;overflow:auto">${allGroups2().map(g=>`<div class="row" style="align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0;font-size:14px">${esc(g)}<div class="muted" style="font-size:12px">have ${have(g)}</div></div><input class="inp" data-ming="${esc(g)}" inputmode="numeric" placeholder="—" value="${esc(cur(g))}" style="width:70px;text-align:center"></div>`).join('')||'<div class="empty">Add machines first</div>'}</div>
+   <button class="btn block" id="minSave" style="margin-top:10px">Save minimums</button>`)}
+function openAlerts(){const A=S.alerts||{emails:'pathakh@gmail.com',low:true,monthly:true};
+  openSheet(`<div class="sh-t">🔔 Alerts &amp; monthly report</div><div class="sh-s">Emails go out every morning at 9 am.</div>
+   <label class="fld"><span>Send to (emails, comma separated)</span><input class="inp" id="alEm" value="${esc(A.emails||'')}"></label>
+   <label class="chk"><input type="checkbox" id="alLow" ${A.low?'checked':''}> Daily low-stock alert (only when something is low)</label>
+   <label class="chk"><input type="checkbox" id="alMon" ${A.monthly?'checked':''}> Monthly report on the 1st — stock, value by company, sales, old stock, with an Excel file</label>
+   <button class="btn block" id="alSave" style="margin-top:10px">Save</button>
+   <button class="btn soft block" id="alTest" style="margin-top:8px">Send this month’s report now</button>
+   <div class="muted" style="font-size:12.5px;margin-top:10px">WhatsApp can’t be sent automatically without a paid WhatsApp Business API — use the “Send list on WhatsApp” button on Home, or tell me if you have an API.</div>`)}
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='openMins'){openMins();return}
+  if(t.id==='openAlerts'){openAlerts();return}
+  if(t.id==='minSave'){const rows=[...document.querySelectorAll('[data-ming]')].map(x=>({group:x.dataset.ming,min:parseInt(x.value)||0})).filter(r=>r.min>0);
+    if(await act('saveMins',{locationId:ui.minLoc||'*',rows},'Minimums saved ✓')){await SB.refresh(true);openMins(ui.minLoc)}return}
+  if(t.id==='alSave'){if(await act('saveAlerts',{alerts:{emails:$('#alEm').value.trim(),low:$('#alLow').checked,monthly:$('#alMon').checked}},'Saved ✓')){await SB.refresh(true);closeSheet()}return}
+  if(t.id==='alTest'){t.disabled=true;t.textContent='Sending…';const r=await act('sendReportNow',{},'');if(r&&r.res)toast(r.res.sent?'Report emailed to '+r.res.to:'Nothing sent — check the email address');t.disabled=false;t.textContent='Send this month’s report now';return}
+  if(t.id==='lowWa'){const L=S.lows||[];window.open('https://wa.me/?text='+encodeURIComponent('*TL Pathak — low stock*\n'+L.map(l=>'• '+l.group+' ('+(l.locationId==='*'?'all branches':locNm(l.locationId))+'): '+l.have+' / min '+l.min).join('\n')),'_blank');return}
+});
+document.addEventListener('change',e=>{if(e.target.id==='minLoc')openMins(e.target.value)});
+{const _rv3=renderView;renderView=function(){_rv3.apply(this,arguments);try{if(ui.view==='home'&&MODE==='sheet'&&(S.lows||[]).length){const v=$('#view'),b=document.createElement('div');b.innerHTML=lowCard();v.insertBefore(b,v.firstChild)}}catch(e){}}}
+{const _os3=openSettings;openSettings=function(){_os3.apply(this,arguments);if(MODE!=='sheet'||!isAdmin())return;const card=$('#sheetCard');if(!card)return;
+  const d=document.createElement('div');d.innerHTML=`<button class="btn soft block" id="openMins" style="margin-bottom:8px">📉 Minimum stock levels</button><button class="btn soft block" id="openAlerts" style="margin-bottom:8px">🔔 Alerts &amp; monthly report email</button>`;
   const anchor=card.querySelector('#openChangePw');if(anchor)anchor.parentNode.insertBefore(d,anchor);else card.appendChild(d)}}
 $('#setBtn').onclick=openSettings;
 </script>
