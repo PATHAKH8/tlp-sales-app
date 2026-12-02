@@ -5976,11 +5976,16 @@ async function clickSyncButton() {
     async function tlpLoadHubLeads(quiet) {
         tlpHub.tried = true;
         try {
-            const r = await tlpHubCall('salesLeads', { scope: tlpIsAdmin() ? 'all' : 'mine', days: 120 });
+            const wantAll = tlpIsAdmin() || !!(tlpHub.me && tlpHub.me.seeAll) || (currentUser && currentUser.role === 'admin');
+            const r = await tlpHubCall('salesLeads', { scope: wantAll ? 'all' : 'mine', days: 120 });
             if (!r.ok) { tlpHub.error = r.msg || 'The Lead Hub refused the request.'; if (!quiet) tlpRenderLeads(); return; }
             tlpHub.error = ''; tlpHub.leads = r.leads || []; tlpHub.at = Date.now();
             try { localStorage.setItem('tlp_hub_cache_' + ((currentUser && currentUser.email) || 'x'), JSON.stringify({ at: tlpHub.at, leads: tlpHub.leads.slice(0, 400), me: r.me || null })); } catch (e) {}
             tlpHub.me = r.me ? { name: r.me.name, email: r.me.email, seeAll: !!r.me.senior || tlpIsAdmin() } : null;
+            if (!wantAll && tlpHub.me && tlpHub.me.seeAll) {
+                const r2 = await tlpHubCall('salesLeads', { scope: 'all', days: 120 });
+                if (r2 && r2.ok) { tlpHub.leads = r2.leads || tlpHub.leads; tlpHub.at = Date.now(); }
+            }
             tlpHub.team = (tlpTeamList || []).map(u => ({ name: u.full_name || u.email, email: u.email }));
         } catch (e) {
             try {
@@ -6792,12 +6797,12 @@ function tlpGoWork(screen, key) {
 }
 function tlpFindByKey(key) { return tlpAllLeads().filter(L => tlpKey(L) === key)[0] || null; }
 
-let tlpWorkPulling = false;
+let tlpWorkPulling = false, tlpWorkFetched = false;
 function tlpRenderWork() {
     const box = document.getElementById('lead-work'); if (!box) return;
     // The leads are fetched when this screen is first opened, not only at sign-in.
-    if (!tlpWorkPulling && !(tlpHub.leads || []).length && !tlpHub.error) {
-        tlpWorkPulling = true;
+    if (!tlpWorkPulling && !tlpWorkFetched && !(tlpHub.leads || []).length) {
+        tlpWorkPulling = true; tlpWorkFetched = true;
         box.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center shadow-sm">
             <p class="text-sm font-bold text-slate-800">Fetching your leads…</p>
             <p class="text-[12px] text-slate-500 mt-1">One moment.</p></div>`;
@@ -6822,10 +6827,37 @@ function tlpRenderWork() {
         if (L) { try { tlpRenderSuggest(L); tlpLeadStock(L.id, L.hub); } catch (e) {} }
     }
 }
+function tlpFiltersOn() {
+    const v = tlpLeadView || {};
+    const on = [];
+    if (v.q) on.push('search “' + v.q + '”');
+    if (v.source) on.push(v.source);
+    if (v.account) on.push(v.account);
+    if (v.state) on.push(v.state);
+    if (v.owner) on.push(v.owner);
+    if (v.quick) on.push(v.quick);
+    if (v.status && v.status !== 'open') on.push(v.status);
+    if (v.days) on.push('last ' + v.days + ' days');
+    return on;
+}
+function tlpClearFilters() {
+    tlpLeadView.q = ''; tlpLeadView.source = ''; tlpLeadView.account = ''; tlpLeadView.state = '';
+    tlpLeadView.owner = ''; tlpLeadView.quick = ''; tlpLeadView.status = 'open'; tlpLeadView.days = '';
+    try { localStorage.setItem(tlpViewKey(), JSON.stringify(tlpLeadView)); } catch (e) {}
+    tlpRenderLeads();
+}
 function tlpBrowseBar() {
+    const on = tlpFiltersOn(), total = tlpAllLeads().length;
     return `<div class="flex items-center gap-2 mb-3">
         <button type="button" onclick="tlpGoWork('home')" class="${TLP_BTN} bg-slate-900 text-white">&larr; Back to my work</button>
-        <span class="text-[11px] text-slate-500">Search, filter and group every lead</span></div>`;
+        <span class="text-[11px] text-slate-500">${total} leads in all</span></div>
+    ${on.length ? `<div class="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-3 flex items-center gap-2.5">
+        <div class="flex-1 min-w-0">
+            <p class="text-[11px] font-black tracking-[.07em] text-amber-900">YOU ARE NOT SEEING EVERYTHING</p>
+            <p class="text-[12px] text-amber-900 mt-0.5">Filtered by ${tlpE(on.join(' · '))}. Leads outside that are hidden.</p>
+        </div>
+        <button type="button" onclick="tlpClearFilters()" class="shrink-0 bg-slate-900 text-white rounded-lg px-3 py-2 text-[12px] font-black">Show all</button>
+    </div>` : ''}`;
 }
 const tlpWorkHeader = (kicker, title, sub, back) => `<div class="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 px-4 sm:px-6 lg:px-8 py-3.5 bg-slate-900 text-white rounded-b-2xl">
     <div class="flex items-start gap-2.5">
@@ -6908,6 +6940,7 @@ function tlpAdminHome(all) {
             <div class="bg-white rounded-2xl shadow-sm overflow-hidden">${people.map(personRow).join('') || '<p class="p-3 text-xs text-slate-500">Nobody has leads yet.</p>'}</div>
         </div>
 
+        ${tlpGrabBlock(all)}
         ${tlpHub.error ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><p class="text-[11.5px] text-amber-900">${tlpE(tlpHub.error)}</p></div>` : ''}
         <div class="flex gap-2">
             <button type="button" onclick="tlpRefreshWork()" class="${TLP_BTN} flex-1 bg-slate-900 text-white">Refresh</button>
@@ -7072,8 +7105,39 @@ function tlpMyDay(all) {
         ${waiting.length ? `<div>
             <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mb-2">WAITING ON THE CUSTOMER &middot; ${waiting.length}</p>
             <div class="space-y-2">${waiting.slice(0, 6).map(tlpSmallRow).join('')}</div></div>` : ''}
+        ${tlpGrabBlock(all)}
         <button type="button" onclick="tlpGoWork('browse')" class="${TLP_BTN} w-full bg-white border border-slate-300 text-slate-700">All leads &amp; search</button>
     </div>`;
+}
+
+// Leads nobody has been given. Whoever taps Take it owns it from that moment.
+function tlpGrabBlock(all) {
+    const pool = all.filter(L => !L.owner && tlpOpenLead(L));
+    if (!pool.length) return '';
+    const row = L => `<div class="bg-white rounded-xl shadow-sm px-3 py-2.5 flex items-center gap-2.5">
+        <div class="flex-1 min-w-0">
+            <p class="text-[13px] font-extrabold text-slate-900 truncate">${tlpE(L.company || L.name || 'Enquiry')}${L.city ? ' <span class="font-medium text-slate-500">· ' + tlpE(L.city) + '</span>' : ''}</p>
+            <p class="text-[11px] text-slate-500 truncate">${tlpE(L.product || L.message || '')}</p>
+        </div>
+        <button type="button" onclick="tlpGrab('${tlpKey(L)}')" class="shrink-0 bg-emerald-600 text-white rounded-lg px-3 py-2 text-[12px] font-black">Take it</button></div>`;
+    return `<div>
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mb-1">FREE TO TAKE &middot; ${pool.length}</p>
+        <p class="text-[11px] text-slate-500 mb-2">Nobody has these yet. Tap <b>Take it</b> and the lead is yours — the office can see who took what.</p>
+        <div class="space-y-2">${pool.slice(0, 6).map(row).join('')}</div>
+        ${pool.length > 6 ? `<p class="text-[11px] text-slate-500 text-center mt-2">and ${pool.length - 6} more</p>` : ''}
+    </div>`;
+}
+async function tlpGrab(key) {
+    const L = tlpFindByKey(key); if (!L) return;
+    showNotification('Taking it…', 'success');
+    let ok = false;
+    if (L.hub) { try { const r = await tlpHubCall('claimLead', { leadId: L.id }); ok = !!(r && r.ok); } catch (e) { ok = false; } }
+    else ok = await tlpAssignOne(L, (currentUser && currentUser.email) || '', (currentUser && currentUser.name) || '');
+    if (!ok) { showNotification('Somebody may have taken it first — refreshing', 'error'); await tlpRefreshWork(); return; }
+    await tlpAddLog(L, 'taken', 'Taken by ' + ((currentUser && currentUser.name) || 'me'));
+    showNotification('It is yours. It is now in your list.', 'success');
+    await tlpLoadHubLeads(true);
+    tlpRenderWork();
 }
 
 // ---------- one lead, opened ----------
@@ -7283,6 +7347,7 @@ tlpInstallSalesUi = function () {
 
 async function tlpRefreshWork() {
     showNotification('Fetching…', 'success');
+    tlpWorkFetched = true;
     await tlpLoadHubLeads(true);
     await tlpLoadSteps(true);
     tlpRenderWork();
