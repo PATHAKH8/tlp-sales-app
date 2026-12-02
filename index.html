@@ -483,6 +483,8 @@
             </section>
 
             <section id="tab-leads" class="hidden space-y-4 max-w-6xl mx-auto">
+                    <div id="lead-work"></div>
+                    <div id="lead-browse" class="hidden space-y-4">
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
                         <div class="flex items-start justify-between gap-2 flex-wrap">
                             <div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Leads</h2>
@@ -511,6 +513,7 @@
                     <p class="text-sm font-bold text-slate-900">Your leads <span id="leads-count" class="text-[11px] font-semibold text-slate-500 ml-1"></span></p>
                     <div id="lead-pick" class="mb-2"></div>
                     <div id="leads-list" class="space-y-2.5"></div>
+                    </div>
                 </section>
 
                 <!-- Clients -->
@@ -6084,6 +6087,8 @@ async function clickSyncButton() {
     }
 
     function tlpRenderLeads() {
+        // The work screens come first; this old list lives behind "All leads".
+        if (typeof tlpRenderWork === 'function') tlpRenderWork();
         const box = document.getElementById('leads-list'); if (!box) return;
         const all = tlpAllLeads(), pool = tlpHub.leads.filter(l => !l.owner).map(tlpNormHub);
         // Today: what actually needs doing, as buttons that filter the list
@@ -6641,6 +6646,604 @@ async function clickSyncButton() {
         tlpInstallLeadsBase();
         if (tlpCan('leads')) { tlpLoadView(); tlpSwipeLeads(); tlpLoadHubLeads(); setInterval(() => { if (!document.hidden) tlpLoadHubLeads(true); }, 5 * 60000); }
     };
+/* ================= THE WORKING SIDE OF LEADS =================
+   Nobody should have to work out what to do next. The salesman opens the app and
+   sees the three or four things due today; the manager sees what needs handing out,
+   what is late, and where the leads came from. The old list is still there behind
+   "All leads" for searching and filtering. */
+
+const TLP_STAGES = ['New', 'Contacted', 'Quoted', 'Negotiation', 'Won', 'Lost'];
+const TLP_STAGE_SHORT = { New: 'NEW', Contacted: 'TALKED', Quoted: 'QUOTED', Negotiation: 'NEGO', Won: 'WON', Lost: 'LOST' };
+const TLP_WHY_LOST = ['Price too high', 'Bought elsewhere', 'Too late for him', 'No budget now', 'Only asking'];
+const TLP_NEXT_KINDS = ['Call again', 'Send quote', 'Send photos', 'Visit', 'Send samples'];
+
+let tlpSteps = {}, tlpStepsAt = 0, tlpLogs = {}, tlpPickedPeople = [];
+let tlpWork = { screen: '', key: '', outcome: '', busy: false, when: 3, kind: 'Call again', note: '' };
+function tlpTeamList2() { return (tlpHub.team || []).filter(t => t.email || t.name); }
+const tlpFirst = s => String(s || '').trim().split(/\s+/)[0] || '';
+function tlpDaysOld(L) { const t = Date.parse(String(L.time || L.date || '').replace(' ', 'T')); return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 864e5); }
+function tlpWhenCame(L) { const d = tlpDaysOld(L); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days old'; }
+// A hub lead is handed over through the Hub; one of our own just takes the name.
+async function tlpAssignOne(L, email, name) {
+    if (L.hub) {
+        try { const r = await tlpHubCall('assignLead', { leadId: L.id, toEmail: email }); return !!(r && r.ok); }
+        catch (e) { return false; }
+    }
+    const r = await dataClient.from('leads').update({ owner: name || email, updated_at: new Date().toISOString() }).eq('id', L.id);
+    return !r.error;
+}
+
+const tlpToday = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+const tlpPlusDays = n => new Date(Date.now() + 19800000 + n * 86400000).toISOString().slice(0, 10);
+function tlpAgoWords(d) {
+    const t = Date.parse(String(d || '').replace(' ', 'T'));
+    if (isNaN(t)) return '';
+    const m = Math.floor((Date.now() - t) / 60000);
+    if (m < 2) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    const dd = Math.floor(h / 24);
+    return dd === 1 ? 'yesterday' : dd + ' days ago';
+}
+function tlpNiceDate(d) {
+    const s = String(d || '').slice(0, 10); if (!s) return '';
+    const t = tlpToday();
+    if (s === t) return 'today';
+    if (s === tlpPlusDays(1)) return 'tomorrow';
+    if (s === tlpPlusDays(-1)) return 'yesterday';
+    if (s < t) { const n = Math.round((new Date(t) - new Date(s)) / 86400000); return n + ' days late'; }
+    const n = Math.round((new Date(s) - new Date(t)) / 86400000);
+    return n < 7 ? 'in ' + n + ' days' : s.split('-').reverse().slice(0, 2).join('/');
+}
+
+// ---------- what the team has written against each lead ----------
+async function tlpLoadSteps(force) {
+    if (!force && tlpStepsAt && Date.now() - tlpStepsAt < 60000) return;
+    try {
+        const r = await tlpApi({ action: 'db', table: 'lead_steps' });
+        if (!r.error && Array.isArray(r.data)) {
+            tlpSteps = {};
+            r.data.forEach(row => { if (row.lead_key) tlpSteps[String(row.lead_key)] = row; });
+            tlpStepsAt = Date.now();
+        }
+    } catch (e) {}
+}
+async function tlpLoadLog(key) {
+    try {
+        const r = await tlpApi({ action: 'db', table: 'lead_log', filters: [['lead_key', key]] });
+        if (!r.error && Array.isArray(r.data)) tlpLogs[key] = r.data.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    } catch (e) { tlpLogs[key] = tlpLogs[key] || []; }
+}
+function tlpStepOf(L) { return tlpSteps[tlpKey(L)] || null; }
+function tlpStageOf(L) {
+    const st = tlpStepOf(L);
+    const s = (st && st.stage) || L.status || 'New';
+    return TLP_STAGES.indexOf(s) >= 0 ? s : 'New';
+}
+function tlpDueOf(L) { const st = tlpStepOf(L); return (st && String(st.next_due || '').slice(0, 10)) || String(L.followUp || '').slice(0, 10) || ''; }
+function tlpNextOf(L) {
+    const st = tlpStepOf(L);
+    if (st && st.next_step) return String(st.next_step);
+    if (tlpUntouched(L)) return 'First call';
+    if (L.status === 'Quoted') return 'Ask about the quote';
+    return 'Call';
+}
+function tlpDueState(L) {
+    const d = tlpDueOf(L); if (!d) return tlpUntouched(L) ? 'late' : 'none';
+    const t = tlpToday();
+    return d < t ? 'late' : d === t ? 'today' : 'later';
+}
+const tlpOpenLead = L => ['Won', 'Lost'].indexOf(tlpStageOf(L)) < 0;
+
+async function tlpSaveStep(L, patch, quiet) {
+    const key = tlpKey(L), had = tlpSteps[key];
+    const now = new Date().toISOString();
+    const body = Object.assign({
+        lead_key: key, source: L.source || '', owner_email: (L.ownerEmail || ''), owner_name: L.owner || '',
+        updated_by_name: (currentUser && (currentUser.name || currentUser.email)) || '', updated_at: now
+    }, patch);
+    tlpSteps[key] = Object.assign({}, had || {}, body);
+    try {
+        const r = had && had.id
+            ? await tlpApi({ action: 'db', table: 'lead_steps', op: 'update', filters: [['id', had.id]], payload: body })
+            : await tlpApi({ action: 'db', table: 'lead_steps', op: 'insert', single: true, payload: Object.assign({ id: 'ls' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }, body) });
+        if (r.error) throw new Error(r.error.message);
+        if (r.data && r.data.id) tlpSteps[key].id = r.data.id;
+    } catch (e) {
+        showNotification('Not saved: ' + (e.message || e), 'error');
+        return false;
+    }
+    if (!quiet) showNotification('Saved', 'success');
+    return true;
+}
+async function tlpAddLog(L, kind, text) {
+    const key = tlpKey(L), now = new Date().toISOString();
+    const row = { id: 'lg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), lead_key: key, kind: kind, text: String(text || '').slice(0, 500),
+        by_email: (currentUser && currentUser.email) || '', by_name: (currentUser && (currentUser.name || currentUser.email)) || '', created_at: now };
+    tlpLogs[key] = [row].concat(tlpLogs[key] || []);
+    try { await tlpApi({ action: 'db', table: 'lead_log', op: 'insert', payload: row }); } catch (e) {}
+}
+
+// ---------- which screen ----------
+function tlpWorkHome() { return tlpHubManager() ? 'admin' : 'myday'; }
+function tlpGoWork(screen, key) {
+    tlpWork.screen = screen === 'home' ? tlpWorkHome() : screen;
+    if (key !== undefined) tlpWork.key = key;
+    tlpRenderWork();
+    const box = document.getElementById('lead-work'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' });
+}
+function tlpFindByKey(key) { return tlpAllLeads().filter(L => tlpKey(L) === key)[0] || null; }
+
+function tlpRenderWork() {
+    const box = document.getElementById('lead-work'); if (!box) return;
+    const old = document.getElementById('lead-browse');
+    if (!tlpWork.screen) tlpWork.screen = tlpWorkHome();
+    const browsing = tlpWork.screen === 'browse';
+    if (old) old.classList.toggle('hidden', !browsing);
+    const all = tlpAllLeads();
+    box.innerHTML = browsing ? tlpBrowseBar()
+        : tlpWork.screen === 'admin' ? tlpAdminHome(all)
+        : tlpWork.screen === 'handout' ? tlpHandOut(all)
+        : tlpWork.screen === 'sheet' ? tlpSheet(tlpWork.key)
+        : tlpWork.screen === 'sources' ? tlpSourcesScreen(all)
+        : tlpMyDay(all);
+    if (window.lucide && lucide.createIcons) lucide.createIcons();
+    if (tlpWork.screen === 'sheet' && tlpWork.key) {
+        if (!tlpLogs[tlpWork.key]) tlpLoadLog(tlpWork.key).then(tlpRenderWork);
+        const L = tlpFindByKey(tlpWork.key);
+        if (L) { try { tlpRenderSuggest(L); tlpLeadStock(L.id, L.hub); } catch (e) {} }
+    }
+}
+function tlpBrowseBar() {
+    return `<div class="flex items-center gap-2 mb-3">
+        <button type="button" onclick="tlpGoWork('home')" class="${TLP_BTN} bg-slate-900 text-white">&larr; Back to my work</button>
+        <span class="text-[11px] text-slate-500">Search, filter and group every lead</span></div>`;
+}
+const tlpWorkHeader = (kicker, title, sub, back) => `<div class="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 px-4 sm:px-6 lg:px-8 py-3.5 bg-slate-900 text-white rounded-b-2xl">
+    <div class="flex items-start gap-2.5">
+        ${back ? `<button type="button" onclick="tlpGoWork('${back}')" class="text-lg leading-none mt-0.5">&larr;</button>` : ''}
+        <div class="min-w-0 flex-1">
+            <p class="text-[9px] font-black tracking-[.12em] text-slate-400">${kicker}</p>
+            <p class="text-lg font-black tracking-tight mt-0.5">${tlpE(title)}</p>
+            ${sub ? `<p class="text-[11px] text-slate-300 mt-1">${sub}</p>` : ''}
+        </div>
+    </div></div>`;
+
+// ---------- the manager's screen ----------
+function tlpAdminHome(all) {
+    const pool = all.filter(L => !L.owner && tlpOpenLead(L));
+    const late = all.filter(L => L.owner && tlpOpenLead(L) && tlpDueState(L) === 'late');
+    const silent = all.filter(L => L.owner && tlpOpenLead(L) && tlpUntouched(L));
+    const open = all.filter(tlpOpenLead);
+    const today = all.filter(L => String(L.date || '').slice(0, 10) === tlpToday());
+    const won = all.filter(L => tlpStageOf(L) === 'Won' && String(L.date || '').slice(0, 7) === tlpToday().slice(0, 7));
+    const tile = (n, label, tone, go) => `<button type="button" onclick="${go}" class="flex-1 rounded-xl px-2.5 py-2.5 text-left ${tone}">
+        <p class="text-lg font-black leading-none">${n}</p><p class="text-[10px] mt-1 leading-tight">${tlpE(label)}</p></button>`;
+
+    // one line per source, with how fast that source gets answered
+    const bySrc = {};
+    all.forEach(L => { const k = tlpAcc(L) || L.source || 'Other'; (bySrc[k] = bySrc[k] || []).push(L); });
+    const srcRow = k => {
+        const g = bySrc[k], t = g.filter(L => String(L.date || '').slice(0, 10) === tlpToday());
+        const noOwner = g.filter(L => !L.owner && tlpOpenLead(L)).length;
+        const touched = g.filter(L => L.owner && !tlpUntouched(L));
+        return `<button type="button" onclick="tlpLeadView.source='${tlpE(k).replace(/'/g, '')}';tlpLeadView.quick='';tlpGoWork('browse');tlpRenderLeads()" class="w-full flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-100 last:border-0 text-left">
+            <span class="w-2 h-8 rounded shrink-0" style="background:${TLP_ACC_COLOR(k)}"></span>
+            <span class="flex-1 min-w-0">
+                <span class="block text-[12.5px] font-extrabold text-slate-800 truncate">${tlpE(k)}</span>
+                <span class="block text-[10.5px] text-slate-500">${t.length} today${noOwner ? ' &middot; <b class="text-rose-700">' + noOwner + ' with no owner</b>' : ' &middot; all given out'}${touched.length ? ' &middot; ' + g.length + ' in all' : ''}</span>
+            </span>
+            <span class="text-base font-black text-slate-900 shrink-0">${t.length || g.length}</span></button>`;
+    };
+    const srcKeys = Object.keys(bySrc).sort((a, b) => bySrc[b].length - bySrc[a].length).slice(0, 8);
+
+    // the team
+    const people = [...new Set(all.map(L => L.owner).filter(Boolean))].sort();
+    const personRow = o => {
+        const mine = all.filter(L => L.owner === o && tlpOpenLead(L));
+        const l8 = mine.filter(L => tlpDueState(L) === 'late').length;
+        const q = mine.filter(L => tlpStageOf(L) === 'Quoted').length;
+        const money = mine.reduce((a, L) => a + (Number(L.orderValue) || 0), 0);
+        return `<button type="button" onclick="tlpLeadView.owner='${tlpE(o).replace(/'/g, '')}';tlpGoWork('browse');tlpRenderLeads()" class="w-full flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-100 last:border-0 text-left">
+            <span class="w-7 h-7 rounded-full bg-slate-900 text-white text-[10px] font-black grid place-items-center shrink-0">${tlpE(o.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase())}</span>
+            <span class="flex-1 min-w-0"><span class="block text-[12.5px] font-extrabold text-slate-800 truncate">${tlpE(o)}</span>
+            <span class="block text-[10.5px] text-slate-500">${mine.length} open &middot; ${q} quoted${money ? ' &middot; ' + tlpMoneyShort(money) + ' live' : ''}</span></span>
+            <span class="shrink-0 text-[9px] font-black rounded-full px-2 py-1 ${l8 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${l8 ? l8 + ' LATE' : 'ON TIME'}</span></button>`;
+    };
+
+    return tlpWorkHeader('LEADS &middot; ALL SOURCES', today.length + ' came in today',
+        `<span class="inline-flex gap-1.5 flex-wrap">
+            <span class="rounded-full bg-rose-900/70 px-2.5 py-1 text-[10px] font-black">${pool.length} no owner</span>
+            <span class="rounded-full bg-amber-900/70 px-2.5 py-1 text-[10px] font-black">${late.length} late</span>
+            <span class="rounded-full bg-slate-700 px-2.5 py-1 text-[10px] font-black">${open.length} open</span>
+            <span class="rounded-full bg-emerald-900/70 px-2.5 py-1 text-[10px] font-black">${won.length} won this month</span></span>`)
+    + `<div class="mt-4 space-y-4">
+        <div class="bg-white rounded-2xl border-l-4 border-rose-600 shadow-sm p-3">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-rose-800">NEEDS YOU NOW</p>
+            <div class="flex gap-2 mt-2.5">
+                ${tile(pool.length, 'to hand out', 'bg-slate-900 text-white', "tlpGoWork('handout')")}
+                ${tile(late.length, 'late with a person', 'bg-white border-2 border-rose-200 text-rose-800', "tlpLeadView.quick='due';tlpGoWork('browse');tlpRenderLeads()")}
+                ${tile(silent.length, 'never answered', 'bg-white border-2 border-orange-200 text-orange-800', "tlpLeadView.quick='new';tlpGoWork('browse');tlpRenderLeads()")}
+            </div>
+        </div>
+
+        <div>
+            <div class="flex items-center gap-2 mb-2">
+                <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 flex-1">WHERE THEY CAME FROM</p>
+                <button type="button" onclick="tlpGoWork('sources')" class="text-[10.5px] font-bold text-blue-700 underline">Set up sources</button>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden">${srcKeys.map(srcRow).join('') || '<p class="p-3 text-xs text-slate-500">No leads yet.</p>'}</div>
+        </div>
+
+        <div>
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mb-2">THE TEAM TODAY</p>
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden">${people.map(personRow).join('') || '<p class="p-3 text-xs text-slate-500">Nobody has leads yet.</p>'}</div>
+        </div>
+
+        <div class="flex gap-2">
+            <button type="button" onclick="tlpGoWork('myday')" class="${TLP_BTN} flex-1 bg-white border border-slate-300 text-slate-700">My own leads</button>
+            <button type="button" onclick="tlpGoWork('browse')" class="${TLP_BTN} flex-1 bg-white border border-slate-300 text-slate-700">All leads &amp; search</button>
+        </div>
+    </div>`;
+}
+const tlpMoneyShort = n => n >= 10000000 ? '₹' + (n / 10000000).toFixed(1) + 'Cr' : n >= 100000 ? '₹' + (n / 100000).toFixed(1) + 'L' : '₹' + Math.round(n / 1000) + 'k';
+
+// ---------- handing leads out ----------
+function tlpHandOut(all) {
+    const pool = all.filter(L => !L.owner && tlpOpenLead(L));
+    const team = tlpTeamList2();
+    const chosen = tlpPickedPeople;
+    const person = t => {
+        const mine = all.filter(L => L.owner && (L.owner === t.name || L.owner === t.email) && tlpOpenLead(L));
+        const l8 = mine.filter(L => tlpDueState(L) === 'late').length;
+        const on = chosen.indexOf(t.email) >= 0;
+        return `<button type="button" onclick="tlpTogglePerson('${tlpE(t.email)}')" class="flex-1 min-w-[76px] rounded-xl px-2 py-2.5 text-center ${on ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200'}">
+            <p class="text-[12.5px] font-extrabold ${on ? '' : 'text-slate-800'} truncate">${tlpE(tlpFirst(t.name))}</p>
+            <p class="text-[10px] mt-0.5 ${on ? 'text-slate-300' : 'text-slate-500'}">${mine.length} open${l8 ? ' &middot; ' + l8 + ' late' : ''}</p>
+            <p class="text-[9px] font-black mt-1.5 ${on ? 'text-emerald-400' : 'text-slate-400'}">${on ? 'PICKED' : 'TAP'}</p></button>`;
+    };
+    const row = L => {
+        const k = tlpKey(L), on = !!tlpPicked[k];
+        return `<button type="button" onclick="tlpToggleLeadPick('${k}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-100 last:border-0 text-left ${on ? 'bg-blue-50/60' : ''}">
+            <span class="w-5 h-5 rounded-md grid place-items-center shrink-0 ${on ? 'bg-slate-900 text-white text-xs font-black' : 'border-2 border-slate-300'}">${on ? '&#10003;' : ''}</span>
+            <span class="flex-1 min-w-0">
+                <span class="block text-[12.5px] font-extrabold text-slate-800 truncate">${tlpE(L.company || L.name || 'Enquiry')}${L.city ? ' <span class="font-medium text-slate-500">&middot; ' + tlpE(L.city) + '</span>' : ''}</span>
+                <span class="block text-[11px] text-slate-500 truncate">${tlpE(L.product || L.message || '')}</span>
+            </span>
+            ${tlpKnownClient(L) ? '<span class="shrink-0 text-[9px] font-black rounded-full px-2 py-0.5 bg-emerald-100 text-emerald-800">REPEAT</span>' : ''}
+            <span class="shrink-0 text-[9.5px] text-slate-400">${tlpE(tlpWhenCame(L))}</span></button>`;
+    };
+    const n = Object.keys(tlpPicked).length;
+    return tlpWorkHeader('LEADS &middot; HAND OUT', pool.length + ' leads waiting for an owner', 'Tap the people, tick the leads, then give.', 'admin')
+    + `<div class="mt-4 space-y-3">
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">WHO IS FREE TODAY</p>
+        <div class="flex gap-2 overflow-x-auto pb-1">${team.map(person).join('') || '<p class="text-xs text-slate-500">No team yet.</p>'}</div>
+
+        <div class="flex items-center gap-2">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 flex-1">PICK THE LEADS${n ? ' &middot; ' + n + ' TICKED' : ''}</p>
+            <button type="button" onclick="tlpPickAll(1)" class="${TLP_BTN} bg-white border border-slate-300 text-slate-700 !py-1 !px-2 !text-[10.5px]">All ${pool.length}</button>
+            <button type="button" onclick="tlpPickAll(0)" class="${TLP_BTN} bg-white border border-slate-300 text-slate-700 !py-1 !px-2 !text-[10.5px]">None</button>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm overflow-hidden">${pool.slice(0, 40).map(row).join('') || '<p class="p-4 text-xs text-slate-500 text-center">Nothing waiting. Every lead has an owner.</p>'}</div>
+
+        ${n && chosen.length ? `<div class="sticky bottom-2">
+            <button type="button" onclick="tlpGiveOut()" class="w-full bg-slate-900 text-white rounded-xl py-3.5 text-sm font-black shadow-lg">Give ${n} lead${n > 1 ? 's' : ''} to ${tlpE(chosen.map(em => tlpFirst((tlpTeamList2().filter(t => t.email === em)[0] || {}).name || em)).join(' and '))}</button>
+            <p class="text-[10.5px] text-slate-500 text-center mt-1.5">Shared out one by one. They are told at once.</p></div>` : `<p class="text-[11px] text-slate-500 text-center">${!chosen.length ? 'Tap at least one person.' : 'Tick at least one lead.'}</p>`}
+    </div>`;
+}
+function tlpTogglePerson(em) {
+    const i = tlpPickedPeople.indexOf(em);
+    if (i >= 0) tlpPickedPeople.splice(i, 1); else tlpPickedPeople.push(em);
+    tlpRenderWork();
+}
+function tlpToggleLeadPick(k) {
+    if (tlpPicked[k]) delete tlpPicked[k]; else tlpPicked[k] = true;
+    tlpRenderWork();
+}
+function tlpPickAll(on) {
+    Object.keys(tlpPicked).forEach(k => delete tlpPicked[k]);
+    if (on) tlpAllLeads().filter(L => !L.owner && tlpOpenLead(L)).forEach(L => { tlpPicked[tlpKey(L)] = true; });
+    tlpRenderWork();
+}
+async function tlpGiveOut() {
+    const keys = Object.keys(tlpPicked), people = tlpPickedPeople.slice();
+    if (!keys.length || !people.length) return;
+    let i = 0, done = 0;
+    for (const k of keys) {
+        const L = tlpFindByKey(k); if (!L) continue;
+        const em = people[i++ % people.length];
+        const who = (tlpTeamList2().filter(t => t.email === em)[0] || {}).name || em;
+        const ok = await tlpAssignOne(L, em, who);
+        if (ok) { await tlpAddLog(L, 'given', 'Given to ' + who); done++; }
+    }
+    Object.keys(tlpPicked).forEach(k => delete tlpPicked[k]);
+    showNotification(done + ' lead' + (done === 1 ? '' : 's') + ' handed out', 'success');
+    await tlpLoadHubLeads();
+    tlpGoWork('admin');
+}
+
+// ---------- the salesman's day ----------
+function tlpMine(all) {
+    const me = (currentUser && (currentUser.name || currentUser.email)) || '';
+    const em = (currentUser && currentUser.email) || '';
+    return all.filter(L => L.owner && (L.owner === me || L.owner === em || String(L.owner).toLowerCase() === String(em).toLowerCase()));
+}
+function tlpBigRow(L, tone) {
+    const k = tlpKey(L), due = tlpDueOf(L), st = tlpDueState(L);
+    const why = st === 'late' ? (due ? 'WAS DUE ' + tlpNiceDate(due).toUpperCase() : 'NOT TOUCHED &mdash; ' + tlpDaysOld(L) + ' DAYS') : 'DUE ' + tlpNiceDate(due).toUpperCase();
+    return `<div class="bg-white rounded-2xl shadow-sm p-3 border-l-4 ${tone}">
+        <div class="flex items-start gap-2">
+            <div class="flex-1 min-w-0">
+                <p class="text-[14.5px] font-black text-slate-900 truncate">${tlpE(L.company || L.name || 'Enquiry')}</p>
+                <p class="text-[11.5px] text-slate-600 truncate">${tlpE([L.city, L.product || L.message].filter(Boolean).join(' · '))}</p>
+            </div>
+            <span class="shrink-0 text-[9px] font-black rounded-full px-2 py-1 ${tlpStageTone(tlpStageOf(L))}">${TLP_STAGE_SHORT[tlpStageOf(L)] || 'NEW'}</span>
+        </div>
+        <div class="mt-2.5 rounded-xl px-2.5 py-2 ${st === 'late' ? 'bg-rose-50 border border-rose-200' : 'bg-slate-50 border border-slate-200'}">
+            <p class="text-[9px] font-black tracking-[.07em] ${st === 'late' ? 'text-rose-800' : 'text-slate-500'}">${why}</p>
+            <p class="text-[12.5px] font-bold mt-0.5 ${st === 'late' ? 'text-rose-900' : 'text-slate-800'}">${tlpE(tlpNextOf(L))}</p>
+        </div>
+        <div class="flex gap-1.5 mt-2.5">
+            ${L.phone ? `<a href="tel:${tlpE(L.phone)}" onclick="tlpAfterCallSoon('${k}')" class="flex-1 text-center bg-slate-900 text-white rounded-xl py-3 text-[13px] font-black">Call</a>` : ''}
+            ${L.phone ? `<a href="${tlpWaLink(L)}" target="_blank" rel="noopener" class="flex-1 text-center bg-[#1fa855] text-white rounded-xl py-3 text-[13px] font-black">WhatsApp</a>` : ''}
+            <button type="button" onclick="tlpGoWork('sheet','${k}')" class="shrink-0 bg-white border-2 border-slate-200 text-slate-700 rounded-xl py-3 px-3.5 text-[13px] font-bold">Open</button>
+        </div></div>`;
+}
+function tlpStageTone(s) {
+    return s === 'Won' ? 'bg-emerald-100 text-emerald-800' : s === 'Lost' ? 'bg-slate-200 text-slate-600'
+        : s === 'Quoted' ? 'bg-rose-100 text-rose-800' : s === 'Negotiation' ? 'bg-amber-100 text-amber-900'
+        : s === 'Contacted' ? 'bg-blue-100 text-blue-800' : 'bg-indigo-100 text-indigo-800';
+}
+function tlpWaLink(L) {
+    let d = String(L.phone || '').replace(/\D/g, '');
+    if (d.length === 10) d = '91' + d;
+    const hi = 'Namaste ' + (tlpFirst(L.name) || 'Sir') + ', TL Pathak Group here about your enquiry';
+    return 'https://wa.me/' + d + '?text=' + encodeURIComponent(hi);
+}
+function tlpSmallRow(L) {
+    const k = tlpKey(L);
+    return `<div class="bg-white rounded-xl shadow-sm px-3 py-2.5 flex items-center gap-2.5">
+        <div class="flex-1 min-w-0">
+            <p class="text-[13px] font-extrabold text-slate-900 truncate">${tlpE(L.company || L.name || 'Enquiry')}</p>
+            <p class="text-[11px] text-slate-500 truncate">${tlpE(tlpNextOf(L))}${tlpDueOf(L) ? ' &middot; ' + tlpE(tlpNiceDate(tlpDueOf(L))) : ''}</p>
+        </div>
+        <button type="button" onclick="tlpGoWork('sheet','${k}')" class="shrink-0 bg-slate-900 text-white rounded-lg px-3 py-2 text-[12px] font-black">Do it</button></div>`;
+}
+function tlpMyDay(all) {
+    const mine = tlpMine(all).filter(tlpOpenLead);
+    const late = mine.filter(L => tlpDueState(L) === 'late');
+    const today = mine.filter(L => tlpDueState(L) === 'today');
+    const waiting = mine.filter(L => ['later', 'none'].indexOf(tlpDueState(L)) >= 0);
+    const money = mine.reduce((a, L) => a + (Number(L.orderValue) || 0), 0);
+    const todo = late.length + today.length;
+    return tlpWorkHeader('MY LEADS &middot; ' + tlpE(tlpFirst((currentUser && currentUser.name) || '')).toUpperCase(),
+        todo ? todo + ' thing' + (todo > 1 ? 's' : '') + ' to do today' : 'Nothing due today',
+        `<span class="inline-flex gap-1.5 flex-wrap">
+            ${late.length ? `<span class="rounded-full bg-rose-900/70 px-2.5 py-1 text-[10px] font-black">${late.length} late</span>` : ''}
+            <span class="rounded-full bg-slate-700 px-2.5 py-1 text-[10px] font-black">${today.length} due today</span>
+            <span class="rounded-full bg-slate-700 px-2.5 py-1 text-[10px] font-black">${mine.length} open</span>
+            ${money ? `<span class="rounded-full bg-slate-700 px-2.5 py-1 text-[10px] font-black">${tlpMoneyShort(money)} live</span>` : ''}</span>`,
+        tlpHubManager() ? 'admin' : '')
+    + `<div class="mt-4 space-y-4">
+        ${late.length ? `<div class="space-y-2.5">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-rose-800">CALL NOW &middot; LATE</p>
+            ${late.slice(0, 6).map(L => tlpBigRow(L, 'border-rose-600')).join('')}</div>` : ''}
+        ${today.length ? `<div class="space-y-2">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">DUE TODAY</p>
+            ${today.slice(0, 8).map(tlpSmallRow).join('')}</div>` : ''}
+        ${!todo ? `<div class="bg-white rounded-2xl p-5 text-center shadow-sm">
+            <p class="text-sm font-bold text-slate-800">Nothing is due today.</p>
+            <p class="text-[12px] text-slate-500 mt-1">${waiting.length} lead${waiting.length === 1 ? '' : 's'} are with customers. Well done.</p></div>` : ''}
+        ${waiting.length ? `<div>
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mb-2">WAITING ON THE CUSTOMER &middot; ${waiting.length}</p>
+            <div class="space-y-2">${waiting.slice(0, 6).map(tlpSmallRow).join('')}</div></div>` : ''}
+        <button type="button" onclick="tlpGoWork('browse')" class="${TLP_BTN} w-full bg-white border border-slate-300 text-slate-700">All leads &amp; search</button>
+    </div>`;
+}
+
+// ---------- one lead, opened ----------
+function tlpSheet(key) {
+    const L = tlpFindByKey(key);
+    if (!L) return tlpWorkHeader('LEAD', 'That lead is no longer here', '', 'home');
+    const st = tlpStepOf(L), stage = tlpStageOf(L), due = tlpDueOf(L), dstate = tlpDueState(L);
+    const log = tlpLogs[key] || [];
+    const bar = TLP_STAGES.slice(0, 5).map(s => {
+        const i = TLP_STAGES.indexOf(s), cur = TLP_STAGES.indexOf(stage);
+        const cls = stage === 'Lost' ? 'bg-slate-700 text-slate-400' : i < cur ? 'bg-emerald-400 text-emerald-950' : i === cur ? 'bg-white text-slate-900' : 'bg-slate-700 text-slate-400';
+        return `<button type="button" onclick="tlpSetStage('${key}','${s}')" class="flex-1 rounded py-1 text-[9px] font-black ${cls}">${TLP_STAGE_SHORT[s]}</button>`;
+    }).join('');
+    const out = (label, sub, tone, act) => `<button type="button" onclick="tlpOutcome('${key}','${act}')" class="rounded-xl px-2.5 py-3 text-left bg-white border-2 ${tone}">
+        <p class="text-[12.5px] font-black">${label}</p><p class="text-[10px] mt-0.5 opacity-70">${sub}</p></button>`;
+
+    return `<div class="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 px-4 sm:px-6 lg:px-8 py-3 bg-slate-900 text-white rounded-b-2xl">
+        <div class="flex items-start gap-2.5">
+            <button type="button" onclick="tlpGoWork('home')" class="text-lg leading-none mt-0.5">&larr;</button>
+            <div class="min-w-0 flex-1">
+                <p class="text-[17px] font-black tracking-tight truncate">${tlpE(L.company || L.name || 'Enquiry')}</p>
+                <p class="text-[11px] text-slate-300 mt-0.5 truncate">${tlpE([L.city, 'came from ' + (tlpAcc(L) || L.source || 'enquiry'), tlpWhenCame(L)].filter(Boolean).join(' · '))}</p>
+            </div>
+            ${L.owner ? `<span class="shrink-0 bg-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold">${tlpE(tlpFirst(L.owner))}</span>` : ''}
+        </div>
+        <div class="flex gap-1 mt-2.5">${bar}</div>
+    </div>
+
+    <div class="mt-4 space-y-3">
+        <div class="bg-white rounded-2xl shadow-sm p-3 border-l-4 ${dstate === 'late' ? 'border-rose-600' : 'border-slate-300'}">
+            <p class="text-[9px] font-black tracking-[.08em] ${dstate === 'late' ? 'text-rose-800' : 'text-slate-500'}">YOUR NEXT STEP${due ? ' &mdash; ' + tlpE(tlpNiceDate(due).toUpperCase()) : ''}</p>
+            <p class="text-[14.5px] font-black text-slate-900 mt-1">${tlpE(tlpNextOf(L))}</p>
+            <div class="flex gap-1.5 mt-2.5">
+                ${L.phone ? `<a href="tel:${tlpE(L.phone)}" onclick="tlpAfterCallSoon('${key}')" class="flex-1 text-center bg-slate-900 text-white rounded-xl py-3 text-[13.5px] font-black">Call now</a>` : ''}
+                ${L.phone ? `<a href="${tlpWaLink(L)}" target="_blank" rel="noopener" class="flex-1 text-center bg-[#1fa855] text-white rounded-xl py-3 text-[13.5px] font-black">WhatsApp</a>` : ''}
+            </div>
+        </div>
+
+        <div>
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mb-2">AFTER YOU SPEAK, TAP ONE</p>
+            <div class="grid grid-cols-2 gap-2">
+                ${out('Spoke &mdash; keen', 'set the next step', 'border-slate-200 text-slate-900', 'keen')}
+                ${out('No answer', 'try again tomorrow', 'border-slate-200 text-slate-900', 'noanswer')}
+                ${out('Wants a quote', 'opens the quote maker', 'border-slate-200 text-slate-900', 'quote')}
+                ${out('Lost it', 'say why in one tap', 'border-rose-200 text-rose-800', 'lost')}
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm p-3">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">WHAT HE ASKED FOR</p>
+            <p class="text-[12.5px] text-slate-700 mt-1.5 leading-relaxed">${tlpE(L.message || L.product || 'Nothing written down.')}</p>
+            <div id="sug-${key}" class="mt-2"></div>
+            <div id="stk-${key}" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm p-3">
+            <div class="flex items-center gap-2">
+                <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 flex-1">WHAT HAS HAPPENED</p>
+                <span class="text-[10.5px] text-slate-400">${log.length} entr${log.length === 1 ? 'y' : 'ies'}</span>
+            </div>
+            <div class="mt-2 space-y-2">${log.slice(0, 8).map((e, i) => `<div class="flex gap-2.5">
+                <span class="w-1.5 h-1.5 rounded-full ${i ? 'bg-slate-300' : 'bg-slate-900'} mt-1.5 shrink-0"></span>
+                <div class="min-w-0"><p class="text-[12px] text-slate-700"><b>${tlpE(e.kind || 'note')}</b> ${tlpE(e.text || '')}</p>
+                <p class="text-[10.5px] text-slate-400">${tlpE(e.by_name || '')}${e.created_at ? ' · ' + tlpE(tlpAgoWords(e.created_at)) : ''}</p></div></div>`).join('')
+                || '<p class="text-[12px] text-slate-500">Nothing yet. Your first call will show here.</p>'}</div>
+            <button type="button" onclick="tlpOutcome('${key}','note')" class="w-full mt-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl py-2.5 text-[12px] font-bold text-slate-700">Add a note</button>
+        </div>
+
+        ${tlpKnownClient(L) ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <p class="text-[11.5px] text-amber-900 leading-relaxed"><b>He has bought before.</b> Look in Clients for what he took and whether he paid on time.</p></div>` : ''}
+        ${st && st.lost_reason ? `<div class="bg-slate-100 rounded-2xl p-3"><p class="text-[11.5px] text-slate-700">Lost because: <b>${tlpE(st.lost_reason)}</b></p></div>` : ''}
+    </div>`;
+}
+
+// ---------- after the call ----------
+// A salesman will not type a paragraph standing in a workshop. Three taps and done.
+function tlpAfterCallSoon(key) { setTimeout(() => { if (!document.getElementById('aftercall')) tlpOutcome(key, 'spoke?'); }, 25000); }
+
+async function tlpSetStage(key, stage) {
+    const L = tlpFindByKey(key); if (!L) return;
+    if (stage === 'Lost') return tlpOutcome(key, 'lost');
+    await tlpSaveStep(L, { stage: stage }, true);
+    await tlpAddLog(L, 'stage', 'moved to ' + stage);
+    tlpLeadSet(L.id, L.hub, { status: stage === 'Negotiation' ? 'Quoted' : stage }, true);
+    tlpRenderWork();
+}
+
+function tlpOutcome(key, what) {
+    const L = tlpFindByKey(key); if (!L) return;
+    tlpWork.outcome = what; tlpWork.note = '';
+    tlpWork.when = what === 'noanswer' ? 1 : 3;
+    tlpWork.kind = what === 'quote' ? 'Send quote' : 'Call again';
+    tlpSheetUp(key, what);
+}
+
+function tlpSheetUp(key, what) {
+    const L = tlpFindByKey(key); if (!L) return;
+    document.getElementById('aftercall') && document.getElementById('aftercall').remove();
+    const lost = what === 'lost', note = what === 'note';
+    const m = document.createElement('div');
+    m.id = 'aftercall';
+    m.className = 'fixed inset-0 z-[90] bg-black/50 flex items-end justify-center';
+    const whenBtn = (n, label) => `<button type="button" data-when="${n}" class="flex-1 rounded-xl py-2.5 text-[12.5px] font-bold ${tlpWork.when === n ? 'bg-slate-900 text-white' : 'bg-white border-2 border-slate-200 text-slate-700'}">${label}</button>`;
+    const kindBtn = k => `<button type="button" data-kind="${tlpE(k)}" class="rounded-full px-3 py-2 text-[12px] font-bold ${tlpWork.kind === k ? 'bg-slate-900 text-white' : 'bg-white border-2 border-slate-200 text-slate-700'}">${tlpE(k)}</button>`;
+    const whyBtn = w => `<button type="button" data-why="${tlpE(w)}" class="rounded-full px-3 py-2 text-[12px] font-bold bg-white border-2 border-slate-200 text-slate-700">${tlpE(w)}</button>`;
+    m.innerHTML = `<div class="bg-white rounded-t-3xl w-full max-w-md p-4 pb-6 max-h-[92vh] overflow-y-auto">
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-3"></div>
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">${tlpE((L.company || L.name || 'LEAD').toUpperCase())}</p>
+        <p class="text-[19px] font-black text-slate-900 tracking-tight mt-0.5">${lost ? 'Why was it lost?' : note ? 'Add a note' : what === 'noanswer' ? 'No answer. When again?' : what === 'quote' ? 'He wants a quote.' : 'What happened?'}</p>
+
+        ${lost ? `<div class="flex gap-2 flex-wrap mt-4">${TLP_WHY_LOST.map(whyBtn).join('')}</div>` : ''}
+
+        ${!lost && !note ? `<p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mt-4 mb-2">WHEN WILL YOU COME BACK TO HIM</p>
+        <div class="flex gap-1.5">${whenBtn(1, 'Tomorrow')}${whenBtn(3, 'In 3 days')}${whenBtn(7, 'Next week')}
+            <button type="button" data-pick class="shrink-0 rounded-xl px-3 py-2.5 text-[12.5px] font-bold bg-white border-2 border-slate-200 text-slate-700">Pick</button></div>
+        <input type="date" id="ac-date" value="${tlpPlusDays(tlpWork.when)}" class="w-full mt-2 border border-slate-300 rounded-xl px-3 py-2 text-[13px] hidden">
+
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mt-4 mb-2">WHAT TO DO THEN</p>
+        <div class="flex gap-1.5 flex-wrap">${TLP_NEXT_KINDS.map(kindBtn).join('')}</div>` : ''}
+
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 mt-4 mb-2">${lost ? 'ANYTHING ELSE' : 'ANYTHING WORTH REMEMBERING'}</p>
+        <textarea id="ac-note" rows="2" placeholder="He asked for a better price for two pieces…" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 text-[12.5px]"></textarea>
+
+        <button type="button" data-save class="w-full mt-4 bg-slate-900 text-white rounded-2xl py-3.5 text-[14.5px] font-black">${lost ? 'Save as lost' : note ? 'Save the note' : 'Save'}</button>
+        <button type="button" data-no class="w-full mt-2 text-[12px] font-bold text-slate-500 py-2">Not now</button>
+    </div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.onclick = e => { if (e.target === m) close(); };
+    m.querySelector('[data-no]').onclick = close;
+    m.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { tlpWork.when = +b.dataset.when; close(); tlpSheetUp(key, what); });
+    m.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { tlpWork.kind = b.dataset.kind; close(); tlpSheetUp(key, what); });
+    const pick = m.querySelector('[data-pick]');
+    if (pick) pick.onclick = () => { const d = m.querySelector('#ac-date'); if (d) { d.classList.toggle('hidden'); d.focus(); } };
+    m.querySelectorAll('[data-why]').forEach(b => b.onclick = async () => {
+        const why = b.dataset.why, nb = m.querySelector('#ac-note');
+        close();
+        await tlpSaveStep(L, { stage: 'Lost', lost_reason: why, next_step: '', next_due: '' }, true);
+        await tlpAddLog(L, 'lost', why + (nb && nb.value ? ' — ' + nb.value : ''));
+        tlpLeadSet(L.id, L.hub, { status: 'Lost' }, true);
+        showNotification('Marked lost: ' + why, 'success');
+        tlpRenderWork();
+    });
+    m.querySelector('[data-save]').onclick = async () => {
+        const noteEl = m.querySelector('#ac-note'), text = noteEl ? noteEl.value.trim() : '';
+        const dEl = m.querySelector('#ac-date');
+        const due = dEl && !dEl.classList.contains('hidden') && dEl.value ? dEl.value : tlpPlusDays(tlpWork.when);
+        close();
+        if (what === 'note') { if (text) await tlpAddLog(L, 'note', text); tlpRenderWork(); return; }
+        const stage = what === 'quote' ? 'Quoted' : tlpStageOf(L) === 'New' ? 'Contacted' : tlpStageOf(L);
+        await tlpSaveStep(L, { stage: stage, next_step: tlpWork.kind, next_due: due, last_outcome: what }, true);
+        await tlpAddLog(L, what === 'noanswer' ? 'no answer' : what === 'quote' ? 'wants a quote' : 'spoke', text || (tlpWork.kind + ' on ' + due));
+        tlpLeadSet(L.id, L.hub, { status: stage, followUp: due, notes: text ? tlpStamp(tlpFindLeadNotes(L.id, L.hub), text) : undefined }, true);
+        showNotification('Saved — reminder set for ' + tlpNiceDate(due), 'success');
+        if (what === 'quote' && typeof showTab === 'function') { tlpRenderWork(); setTimeout(() => showTab('finder'), 400); return; }
+        tlpRenderWork();
+    };
+}
+
+// ---------- where leads come from ----------
+function tlpSourcesScreen(all) {
+    const bySrc = {};
+    all.forEach(L => { const k = tlpAcc(L) || L.source || 'Other'; (bySrc[k] = bySrc[k] || []).push(L); });
+    const live = Object.keys(bySrc).sort((a, b) => bySrc[b].length - bySrc[a].length);
+    const card = k => {
+        const g = bySrc[k], last = g.map(L => L.time || L.date).filter(Boolean).sort().pop();
+        return `<div class="bg-white rounded-2xl shadow-sm p-3">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2 h-8 rounded shrink-0" style="background:${TLP_ACC_COLOR(k)}"></span>
+                <div class="flex-1 min-w-0">
+                    <p class="text-[13.5px] font-black text-slate-800 truncate">${tlpE(k)}</p>
+                    <p class="text-[10.5px] text-slate-500">${g.length} lead${g.length === 1 ? '' : 's'}${last ? ' &middot; last lead ' + tlpE(tlpAgoWords(last)) : ''}</p>
+                </div>
+                <span class="shrink-0 text-[9px] font-black rounded-full px-2 py-1 bg-emerald-100 text-emerald-800">LIVE</span>
+            </div></div>`;
+    };
+    const soon = (title, what, colour) => `<div class="bg-white rounded-2xl shadow-sm p-3 flex items-center gap-2.5">
+        <span class="w-2 h-7 rounded shrink-0" style="background:${colour}"></span>
+        <div class="flex-1 min-w-0"><p class="text-[13px] font-black text-slate-800">${title}</p>
+        <p class="text-[10.5px] text-slate-500">${what}</p></div>
+        <span class="shrink-0 text-[9px] font-black rounded-full px-2 py-1 bg-slate-100 text-slate-500">ASK ME</span></div>`;
+
+    return tlpWorkHeader('LEADS &middot; SETTINGS', 'Where leads come from', '', 'admin')
+    + `<div class="mt-4 space-y-3">
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">RUNNING NOW</p>
+        ${live.map(card).join('') || '<p class="text-xs text-slate-500">No leads have arrived yet.</p>'}
+
+        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500 pt-2">READY TO SWITCH ON</p>
+        ${soon('pathak.in website form', 'One line pasted into the site and enquiries land here', '#d7262e')}
+        ${soon('Any enquiry email', 'Forward info@pathak.in — TradeIndia, Justdial, Alibaba, exports', '#ea580c')}
+        ${soon('Exhibition visiting cards', 'Snap the card, the app reads it', '#0891b2')}
+
+        <div class="bg-slate-900 rounded-2xl p-3.5">
+            <p class="text-[9.5px] font-black tracking-[.09em] text-slate-400">THE SAME RULES FOR EVERY SOURCE</p>
+            <p class="text-[12px] text-slate-200 mt-1.5 leading-relaxed">However a lead arrives it gets the same card, the same stages, the same follow-ups and the same reports. Two enquiries from one phone number are the same customer, so nobody chases the same man twice.</p>
+        </div>
+    </div>`;
+}
+
+const tlpInstallWorkBase = tlpInstallSalesUi;
+tlpInstallSalesUi = function () {
+    tlpInstallWorkBase();
+    if (typeof tlpCan === 'function' && tlpCan('leads')) tlpLoadSteps(true);
+};
     // ---------- The price list ----------
     // One screen onto the machines already in the catalog: their selling price, cost (for the
     // few allowed to see it), sub-category, photos and extra details, with every change kept.
@@ -7274,7 +7877,7 @@ async function tlpStockGet(action, extra) {
 async function tlpCatPush() {
     try {
         if (!Array.isArray(products) || !products.length) return;
-        if (!(tlpCan('admin') || (tlpUser && tlpUser.role === 'admin'))) return;
+        if (!(tlpCan('admin') || (currentUser && currentUser.role === 'admin'))) return;
         tlpBuildKeyExtras();
         const items = products.map(p => ({
             key: tlpProductKey(p), name: tlpProductLabel(p), category: p.category || '', subcategory: p.subcategory || '',
@@ -7309,39 +7912,8 @@ async function tlpLoadVariants(force) {
         tlpVariantsAt = Date.now();
     } catch (e) {}
 }
-
-
-// ---------- stock on the Dashboard cards: one call for every machine, live from the Stock app ----------
-var tlpStockMap = null, tlpStockMapAt = 0, tlpStockOnly = false, tlpStockMapBusy = false;
-async function tlpLoadStockMap(force) {
-    if (tlpStockMapBusy || (!force && tlpStockMap && Date.now() - tlpStockMapAt < 300000)) return;
-    if (!localStorage.getItem('tlp_session_token')) return;
-    tlpStockMapBusy = true;
-    try { const d = await tlpStockGet('keys'); tlpStockMap = (d && d.keys) || {}; tlpStockMapAt = Date.now();
-        const b = document.getElementById('stk-only-btn'); if (b) b.classList.remove('hidden'); renderCatalog();
-    } catch (e) { /* Stock app not linked or not reachable: the cards simply show no stock label */ }
-    tlpStockMapBusy = false;
-}
-function tlpStockOf(p) { if (!tlpStockMap) return { total: 0, free: 0, byLocation: {} }; let k = ''; try { k = tlpProductKey(p); } catch (e) {} return tlpStockMap[String(k).toLowerCase()] || { total: 0, free: 0, byLocation: {} }; }
-function tlpStockBadge(p, small) {
-    if (!tlpStockMap) return '';
-    const s = tlpStockOf(p), cls = 'absolute top-2 left-2 z-10 rounded-full font-extrabold shadow-sm ' + (small ? 'text-[9px] px-2 py-0.5' : 'text-[11px] px-2.5 py-1') + ' ';
-    if (s.free >= 2) return `<span class="${cls}bg-emerald-100 text-emerald-800">✅ In stock · ${s.free}</span>`;
-    if (s.free === 1) return `<span class="${cls}bg-amber-100 text-amber-800">🟡 Only 1 left</span>`;
-    if (s.total > 0) return `<span class="${cls}bg-orange-100 text-orange-800">⏳ ${s.total} reserved / on the way</span>`;
-    return `<span class="${cls}bg-slate-100 text-slate-500">Not in stock</span>`;
-}
-function tlpStockWhere(p) {
-    if (!tlpStockMap) return ''; const s = tlpStockOf(p); if (!s.total) return '';
-    const w = Object.keys(s.byLocation || {}).map(k => tlpE(k.replace(/ (main )?(showroom|warehouse)$/i, '')) + ' ' + s.byLocation[k]).join(' · ');
-    return `<p class="mt-2 text-[11.5px] font-bold text-emerald-700">📍 ${w}${s.total > s.free ? ` <span class="text-slate-400 font-semibold">(${s.total - s.free} reserved / on the way)</span>` : ''}</p>`;
-}
-function tlpToggleStockOnly() {
-    tlpStockOnly = !tlpStockOnly; const b = document.getElementById('stk-only-btn');
-    if (b) { b.classList.toggle('bg-emerald-600', tlpStockOnly); b.classList.toggle('text-white', tlpStockOnly); b.classList.toggle('bg-white', !tlpStockOnly); b.classList.toggle('text-emerald-700', !tlpStockOnly);
-        b.textContent = tlpStockOnly ? '✅ In stock only · on' : '✅ In stock only'; }
-    renderCatalog(); tlpLoadStockMap();
-}
+function tlpDeciding(category) { return tlpSpecRules[String(category || '').trim()] || []; }
+function tlpVariantsOf(key) { return tlpVariants.filter(v => String(v.family_key || '').toLowerCase() === String(key || '').toLowerCase()); }
 
 // ---------- what is on the floor for one machine ----------
 const tlpFloorSeen = {};
@@ -7428,7 +8000,7 @@ async function tlpSaveSpecRules() {
         const had = (tlpSpecRules[c] || []).join(', ');
         if (labels === had) continue;
         const existing = tlpVariantsRuleRow(c);
-        const payload = { category: c, labels: labels, updated_by_name: (tlpUser && (tlpUser.full_name || tlpUser.email)) || '', updated_at: new Date().toISOString() };
+        const payload = { category: c, labels: labels, updated_by_name: (currentUser && (currentUser.name || currentUser.email)) || '', updated_at: new Date().toISOString() };
         const r = existing
             ? await tlpApi({ action: 'db', table: 'spec_rules', op: 'update', filters: [['id', existing.id]], payload: payload })
             : await tlpApi({ action: 'db', table: 'spec_rules', op: 'insert', payload: { id: 'sr' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...payload } });
@@ -7641,6 +8213,37 @@ function tlpLkInto(L) {
         onChange: x => { if (r) { r.status = x.status; r.tier = x.tier; } if (x.tier === 'Junk') { tlpLeadOpen = ''; tlpRenderLeads(); } },
         api: { kit: (i, p) => tlpHubCall('salesLeadKit', { leadId: i, product: p || '' }), shared: (i, k, p) => tlpHubCall('salesLeadShared', { leadId: i, kind: k, product: p || '' }),
             junk: i => tlpHubCall('salesLeadJunk', { leadId: i }), update: (i, f) => tlpHubCall('salesLeadUpdate', { leadId: i, fields: f }), search: q => tlpHubCall('salesProdSearch', { q: q }) } });
+}
+// ---------- stock on the Dashboard cards: one call for every machine, live from the Stock app ----------
+var tlpStockMap = null, tlpStockMapAt = 0, tlpStockOnly = false, tlpStockMapBusy = false;
+async function tlpLoadStockMap(force) {
+    if (tlpStockMapBusy || (!force && tlpStockMap && Date.now() - tlpStockMapAt < 300000)) return;
+    if (!localStorage.getItem('tlp_session_token')) return;
+    tlpStockMapBusy = true;
+    try { const d = await tlpStockGet('keys'); tlpStockMap = (d && d.keys) || {}; tlpStockMapAt = Date.now();
+        const b = document.getElementById('stk-only-btn'); if (b) b.classList.remove('hidden'); renderCatalog();
+    } catch (e) { /* Stock app not linked or not reachable: the cards simply show no stock label */ }
+    tlpStockMapBusy = false;
+}
+function tlpStockOf(p) { if (!tlpStockMap) return { total: 0, free: 0, byLocation: {} }; let k = ''; try { k = tlpProductKey(p); } catch (e) {} return tlpStockMap[String(k).toLowerCase()] || { total: 0, free: 0, byLocation: {} }; }
+function tlpStockBadge(p, small) {
+    if (!tlpStockMap) return '';
+    const s = tlpStockOf(p), cls = 'absolute top-2 left-2 z-10 rounded-full font-extrabold shadow-sm ' + (small ? 'text-[9px] px-2 py-0.5' : 'text-[11px] px-2.5 py-1') + ' ';
+    if (s.free >= 2) return `<span class="${cls}bg-emerald-100 text-emerald-800">✅ In stock · ${s.free}</span>`;
+    if (s.free === 1) return `<span class="${cls}bg-amber-100 text-amber-800">🟡 Only 1 left</span>`;
+    if (s.total > 0) return `<span class="${cls}bg-orange-100 text-orange-800">⏳ ${s.total} reserved / on the way</span>`;
+    return `<span class="${cls}bg-slate-100 text-slate-500">Not in stock</span>`;
+}
+function tlpStockWhere(p) {
+    if (!tlpStockMap) return ''; const s = tlpStockOf(p); if (!s.total) return '';
+    const w = Object.keys(s.byLocation || {}).map(k => tlpE(k.replace(/ (main )?(showroom|warehouse)$/i, '')) + ' ' + s.byLocation[k]).join(' · ');
+    return `<p class="mt-2 text-[11.5px] font-bold text-emerald-700">📍 ${w}${s.total > s.free ? ` <span class="text-slate-400 font-semibold">(${s.total - s.free} reserved / on the way)</span>` : ''}</p>`;
+}
+function tlpToggleStockOnly() {
+    tlpStockOnly = !tlpStockOnly; const b = document.getElementById('stk-only-btn');
+    if (b) { b.classList.toggle('bg-emerald-600', tlpStockOnly); b.classList.toggle('text-white', tlpStockOnly); b.classList.toggle('bg-white', !tlpStockOnly); b.classList.toggle('text-emerald-700', !tlpStockOnly);
+        b.textContent = tlpStockOnly ? '✅ In stock only · on' : '✅ In stock only'; }
+    renderCatalog(); tlpLoadStockMap();
 }
     window.addEventListener('load', async function () {
         try {
