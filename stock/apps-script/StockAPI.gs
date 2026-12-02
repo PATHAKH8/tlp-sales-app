@@ -36,6 +36,7 @@ const ROLES = ['admin','staff','viewer'];
 const SH_SINV = 'Sales_Invoices', SH_SAL = 'Sales', SH_CLI = 'Clients';
 const SH_CNT = 'Stock_Counts', CNT_COLS = ['id','locationId','status','startedBy','startedAt','closedBy','closedAt','note','resultJson'];
 const SH_CNL = 'Stock_Count_Lines', CNL_COLS = ['countId','itemId','delta','by','at'];
+const SH_MIN = 'Stock_Minimums', MIN_COLS = ['locationId','group','min'];
 const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn','qty','unit','rate','amount','gst','landedPerUnit','locationName'];
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
@@ -130,8 +131,9 @@ function handle_(p, isPost) {
     if (me.mustChange) return out_({ ok: false, error: 'CHANGE_PASSWORD' }, cb);
     if (a === 'me') return out_({ ok: true, user: pub_(me) }, cb);
     const admin = me.role === 'admin', viewer = me.role === 'viewer', cost = admin || !!me.cost;
-    const br = (admin || me.allBranches) ? '' : (me.location || '-none-');   // '' = sees every branch
-    if (a === 'myLocation') { if (!br && p.location) P.setProperty('LOC_' + me.email, String(p.location)); return out_({ ok: true, location: br || String(p.location || '') }, cb); }
+    const wbr = (admin || me.allBranches) ? '' : (me.location || '-none-');   // where they may CHANGE stock ('' = everywhere)
+    const br = (admin || me.allBranches || me.manager) ? '' : wbr;           // what they SEE ('' = every branch) — managers see all, change own
+    if (a === 'myLocation') { if (!wbr && p.location) P.setProperty('LOC_' + me.email, String(p.location)); return out_({ ok: true, location: wbr || String(p.location || '') }, cb); }
     if (a === 'users') { if (!admin) return out_({ ok: false, error: 'Admins only' }, cb); return out_({ ok: true, linked: linked_(), users: allUsers_().map(pub_) }, cb); }
     if (a === 'saveUser' || a === 'resetPassword') {
       if (!admin) return out_({ ok: false, error: 'Admins only' }, cb);
@@ -166,13 +168,16 @@ function handle_(p, isPost) {
       let res = {};
       const CC = CacheService.getScriptCache(), cid = p.cid ? 'cid_' + String(p.cid).slice(0, 60) : '';
       if (cid) { const hit = CC.get(cid); if (hit) return out_({ ok: true, dup: true, res: JSON.parse(hit), data: state_(cost, br, me) }); }
-      if (br) guardBranch_(a, p, br);
+      if (wbr) guardBranch_(a, p, wbr);
       const need = a === 'adjust' ? ((+p.delta || 0) > 0 ? 'add' : 'edit') : NEED[a];
       if (need && !admin && !(me.perms && me.perms[need])) throw new Error('Your admin has not allowed you to ' + NEED_TXT[need]);
       switch (a) {
-        case 'countStart': res = countStart_(br || String(p.locationId || ''), by); break;
-        case 'countAdd': res = countAdd_(String(p.countId || ''), String(p.itemId || ''), +p.delta || 0, by, br); break;
+        case 'countStart': res = countStart_(wbr || String(p.locationId || ''), by); break;
+        case 'countAdd': res = countAdd_(String(p.countId || ''), String(p.itemId || ''), +p.delta || 0, by, wbr); break;
         case 'countClose': if (!admin) throw new Error('Only an admin can finish a stock count'); res = countClose_(String(p.countId || ''), !!p.apply, by); break;
+        case 'saveMins': if (!admin) throw new Error('Admins only'); res = saveMins_(String(p.locationId || '*'), p.rows || []); break;
+        case 'saveAlerts': if (!admin) throw new Error('Admins only'); P.setProperty('ALERTS', JSON.stringify({ emails: String((p.alerts || {}).emails || '').slice(0, 500), low: !!(p.alerts || {}).low, monthly: !!(p.alerts || {}).monthly })); res = {}; break;
+        case 'sendReportNow': if (!admin) throw new Error('Admins only'); res = sendReports_(true); break;
         case 'backupNow': if (!admin) throw new Error('Admins only'); res = backupDaily_(true); break;
         case 'fillSpecs': res = fillSpecsAction_(p.id, p.extra || [], by); break;
         case 'addItem': res = addItem_(p.item || {}, p.photos || [], by); break;
@@ -189,7 +194,7 @@ function handle_(p, isPost) {
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
-        case 'linkBillLine': res = linkBillLine_(p.id, +p.line, String(p.group || ''), br, cost ? '' : by); break;
+        case 'linkBillLine': res = linkBillLine_(p.id, +p.line, String(p.group || ''), wbr, cost ? '' : by); break;
         case 'saveCompany': if (!admin) throw new Error('Admins only'); res = saveCompany_(p.company || {}); break;
         case 'deleteCompany': if (!admin) throw new Error('Admins only'); res = deleteCompany_(String(p.id || '')); break;
         case 'savePurchase': res = savePurchase_(p.rec || {}, p.photos || [], by); break;   // anyone (not view-only) may record a bill; seeing bills is controlled in state_
@@ -294,7 +299,7 @@ function state_(admin, br, me) {
   const mine = x => !br || String(x.locationId || '') === br;
   const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
   const lg = rows_(SH_LOG, LOG_COLS).filter(r => !br || String(r.from) === br || String(r.to) === br).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
-  const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '' };
+  const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '', writeBranch: me && !(me.role === 'admin' || me.allBranches) ? (me.location || '-none-') : '' };
   st.sales = sales_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.s, x.company));
   const ck = {}; st.sales.forEach(x => ck[x.clientKey] = 1);
   st.clients = clients_().filter(c => (V.s.indexOf('*') >= 0 && !br) || ck[c.key]);
@@ -303,6 +308,7 @@ function state_(admin, br, me) {
   st.see = { buys: lvl(V.b), sales: lvl(V.s) };
   st.perms = me ? (me.perms || perms_(me.email, me.role, me.location)) : null;
   try { st.counts = counts_(br); } catch (e) { st.counts = []; }
+  try { st.lows = lows_(br); if (me && me.role === 'admin') { st.mins = mins_(); st.alerts = alerts_(); } } catch (e) { st.lows = []; }
   if (me && me.role === 'admin') st.backup = { day: P.getProperty('BACKUP_DAY') || '', url: P.getProperty('BACKUP_FOLDER') ? 'https://drive.google.com/drive/folders/' + P.getProperty('BACKUP_FOLDER') : '' };
   st.companies = companies_().map(c => ({ id: c.id, name: c.name, gstin: c.gstin, locs: c.locs || [] }));
   if (admin) st.priceLists = priceLists_();
@@ -677,6 +683,75 @@ function countClose_(countId, apply, by) {
   log_({ by: by, action: 'count', itemName: apply ? 'Stock count applied' : 'Stock count cancelled', from: loc, note: result.filter(x => x.book !== x.counted).length + ' differences' });
   return { result: result, applied: apply };
 }
+/* ---------------- minimum stock & low-stock alerts ---------------- */
+function mins_() { return ss_().getSheetByName(SH_MIN) ? rows_(SH_MIN, MIN_COLS).filter(r => r.group && +r.min > 0).map(r => ({ locationId: String(r.locationId || '*'), group: String(r.group), min: +r.min })) : []; }
+function saveMins_(loc, rows) {
+  const sh = ensure_(ss_(), SH_MIN, MIN_COLS);
+  const keep = mins_().filter(r => r.locationId !== loc).concat((rows || []).filter(r => r.group && +r.min > 0).map(r => ({ locationId: loc, group: String(r.group).slice(0, 90), min: Math.min(9999, Math.round(+r.min)) })));
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 3).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, 3).setValues(keep.map(r => [r.locationId, r.group, r.min]));
+  return { saved: keep.length };
+}
+function lows_(br) {
+  const M = mins_(); if (!M.length) return [];
+  const by = {}, tot = {};
+  rows_(SH_ITEMS, ITEM_COLS).forEach(r => { const it = toItem_(r); if (!isLive_(it) || it.status !== 'In stock') return; const g = groupOf_(it).toLowerCase();
+    by[it.locationId + '|' + g] = (by[it.locationId + '|' + g] || 0) + it.qty; tot[g] = (tot[g] || 0) + it.qty; });
+  return M.filter(m => !br || m.locationId === '*' || m.locationId === br).map(m => { const g = m.group.toLowerCase(); const have = m.locationId === '*' ? (tot[g] || 0) : (by[m.locationId + '|' + g] || 0); return Object.assign({}, m, { have: have }); }).filter(m => m.have < m.min);
+}
+function alerts_() { try { return Object.assign({ emails: OWNER_EMAIL, low: true, monthly: true }, JSON.parse(P.getProperty('ALERTS') || '{}')); } catch (e) { return { emails: OWNER_EMAIL, low: true, monthly: true }; } }
+/* runs every morning (install once with installAutomations): backup, low-stock email, and on the 1st the monthly report */
+function dailyJob() { try { backupDaily_(false); } catch (e) {} sendReports_(false); }
+function installAutomations() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyJob').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Kolkata').create();
+  Logger.log('Daily 9 am job installed. Alerts go to: ' + alerts_().emails);
+}
+function sendReports_(force) {
+  const A = alerts_(), to = String(A.emails || '').split(/[,;\s]+/).filter(x => /@/.test(x)).join(','); if (!to) return { sent: 0 };
+  const tz = Session.getScriptTimeZone(), now = new Date(); let sent = 0;
+  const lows = lows_('');
+  if ((A.low || force) && lows.length) {
+    MailApp.sendEmail({ to: to, subject: 'TL Pathak Stock — ' + lows.length + ' low-stock item' + (lows.length > 1 ? 's' : '') + ' (' + Utilities.formatDate(now, tz, 'd MMM') + ')', htmlBody: mailWrap_('Low stock today',
+      table_(['Branch', 'Machine group', 'In stock', 'Minimum', 'Short by'], lows.map(l => [l.locationId === '*' ? 'All branches' : locName_(l.locationId), l.group, l.have, l.min, l.min - l.have]))) });
+    sent++;
+  }
+  if ((A.monthly && now.getDate() === 1) || force) {
+    const f = new Date(now.getFullYear(), now.getMonth() - (force ? 0 : 1), 1), t = force ? now : new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, -1);
+    const R = monthly_(f.getTime(), t.getTime());
+    MailApp.sendEmail({ to: to, subject: 'TL Pathak Stock — ' + (force ? 'report so far this month' : 'monthly report ' + Utilities.formatDate(f, tz, 'MMMM yyyy')), htmlBody: R.html,
+      attachments: [Utilities.newBlob('\ufeff' + R.csv, 'text/csv', 'TL-Pathak-stock-' + Utilities.formatDate(f, tz, 'yyyy-MM') + '.csv')] });
+    sent++;
+  }
+  return { sent: sent, to: to };
+}
+function mailWrap_(title, body) { return '<div style="font-family:Arial,sans-serif;color:#111;max-width:760px"><div style="background:#0D2F6E;color:#fff;padding:12px 16px;font-size:18px;font-weight:bold">TL Pathak Group · ' + title + '</div><div style="padding:12px 4px">' + body + '</div><div style="color:#888;font-size:12px;padding:8px 4px">Sent by TL Pathak Stock Live. Change alerts in the app: ⚙ → Alerts & reports.</div></div>'; }
+function esc_(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function table_(h, rows) { return '<table style="border-collapse:collapse;width:100%;font-size:13px"><tr>' + h.map(x => '<th style="background:#0D2F6E;color:#fff;text-align:left;padding:5px 7px">' + esc_(x) + '</th>').join('') + '</tr>' + rows.map((r, i) => '<tr>' + r.map(c => '<td style="padding:4px 7px;border-bottom:1px solid #ddd;' + (i % 2 ? 'background:#f5f7fb' : '') + '">' + esc_(c) + '</td>').join('') + '</tr>').join('') + '</table>'; }
+function rs_(n) { return '₹' + Math.round(+n || 0).toLocaleString('en-IN'); }
+function monthly_(from, to) {
+  const tz = Session.getScriptTimeZone(), fd = Utilities.formatDate(new Date(from), tz, 'yyyy-MM-dd'), td = Utilities.formatDate(new Date(to), tz, 'yyyy-MM-dd');
+  const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(i => isLive_(i)), cost = {}; buyPrices_().forEach(b => cost[b.group] = b.lastLanded || b.last || 0);
+  const cos = companies_(), coN = id => (cos.find(c => c.id === id) || {}).name || 'No company set';
+  const byLoc = {}, byCo = {}, csv = [['Branch', 'Company', 'Machine', 'Group', 'Model', 'Serial', 'Qty', 'Status', 'Days in stock', 'Value at cost']];
+  items.forEach(i => { const L = locName_(i.locationId), C = coN(coOfLoc_(i.locationId)), g = groupOf_(i), v = (cost[g] || 0) * i.qty, days = Math.floor((Date.now() - (+i.createdAt || Date.now())) / 864e5);
+    byLoc[L] = byLoc[L] || { q: 0, v: 0 }; byLoc[L].q += i.qty; byLoc[L].v += v; byCo[C] = byCo[C] || { q: 0, v: 0 }; byCo[C].q += i.qty; byCo[C].v += v;
+    csv.push([L, C, i.name, g, i.model, i.serial, i.qty, i.status, days, Math.round(v)]); });
+  const lg = logRange_(from, to, ''), sum = { add: 0, sell: 0, move: 0 }; lg.forEach(e => { if (sum[e.action] !== undefined) sum[e.action] += e.qty || 0; });
+  const inP = x => x.date >= fd && x.date <= td, sales = sales_().filter(inP), buys = purchases_().filter(inP);
+  const sByCo = {}; sales.forEach(x => { const C = coN(x.company); sByCo[C] = (sByCo[C] || 0) + (+x.total || 0); });
+  const old = items.filter(i => Date.now() - (+i.createdAt || Date.now()) > 90 * 864e5).sort((a, b) => (+a.createdAt || 0) - (+b.createdAt || 0));
+  const lows = lows_('');
+  const html = mailWrap_('Stock report ' + Utilities.formatDate(new Date(from), tz, 'd MMM') + ' – ' + Utilities.formatDate(new Date(to), tz, 'd MMM yyyy'),
+    '<p style="font-size:15px">In stock now: <b>' + items.reduce((a, i) => a + i.qty, 0) + '</b> · Added: <b>' + sum.add + '</b> · Sold: <b>' + sum.sell + '</b> · Moved: <b>' + sum.move + '</b><br>Sales bills: <b>' + sales.length + ' (' + rs_(sales.reduce((a, x) => a + (+x.total || 0), 0)) + ')</b> · Purchase bills: <b>' + buys.length + ' (' + rs_(buys.reduce((a, x) => a + (+x.total || 0), 0)) + ')</b></p>' +
+    '<h3 style="color:#0D2F6E">Stock by branch</h3>' + table_(['Branch', 'Units', 'Value at cost'], Object.keys(byLoc).sort().map(k => [k, byLoc[k].q, byLoc[k].v ? rs_(byLoc[k].v) : '—'])) +
+    '<h3 style="color:#0D2F6E">Stock value by company</h3>' + table_(['Company', 'Units', 'Value at cost'], Object.keys(byCo).sort().map(k => [k, byCo[k].q, byCo[k].v ? rs_(byCo[k].v) : '—'])) +
+    (Object.keys(sByCo).length ? '<h3 style="color:#0D2F6E">Sales by company</h3>' + table_(['Company', 'Sales'], Object.keys(sByCo).map(k => [k, rs_(sByCo[k])])) : '') +
+    (old.length ? '<h3 style="color:#0D2F6E">Old stock — over 90 days (' + old.length + ')</h3>' + table_(['Machine', 'Branch', 'Qty', 'Days'], old.slice(0, 25).map(i => [i.name, locName_(i.locationId), i.qty, Math.floor((Date.now() - (+i.createdAt)) / 864e5)])) : '') +
+    (lows.length ? '<h3 style="color:#B3261E">Low stock</h3>' + table_(['Branch', 'Group', 'Have', 'Min'], lows.map(l => [l.locationId === '*' ? 'All' : locName_(l.locationId), l.group, l.have, l.min])) : '') +
+    '<p style="color:#555">Full stock list attached (opens in Excel).</p>');
+  return { html: html, csv: csv.map(r => r.map(v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n') };
+}
 /* ---------------- full movement log for reports ---------------- */
 function logRange_(from, to, loc) {
   return rows_(SH_LOG, LOG_COLS).filter(r => { const t = +r.at || 0; return t >= from && t <= to && (!loc || String(r.from) === loc || String(r.to) === loc); })
@@ -924,14 +999,14 @@ function userFrom_(raw) {
     const admin = String(raw.role || '').toLowerCase() === 'admin';
     return { id: String(raw.id || ''), email: norm_(raw.email), name: raw.full_name || raw.email, role: admin ? 'admin' : 'staff', cost: admin || tru_(raw.can_view_cost),
       active: tru_(raw.approved) && (admin || hasStock_(raw.access)), pending: !tru_(raw.approved), noStock: tru_(raw.approved) && !admin && !hasStock_(raw.access),
-      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), admin, admin || tru_(raw.can_view_cost)), perms: perms_(norm_(raw.email), admin ? 'admin' : 'staff', P.getProperty('LOC_' + norm_(raw.email)) || ''), mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
+      location: P.getProperty('LOC_' + norm_(raw.email)) || '', allBranches: admin || P.getProperty('ALLB_' + norm_(raw.email)) === '1', manager: !admin && P.getProperty('MGR_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), admin, admin || tru_(raw.can_view_cost)), perms: perms_(norm_(raw.email), admin ? 'admin' : 'staff', P.getProperty('LOC_' + norm_(raw.email)) || ''), mustChange: P.getProperty('MC_' + norm_(raw.email)) === '1', lastLogin: +(P.getProperty('LL_' + norm_(raw.email)) || 0),
       _salt: raw.salt, _hash: raw.password_hash, _raw: raw };
   }
   return { id: norm_(raw.email), email: norm_(raw.email), name: raw.name || raw.email, role: raw.role || 'staff', cost: raw.role === 'admin', active: tru_(raw.active),
     pending: !tru_(raw.active) && P.getProperty('PEND_' + norm_(raw.email)) === '1',
-    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), raw.role === 'admin', raw.role === 'admin'), perms: perms_(norm_(raw.email), raw.role || 'staff', raw.location || ''), mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
+    location: raw.location || '', allBranches: raw.role === 'admin' || P.getProperty('ALLB_' + norm_(raw.email)) === '1', manager: raw.role !== 'admin' && P.getProperty('MGR_' + norm_(raw.email)) === '1', vis: vis_(norm_(raw.email), raw.role === 'admin', raw.role === 'admin'), perms: perms_(norm_(raw.email), raw.role || 'staff', raw.location || ''), mustChange: tru_(raw.mustChange), lastLogin: +raw.lastLogin || 0, _salt: raw.salt, _hash: raw.passHash, _raw: raw };
 }
-function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, vis: u.vis || { b: [], s: [] }, perms: u.perms || {}, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
+function pub_(u) { return { email: u.email, name: u.name, role: u.role, cost: !!u.cost, active: !!u.active, pending: !!u.pending, noStock: !!u.noStock, location: u.location || '', allBranches: !!u.allBranches, manager: !!u.manager, vis: u.vis || { b: [], s: [] }, perms: u.perms || {}, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0 }; }
 function allUsers_() { return linked_() ? appUsers_().rows.map(userFrom_) : rows_(SH_USR, USR_COLS).map(userFrom_); }
 function findUser_(email) { const e = norm_(email); return e ? allUsers_().find(u => u.email === e) || null : null; }
 /* hashing: linked mode uses the dashboard's exact scheme so passwords match in both apps */
@@ -958,6 +1033,7 @@ function upsertUser_(u, newTempPassword) {
   if (u.location !== undefined) { if (u.location) P.setProperty('LOC_' + email, u.location); else P.deleteProperty('LOC_' + email); }
   if (u.perms && typeof u.perms === 'object') { const o = {}; PERMS.forEach(k => o[k] = u.perms[k] === true || u.perms[k] === 'true'); P.setProperty('PERM_' + email, JSON.stringify(o)); }
   if (u.vis && typeof u.vis === 'object') P.setProperty('VIS_' + email, JSON.stringify({ b: (u.vis.b || []).map(String).slice(0, 30), s: (u.vis.s || []).map(String).slice(0, 30) }));
+  if (u.manager !== undefined) { if (u.manager === true || u.manager === 'true') P.setProperty('MGR_' + email, '1'); else P.deleteProperty('MGR_' + email); }
   if (u.allBranches !== undefined) { if (u.allBranches === true || u.allBranches === 'true') P.setProperty('ALLB_' + email, '1'); else P.deleteProperty('ALLB_' + email); }
   if (linked_()) {
     const t = appUsers_();
