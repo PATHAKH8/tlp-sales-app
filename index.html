@@ -6826,6 +6826,7 @@ function tlpRenderWork() {
         if (!tlpLogs[tlpWork.key]) tlpLoadLog(tlpWork.key).then(tlpRenderWork);
         const L = tlpFindByKey(tlpWork.key);
         if (L) { try { tlpRenderSuggest(L); tlpLeadStock(L.id, L.hub); } catch (e) {} }
+        if (L) { try { tlpFillFloor(tlpWork.key, L); } catch (e) {} }
     }
 }
 function tlpFiltersOn() {
@@ -7454,7 +7455,21 @@ function tlpTagsOf(L) {
 // ---------- the board ----------
 function tlpPipeline(all) {
     const live = all.filter(L => tlpOpenLead(L) && L.owner);
-    const mine = tlpHubManager() ? live : tlpMine(live);
+    // Who am I? If the app cannot tell yet, show every owned deal rather than
+    // five empty columns that look like there is no work.
+    const known = !!(currentUser && (currentUser.name || currentUser.email));
+    const mine = (tlpHubManager() || !known) ? live : tlpMine(live);
+    const pool = all.filter(L => tlpOpenLead(L) && !L.owner).length;
+    if (!mine.length) {
+        return tlpWorkHeader('PIPELINE', 'Nothing with you', 'A deal lands here the moment it is yours.', 'home')
+        + `<div class="mt-4 bg-white rounded-2xl p-5 text-center shadow-sm">
+            <p class="text-[14px] font-black text-slate-900">${live.length ? live.length + ' deals are with other people.' : 'No deals are being worked on yet.'}</p>
+            <p class="text-[12px] text-slate-500 mt-1.5 leading-relaxed">${pool ? pool + ' lead' + (pool > 1 ? 's are' : ' is') + ' free to take. Take one and it shows up here.' : 'When a lead is given to you it appears on this board.'}</p>
+            <div class="flex gap-2 mt-4">
+                ${pool ? `<button type="button" onclick="tlpGoWork('myday')" class="${TLP_BTN} flex-1 bg-slate-900 text-white">See what is free</button>` : ''}
+                <button type="button" onclick="tlpGoWork('browse')" class="${TLP_BTN} flex-1 bg-white border border-slate-300 text-slate-700">All leads</button>
+            </div></div>`;
+    }
     const stages = TLP_STAGES.slice(0, 5);
     const money = mine.reduce((a, L) => a + tlpValueOf(L), 0);
     const col = s => {
@@ -7471,7 +7486,7 @@ function tlpPipeline(all) {
         </div>`;
     };
     return tlpWorkHeader('PIPELINE', mine.length + ' deals' + (money ? ' · ' + tlpMoneyShort(money) : ''),
-        'Tap a card to open it. Tap the stage strip to move it on.', 'home')
+        'Tap a card to open it. Tap the circle to move it on.', 'home')
     + `<div class="mt-3 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 overflow-x-auto">
         <div class="flex gap-2.5 pb-2">${stages.map(col).join('')}</div>
     </div>
@@ -7541,7 +7556,11 @@ function tlpQuoteFromDeal(key) {
 // ---------- the month ----------
 function tlpReports(all) {
     const month = tlpToday().slice(0, 7);
-    const inMonth = all.filter(L => String(L.date || '').slice(0, 7) === month);
+    let inMonth = all.filter(L => String(L.date || '').slice(0, 7) === month);
+    // An empty "this month" next to a full pipeline reads as a fault. If nothing
+    // came in this month, count everything and say so.
+    const period = inMonth.length ? 'This month' : 'Everything so far';
+    if (!inMonth.length) inMonth = all;
     const stageCount = s => all.filter(L => tlpStageOf(L) === s).length;
     const reached = s => {
         const order = TLP_STAGES.indexOf(s);
@@ -7578,7 +7597,7 @@ function tlpReports(all) {
     const won = all.filter(L => tlpStageOf(L) === 'Won');
     const rate = all.length ? Math.round(won.length / all.length * 100) : 0;
 
-    return tlpWorkHeader('REPORTS', 'This month', 'Everything the team has worked on.', 'home')
+    return tlpWorkHeader('REPORTS', period, 'Every lead the team has worked on.', 'home')
     + `<div class="mt-4 space-y-3">
         <div class="flex gap-2">
             <div class="flex-1 bg-white rounded-xl p-2.5 shadow-sm"><p class="text-[19px] font-black text-slate-900">${inMonth.length}</p><p class="text-[10px] text-slate-500">came in</p></div>
@@ -7696,6 +7715,15 @@ if (tlpShowTabModulesBase) {
         tlpShowTabModulesBase(t);
         if (t === 'dashboard') setTimeout(tlpInstallModules, 60);
     };
+}
+
+// Fills the "on the floor" line of the deal page once the stock answers.
+async function tlpFillFloor(key, L) {
+    const el = document.getElementById('flr-' + key); if (!el) return;
+    const p = tlpDealProduct(L);
+    if (!p) { el.textContent = 'machine not matched'; el.className = 'text-[12px] text-slate-400'; return; }
+    if (typeof tlpFloorInto === 'function') { tlpFloorInto('flr-' + key, p); return; }
+    el.textContent = '—';
 }
     // ---------- The price list ----------
     // One screen onto the machines already in the catalog: their selling price, cost (for the
