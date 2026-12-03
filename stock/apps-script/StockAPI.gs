@@ -146,6 +146,8 @@ function handle_(p, isPost) {
     }
     if (!isPost) {
       if (a === 'ver') { try { backupDaily_(false); } catch (e) {} return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb); }
+      if (a === 'itemLog') { const it = toItem_(findItem_(String(p.id || ''))); if (br && String(it.locationId) !== br) throw new Error('Not at your branch');
+        return out_({ ok: true, data: rows_(SH_LOG, LOG_COLS).filter(r => String(r.itemId) === it.id).slice(-300).map(r => ({ at: +r.at, by: r.by, action: r.action, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note })) }, cb); }
       if (a === 'log') return out_({ ok: true, data: logRange_(+p.from || 0, +p.to || Date.now(), br || String(p.location || '')) }, cb);
       if (a === 'all') return out_({ ok: true, data: state_(cost, br, me) }, cb);
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
@@ -172,6 +174,8 @@ function handle_(p, isPost) {
       const need = a === 'adjust' ? ((+p.delta || 0) > 0 ? 'add' : 'edit') : NEED[a];
       if (need && !admin && !(me.perms && me.perms[need])) throw new Error('Your admin has not allowed you to ' + NEED_TXT[need]);
       switch (a) {
+        case 'note': { const it = toItem_(findItem_(String(p.id || ''))); const tx = String(p.text || '').trim().slice(0, 600); if (!tx) throw new Error('Write something first');
+          log_({ by: by, action: 'note', itemId: it.id, itemName: it.name, from: it.locationId, note: tx }); res = {}; break; }
         case 'countStart': res = countStart_(wbr || String(p.locationId || ''), by); break;
         case 'countAdd': res = countAdd_(String(p.countId || ''), String(p.itemId || ''), +p.delta || 0, by, wbr); break;
         case 'countClose': if (!admin) throw new Error('Only an admin can finish a stock count'); res = countClose_(String(p.countId || ''), !!p.apply, by); break;
@@ -912,8 +916,8 @@ function saveSale_(rec, photos, by) {
   const crow = CLI_COLS.map(k => merged[k] === undefined ? '' : merged[k]);
   if (ex) cli.getRange(ex._row, 1, 1, crow.length).setValues([crow]); else cli.appendRow(crow);
   // stock out
-  const lines = (rec.lines || []).slice(0, 60).map(l => ({ desc: String(l.desc || ''), hsn: String(l.hsn || ''), serial: String(l.serial || ''), qty: n_(l.qty), unit: String(l.unit || 'Nos'), rate: n_(l.rate), amount: n_(l.amount), gst: n_(l.gst), group: String(l.group || '').trim(), fromStock: !!l.fromStock }));
-  const stockOut = [], rank = (i, l) => (l.serial && i.serial && i.serial.toLowerCase() === l.serial.toLowerCase() ? 0 : 10) + ({ 'In stock': 0, 'Reserved': 1, 'Demo': 2, 'In transit': 3 }[i.status] || 4);
+  const lines = (rec.lines || []).slice(0, 60).map(l => ({ desc: String(l.desc || ''), hsn: String(l.hsn || ''), serial: String(l.serial || ''), qty: n_(l.qty), unit: String(l.unit || 'Nos'), rate: n_(l.rate), amount: n_(l.amount), gst: n_(l.gst), group: String(l.group || '').trim(), itemId: String(l.itemId || ''), fromStock: !!l.fromStock }));
+  const stockOut = [], rank = (i, l) => (l.itemId && i.id === l.itemId ? -100 : 0) + (l.serial && i.serial && i.serial.toLowerCase() === l.serial.toLowerCase() ? 0 : 10) + ({ 'In stock': 0, 'Reserved': 1, 'Demo': 2, 'In transit': 3 }[i.status] || 4);
   lines.filter(l => l.fromStock && l.group && l.qty > 0).forEach(l => {
     let need = Math.round(l.qty);
     rows_(SH_ITEMS, ITEM_COLS).map(r => ({ r: r, i: toItem_(r) })).filter(x => isLive_(x.i) && x.i.locationId === rec.locationId && groupOf_(x.i).toLowerCase() === l.group.toLowerCase())
