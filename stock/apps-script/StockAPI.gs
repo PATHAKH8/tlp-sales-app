@@ -41,7 +41,7 @@ const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn'
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
   // the tie to the Quote Maker catalog. catalogKey is "category|name" in lower case, the same key the price list uses.
-  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt'];
+  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory'];
 const LOC_COLS = ['id','name','kind','city','createdAt'];
 const LOG_COLS = ['at','by','action','itemId','itemName','qty','from','to','note','fromName','toName'];
 const CATS = ["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -155,6 +155,8 @@ function handle_(p, isPost) {
       if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
       if (a === 'byKey') return out_({ ok: true, data: byKey_(String(p.key || '')) }, cb);
       if (a === 'keys') return out_({ ok: true, data: keys_(br) }, cb);
+      if (a === 'cats') return out_({ ok: true, data: catsPayload_(me, admin) }, cb);
+      if (a === 'demand') return out_({ ok: true, data: demand_() }, cb);
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
     if (viewer) return out_({ ok: false, error: 'Your account is view-only' });
@@ -195,6 +197,12 @@ function handle_(p, isPost) {
         case 'unmatchItem': res = matchItem_(p.id, '', '', by, me); break;
         case 'saveVariant': if (!canConfirmAny_(me)) throw new Error('Only an admin or a branch in-charge adds a variant'); res = saveVariant_(p.variant || {}, by); break;
         case 'mergeItems': res = mergeItems_(p.keepId, p.dropId, by, me); break;
+        case 'saveCat': res = saveCat_(p.cat || {}, by, admin); break;
+        case 'deleteCat': if (!admin) throw new Error('Admins only'); res = deleteCat_(String(p.id || ''), by); break;
+        case 'approveCat': if (!admin) throw new Error('Admins only'); res = approveCat_(String(p.id || ''), !!p.ok); break;
+        case 'saveProduct': res = saveProduct_(p.prod || {}, by, me); break;
+        case 'decideProduct': res = decideProduct_(String(p.id || ''), !!p.ok, p.patch || null, by, me); break;
+        case 'bulkMatch': res = (p.ids || []).slice(0, 200).map(id => matchItem_(String(id), p.catalogKey || '', p.catalogName || '', by, me)).length; break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
@@ -250,7 +258,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', saveVariant: 'confirm', mergeItems: 'confirm' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -276,13 +284,13 @@ function toItem_(r) {
     createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0,
     catalogKey: String(r.catalogKey || ''), catalogName: String(r.catalogName || ''),
     matchStatus: String(r.matchStatus || '') || (r.catalogKey ? 'ok' : 'check'),
-    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0 };
+    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || '') };
 }
 function locs_() { return rows_(SH_LOC, LOC_COLS).map(r => ({ id: String(r.id), name: r.name, kind: r.kind || 'showroom', city: r.city })); }
 function locName_(id) { const l = locs_().find(x => x.id === id); return l ? l.name : ''; }
 function findItem_(id) { const r = rows_(SH_ITEMS, ITEM_COLS).find(x => String(x.id) === String(id)); if (!r) throw new Error('Item not found — refresh'); return r; }
 function writeItem_(rowNum, it) {
-  const sh = ss_().getSheetByName(SH_ITEMS);
+  const sh = ss_().getSheetByName(SH_ITEMS); itemHdr_();
   const specs = (it.specs || []).filter(s => s && (s.label || s.value));
   const rec = Object.assign({}, it, {
     specsJson: JSON.stringify(specs), specsText: specs.map(s => s.label + ': ' + s.value).join('; '),
@@ -391,7 +399,9 @@ function catalogue_() {
     const c = String(r.category || '').trim();
     if (c) rules[c] = String(r.labels || '').split(',').map(x => x.trim()).filter(Boolean);
   });
-  const at = cat.length ? String(appRows_('Catalog')[0].updated_at || '') : '';
+  const have = {}; cat.forEach(c => have[c.key] = 1);
+  prods_().filter(x => x.status === 'approved' && x.key && !have[x.key]).forEach(x => cat.push({ key: x.key, name: x.name, category: x.category, subcategory: x.subcategory, specs: x.specs, fromStock: true }));
+  const at = cat.length ? String((appRows_('Catalog')[0] || {}).updated_at || '') : '';
   return { catalog: cat, variants: variants, rules: rules, at: at, linked: !!P.getProperty('APP_SHEET_ID') };
 }
 
@@ -503,7 +513,7 @@ function addItem_(it, photos, by) {
   const now = Date.now();
   const item = {
     id: 'it' + now.toString(36) + Math.random().toString(36).slice(2, 6),
-    name: String(it.name || it.group || '').slice(0, 120), category: CATS.indexOf(it.category) >= 0 ? it.category : 'Other',
+    name: String(it.name || it.group || '').slice(0, 120), category: validCat_(it.category), subcategory: String(it.subcategory || '').slice(0, 80),
     type: it.type || '', size: it.size || '', group: it.group || it.name || '', brand: it.brand || '', model: it.model || '',
     serial: it.serial || '', condition: COND.indexOf(it.condition) >= 0 ? it.condition : 'New', specs: it.specs || [],
     locationId: it.locationId || '', qty: Math.max(1, +it.qty || 1), status: it.status || 'In stock', reservedFor: '',
@@ -530,7 +540,8 @@ function adjust_(id, delta, by, photos) {
 }
 function updateItem_(id, patch, by) {
   const r = findItem_(id), it = toItem_(r), oldQty = it.qty;
-  ['name','category','type','size','group','brand','model','serial','condition','specs','status','reservedFor','notes'].forEach(k => { if (patch[k] !== undefined) it[k] = patch[k]; });
+  ['name','category','subcategory','type','size','group','brand','model','serial','condition','specs','status','reservedFor','notes'].forEach(k => { if (patch[k] !== undefined) it[k] = patch[k]; });
+  if (patch.category !== undefined) it.category = validCat_(patch.category);
   if (patch.qty !== undefined) it.qty = Math.max(0, +patch.qty || 0);
   if (it.status !== 'Reserved') it.reservedFor = '';
   it.updatedAt = Date.now(); it.updatedBy = by;
@@ -697,7 +708,13 @@ function saveMins_(loc, rows) {
   return { saved: keep.length };
 }
 function lows_(br) {
-  const M = mins_(); if (!M.length) return [];
+  const M = mins_().slice();
+  // a category's default minimum covers every machine group in it that has no minimum of its own
+  let defs = {}; try { cats_().forEach(c => { if (!c.parent && c.active && +c.minDefault > 0) defs[c.name] = +c.minDefault; }); } catch (e) {}
+  if (Object.keys(defs).length) { const has = {}; M.forEach(m => has[m.group.toLowerCase()] = 1); const seen = {};
+    rows_(SH_ITEMS, ITEM_COLS).forEach(r => { const it = toItem_(r), g = groupOf_(it), gl = g.toLowerCase(); if (!defs[it.category] || has[gl] || seen[gl]) return; seen[gl] = 1;
+      M.push({ locationId: '*', group: g, min: defs[it.category], auto: true }); }); }
+  if (!M.length) return [];
   const by = {}, tot = {};
   rows_(SH_ITEMS, ITEM_COLS).forEach(r => { const it = toItem_(r); if (!isLive_(it) || it.status !== 'In stock') return; const g = groupOf_(it).toLowerCase();
     by[it.locationId + '|' + g] = (by[it.locationId + '|' + g] || 0) + it.qty; tot[g] = (tot[g] || 0) + it.qty; });
@@ -1147,4 +1164,198 @@ function transcribe_(d) {
   let o = {}; try { o = JSON.parse(String(raw).replace(/^```(json)?|```$/g, '').trim()); } catch (e) { return ''; }
   const t = String(o.text || '').trim();
   return o.speech === true && t && !/NO_SPEECH/i.test(t) ? t : '';
+}
+
+
+/* ================= SHARED PRODUCT CATEGORIES & PRODUCTS (Stock + Quote Maker CRM) =================
+   Kept in the Quote Maker sheet (APP_SHEET_ID) so both apps read the same list.
+   Product_Categories: top categories and their subcategories (parent = id of the top). Renaming keeps
+   the old name as an alias, so quotes, keys and stock made under the old name still find it.
+   Stock_Products: machines added to the catalogue from the stock app's Confirm screen. */
+const CAT_TAB = 'Product_Categories', PROD_TAB = 'Stock_Products';
+const CAT_COLS = ['id','name','parent','aliases','division','company','gst','hsn','min_default','spec_template','sort','active','status','created_by','updated_at'];
+const PROD_COLS = ['id','key','name','category','subcategory','price','specs','photo','item_ids','status','created_by','created_at','approved_by','approved_at','note'];
+const DIVS = { 'Machine Tools': 'Machine Tools', CNC: 'CNC', 'Sheet Metal': 'Sheet Metal', Construction: 'Construction', 'Material Handling': 'Material Handling',
+  'Wood & uPVC': 'Wood & uPVC', Recycling: 'Recycling', 'Special Purpose': 'Special Purpose Machines', 'Spares & Tools': '', Other: '' };
+const DEF_SPECS = { 'Machine Tools': 'Swing over bed, Distance between centres, Spindle bore, Motor HP', CNC: 'Controller, Travel X/Y/Z, Spindle speed, Tool positions',
+  'Sheet Metal': 'Capacity (thickness), Working length, Tonnage, Motor HP', Construction: 'Capacity, Motor HP, Phase, Weight',
+  'Material Handling': 'Capacity, Lift height, Fork length, Power', 'Wood & uPVC': 'Working width, Motor HP, Spindle speed', Recycling: 'Output (kg/hr), Motor HP, Power',
+  'Special Purpose': 'Capacity, Motor HP, Power supply', 'Spares & Tools': 'Size, Fits machine', Other: '' };
+
+function itemHdr_() {
+  if (P.getProperty('ITEMCOLS') === String(ITEM_COLS.length)) return;
+  try { hdr_(SH_ITEMS, ITEM_COLS); P.setProperty('ITEMCOLS', String(ITEM_COLS.length)); } catch (e) {}
+}
+function appTab_(name, cols) {
+  const ss = appSS_(); let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) { sh.appendRow(cols); sh.setFrozenRows(1); sh.getRange(1, 1, 1, cols.length).setFontWeight('bold'); return sh; }
+  const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(x => String(x || '').trim());
+  cols.forEach(c => { if (h.indexOf(c) < 0) { h.push(c); sh.getRange(1, h.length).setValue(c); } });
+  return sh;
+}
+function appUpsert_(name, cols, o) {
+  const sh = appTab_(name, cols), lc = sh.getLastColumn(), lr = sh.getLastRow();
+  const head = sh.getRange(1, 1, 1, lc).getValues()[0].map(x => String(x || '').trim()), idc = head.indexOf('id');
+  let row = 0;
+  if (lr > 1) { const ids = sh.getRange(2, idc + 1, lr - 1, 1).getValues(); for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(o.id)) { row = i + 2; break; } }
+  if (row) { const cur = sh.getRange(row, 1, 1, lc).getValues()[0]; sh.getRange(row, 1, 1, lc).setValues([head.map((h, i) => o[h] === undefined ? cur[i] : o[h])]); }
+  else sh.appendRow(head.map(h => o[h] === undefined ? '' : o[h]));
+}
+function appDel_(name, id) {
+  const sh = appSS_().getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(x => String(x || '').trim()), idc = head.indexOf('id');
+  const ids = sh.getRange(2, idc + 1, sh.getLastRow() - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(id)) sh.deleteRow(i + 2);
+}
+const cw_ = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w.length > 2 && ['the','and','for','with','machine','machines','equipment','equipments','type'].indexOf(w) < 0);
+function catSim_(a, b) { const A = cw_(a), B = cw_(b); let n = 0; A.forEach(w => { if (B.some(x => x.slice(0, 5) === w.slice(0, 5))) n++; }); return n; }
+const slug_ = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+
+/* First read: the stock app's 10 categories, every Quote Maker category tied to one of them
+   (as an alias, or as a new category when nothing fits) and their subcategories under it. */
+function seedCats_() {
+  const now = new Date().toISOString(), rows = [];
+  CATS.forEach((c, i) => rows.push({ id: 'c-' + slug_(c), name: c, parent: '', aliases: [], division: DIVS[c] || '', company: '', gst: 18, hsn: '', min_default: '',
+    spec_template: DEF_SPECS[c] || '', sort: (i + 1) * 10, active: true, status: 'approved', created_by: 'setup', updated_at: now }));
+  let cat = []; try { cat = appRows_('Catalog'); } catch (e) {}
+  const raw = {}; cat.forEach(r => { const c = String(r.category || '').trim(); if (!c) return; raw[c] = raw[c] || {}; const sc = String(r.subcategory || '').trim(); if (sc && !/^general$/i.test(sc)) raw[c][sc] = 1; });
+  Object.keys(raw).forEach(rc => {
+    let best = null, bs = 0; rows.filter(r => !r.parent).forEach(r => { const s = catSim_(rc, r.name); if (s > bs) { bs = s; best = r; } });
+    if (!best) { best = { id: 'c-' + slug_(rc), name: rc.replace(/\b\w+/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase()), parent: '', aliases: [], division: '', company: '', gst: 18, hsn: '', min_default: '', spec_template: '', sort: rows.length * 10, active: true, status: 'approved', created_by: 'setup', updated_at: now }; rows.push(best); }
+    if (best.name.toLowerCase() !== rc.toLowerCase() && best.aliases.indexOf(rc) < 0) best.aliases.push(rc);
+    Object.keys(raw[rc]).forEach((sc, k) => {
+      if (rows.some(r => r.parent === best.id && r.name.toLowerCase() === sc.toLowerCase())) return;
+      rows.push({ id: best.id + '--' + slug_(sc), name: sc, parent: best.id, aliases: [], division: '', company: '', gst: '', hsn: '', min_default: '', spec_template: '', sort: (k + 1) * 10, active: true, status: 'approved', created_by: 'setup', updated_at: now });
+    });
+  });
+  const sh = appTab_(CAT_TAB, CAT_COLS);
+  if (sh.getLastRow() > 1) return;
+  sh.getRange(2, 1, rows.length, CAT_COLS.length).setValues(rows.map(r => CAT_COLS.map(c => c === 'aliases' ? r.aliases.join(' | ') : (r[c] === undefined ? '' : r[c]))));
+}
+function cats_() {
+  let rows = appRows_(CAT_TAB);
+  if (!rows.length) { const lk = LockService.getScriptLock(); try { lk.waitLock(15000); if (!appRows_(CAT_TAB).length) seedCats_(); } finally { try { lk.releaseLock(); } catch (e) {} } rows = appRows_(CAT_TAB); }
+  return rows.map(r => ({ id: String(r.id || ''), name: String(r.name || '').trim(), parent: String(r.parent || ''),
+    aliases: String(r.aliases || '').split('|').map(x => x.trim()).filter(Boolean), division: String(r.division || ''), company: String(r.company || ''),
+    gst: r.gst === '' || r.gst === undefined ? '' : +r.gst, hsn: String(r.hsn || ''), minDefault: r.min_default === '' || r.min_default === undefined ? '' : +r.min_default,
+    specs: String(r.spec_template || '').split(',').map(x => x.trim()).filter(Boolean), sort: +r.sort || 0,
+    active: !(r.active === false || String(r.active).toLowerCase() === 'false'), status: String(r.status || 'approved'), by: String(r.created_by || ''), at: String(r.updated_at || '') }))
+    .filter(c => c.id && c.name).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name));
+}
+function validCat_(c) {
+  c = String(c || '').trim(); if (!c) return 'Other';
+  if (CATS.indexOf(c) >= 0) return c;
+  try { const hit = cats_().find(x => !x.parent && (x.name.toLowerCase() === c.toLowerCase() || x.aliases.some(a => a.toLowerCase() === c.toLowerCase()))); if (hit) return hit.name; } catch (e) {}
+  return 'Other';
+}
+function prods_() {
+  return appRows_(PROD_TAB).map(r => ({ id: String(r.id || ''), key: String(r.key || ''), name: String(r.name || ''), category: String(r.category || ''), subcategory: String(r.subcategory || ''),
+    price: +r.price || 0, specs: parseSpecs_(r.specs), photo: String(r.photo || ''), itemIds: String(r.item_ids || '').split(' ').filter(Boolean),
+    status: String(r.status || 'proposed'), by: String(r.created_by || ''), at: String(r.created_at || ''), approvedBy: String(r.approved_by || ''), note: String(r.note || '') })).filter(x => x.id);
+}
+function catsPayload_(me, admin) {
+  const by = String(me.name || me.email).slice(0, 40), conf = admin || !!(me.perms && me.perms.confirm);
+  return { cats: cats_().filter(c => c.status === 'approved' || admin || c.by === by),
+    products: prods_().filter(x => x.status === 'approved' || conf || x.by === by), canEdit: !!admin, canDecide: conf };
+}
+function saveCat_(c, by, admin) {
+  const all = cats_(), name = String(c.name || '').trim().slice(0, 60);
+  if (!name) throw new Error('Give the category a name');
+  const old = c.id ? all.find(x => x.id === c.id) : null;
+  if (c.id && !old) throw new Error('That category is gone — refresh');
+  if (!admin && old) throw new Error('Only an admin can change a category. You can suggest a new one.');
+  const parent = String(c.parent || '');
+  if (parent) { const pr = all.find(x => x.id === parent); if (!pr || pr.parent) throw new Error('A subcategory goes under a main category'); if (old && old.id === parent) throw new Error('A category cannot sit under itself'); if (old && all.some(x => x.parent === old.id)) throw new Error('This category has its own subcategories, so it stays a main category'); }
+  if (all.some(x => x.id !== (old && old.id) && x.parent === parent && x.name.toLowerCase() === name.toLowerCase())) throw new Error('"' + name + '" already exists there');
+  const id = old ? old.id : ((parent ? parent + '--' : 'c-') + slug_(name) + '-' + Date.now().toString(36).slice(-3));
+  let aliases = (Array.isArray(c.aliases) ? c.aliases : String(c.aliases || '').split('|')).map(x => String(x).trim()).filter(Boolean);
+  if (old && old.name !== name && aliases.map(a => a.toLowerCase()).indexOf(old.name.toLowerCase()) < 0) aliases.push(old.name);   // the old name keeps working
+  const specs = (Array.isArray(c.specs) ? c.specs : String(c.specs || '').split(',')).map(x => String(x).trim()).filter(Boolean).slice(0, 12);
+  const sibs = all.filter(x => x.parent === parent);
+  appUpsert_(CAT_TAB, CAT_COLS, { id: id, name: name, parent: parent, aliases: aliases.join(' | '), division: String(c.division || '').slice(0, 40), company: String(c.company || '').slice(0, 40),
+    gst: c.gst === '' || c.gst === undefined || c.gst === null ? '' : Math.max(0, Math.min(28, +c.gst || 0)), hsn: String(c.hsn || '').replace(/[^0-9]/g, '').slice(0, 8),
+    min_default: c.minDefault === '' || c.minDefault === undefined || c.minDefault === null ? '' : Math.max(0, parseInt(c.minDefault) || 0), spec_template: specs.join(', '),
+    sort: c.sort !== undefined && c.sort !== '' ? +c.sort || 0 : (old ? old.sort : (sibs.length ? Math.max.apply(null, sibs.map(x => x.sort)) + 10 : 10)),
+    active: c.active === false ? false : true, status: admin ? 'approved' : 'proposed', created_by: old ? old.by : by, updated_at: new Date().toISOString() });
+  let moved = 0;
+  if (old && old.name !== name) {   // stock already filed under the old name follows the rename
+    const pName = parent ? (all.find(x => x.id === parent) || {}).name : '';
+    rows_(SH_ITEMS, ITEM_COLS).forEach(r => {
+      const it = toItem_(r);
+      if (!parent && it.category === old.name) { it.category = name; writeItem_(r._row, it); moved++; }
+      else if (parent && it.subcategory === old.name && it.category === pName) { it.subcategory = name; writeItem_(r._row, it); moved++; }
+    });
+  }
+  return { id: id, status: admin ? 'approved' : 'proposed', moved: moved };
+}
+function catInUse_(c, all) {
+  const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(isLive_);
+  if (!c.parent) return items.some(i => i.category === c.name) || all.some(x => x.parent === c.id);
+  const pn = (all.find(x => x.id === c.parent) || {}).name; return items.some(i => i.category === pn && i.subcategory === c.name);
+}
+function deleteCat_(id, by) {
+  const all = cats_(), c = all.find(x => x.id === id); if (!c) return { gone: true };
+  if (CATS.indexOf(c.name) >= 0 && !c.parent || catInUse_(c, all)) { appUpsert_(CAT_TAB, CAT_COLS, { id: id, active: false, updated_at: new Date().toISOString() }); return { hidden: true }; }
+  appDel_(CAT_TAB, id); return { deleted: true };
+}
+function approveCat_(id, ok) {
+  if (ok) appUpsert_(CAT_TAB, CAT_COLS, { id: id, status: 'approved', updated_at: new Date().toISOString() }); else appDel_(CAT_TAB, id);
+  return {};
+}
+/* The Quote Maker files a product under its own category name (the sheet's). A new product goes under the
+   name the Quote Maker already uses for that category when there is one, so it sits with its family. */
+function crmCat_(top) {
+  const c = cats_().find(x => !x.parent && x.name.toLowerCase() === String(top || '').toLowerCase());
+  if (!c) return String(top || '');
+  let used = {}; try { appRows_('Catalog').forEach(r => used[String(r.category || '').trim().toLowerCase()] = String(r.category || '').trim()); } catch (e) {}
+  for (const a of c.aliases) if (used[a.toLowerCase()]) return used[a.toLowerCase()];
+  return c.name;
+}
+function saveProduct_(x, by, me) {
+  const name = String(x.name || '').trim().slice(0, 120); if (!name) throw new Error('Give the product a name');
+  const top = String(x.category || '').trim(); if (!top) throw new Error('Pick a category');
+  const category = crmCat_(top), key = catKey_(category, name);
+  const cg = catalogue_().catalog, hit = cg.find(c => c.key === key);
+  if (hit) return { exists: true, key: hit.key, name: hit.name };
+  const pend = prods_().find(p => p.key === key); if (pend) throw new Error('"' + name + '" is already waiting for approval');
+  const ids = (x.itemIds || []).map(String).filter(Boolean).slice(0, 200);
+  const items = ids.map(id => toItem_(findItem_(id)));
+  const ok = me.role === 'admin' || (me.perms && me.perms.confirm && items.every(it => canConfirm_(me, it)));
+  let specs = x.specs || {}; if (Array.isArray(specs)) { const o = {}; specs.forEach(s => { if (s && s.label && String(s.value || '').trim()) o[String(s.label).trim()] = String(s.value).trim(); }); specs = o; }
+  const rec = { id: 'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), key: key, name: name, category: category, subcategory: String(x.subcategory || '').slice(0, 80),
+    price: Math.max(0, +x.price || 0), specs: JSON.stringify(specs).slice(0, 5000), photo: String(x.photo || '').slice(0, 500), item_ids: ids.join(' '),
+    status: ok ? 'approved' : 'proposed', created_by: by, created_at: new Date().toISOString(), approved_by: ok ? by : '', approved_at: ok ? new Date().toISOString() : '', note: String(x.note || '').slice(0, 300) };
+  appUpsert_(PROD_TAB, PROD_COLS, rec);
+  if (ok) items.forEach(it => matchItem_(it.id, key, name, by, me));
+  return { id: rec.id, key: key, status: rec.status };
+}
+function decideProduct_(id, ok, patch, by, me) {
+  const x = prods_().find(p => p.id === id); if (!x) throw new Error('Already decided — refresh');
+  if (!ok) { appDel_(PROD_TAB, id); return { rejected: true }; }
+  const o = { id: id, status: 'approved', approved_by: by, approved_at: new Date().toISOString() };
+  if (patch && me.role === 'admin') { if (patch.price !== undefined) o.price = Math.max(0, +patch.price || 0); if (patch.subcategory !== undefined) o.subcategory = String(patch.subcategory).slice(0, 80); }
+  appUpsert_(PROD_TAB, PROD_COLS, o);
+  x.itemIds.forEach(iid => { try { const it = toItem_(findItem_(iid)); if (canConfirm_(me, it)) matchItem_(iid, x.key, x.name, by, me); } catch (e) {} });
+  return { key: x.key };
+}
+
+/* How often each catalogue machine was quoted in the Quote Maker (last 30/90/180 days), for buying decisions. */
+function demand_() {
+  const CC = CacheService.getScriptCache(), hit = CC.get('DEMAND2'); if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const ents = catalogue_().catalog.map(e => ({ key: e.key, cat: e.category, w: cw_(String(e.name).split(' — ')[0]).concat(cw_((String(e.name).split(' — ')[1] || ''))) })).filter(e => e.w.length);
+  const now = Date.now(), D = 86400000, out = {}; let rows = []; try { rows = appRows_('Quotes'); } catch (e) {}
+  rows.forEach(r => {
+    const t = new Date(r.date || r.created_at).getTime() || 0; if (!t || now - t > 180 * D) return;
+    const hay = ' ' + String((r.machine || '') + ' ' + (r.items_text || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    const st = String(r.status || '').toLowerCase(), open = !/won|lost|closed|cancel|order|dead/.test(st), won = /won|order/.test(st);
+    ents.forEach(e => {
+      if (!e.w.every(w => hay.indexOf(' ' + w) >= 0)) return;
+      const o = out[e.key] = out[e.key] || { q30: 0, q90: 0, q180: 0, open: 0, won: 0, last: 0, cat: e.cat };
+      o.q180++; if (now - t <= 90 * D) o.q90++; if (now - t <= 30 * D) o.q30++; if (open) o.open++; if (won) o.won++; if (t > o.last) o.last = t;
+    });
+  });
+  const res = { keys: out, at: now, quotes: rows.length };
+  try { CC.put('DEMAND2', JSON.stringify(res).slice(0, 95000), 600); } catch (e) {}
+  return res;
 }

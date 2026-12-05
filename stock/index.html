@@ -518,7 +518,7 @@ The photo(s) show ONE machine on a showroom or warehouse floor; one photo may be
 7. condition one of ${JSON.stringify(COND)} (New unless it clearly looks used).
 8. confidence = "high" | "medium" | "low". tip = one short line on what to photograph to confirm, or "" if confident.
 9. name = short sales name, e.g. "6 ft All-Geared Lathe Machine".
-Reply with ONLY this JSON: {"name":"","category":"","type":"","size":"","group":"","brand":"","model":"","serial":"","condition":"","specs":[{"label":"","value":""}],"confidence":"","tip":""}`}
+${typeof catPromptExtra==='function'?catPromptExtra():''}Reply with ONLY this JSON: {"name":"","category":"","subcategory":"","type":"","size":"","group":"","brand":"","model":"","serial":"","condition":"","specs":[{"label":"","value":""}],"confidence":"","tip":""}`}
 function invoicePrompt(groups){return `These photo(s) are the pages of ONE purchase invoice / bill received by TL Pathak Group, an Indian industrial machinery company (usually a GST tax invoice; may be printed or handwritten). Extract exactly what is written — never invent numbers. If a value is unreadable, leave it empty or 0 and mention it in "notes".
 Numbers: plain numbers, no commas, no ₹. Date: YYYY-MM-DD.
 For EACH line item: desc (as written), hsn, qty, unit (Nos/Set/Kg…), rate (per unit, BEFORE GST), amount (line taxable value, BEFORE GST), gst (GST rate % if shown, else 0), isMachine (true for machines/equipment we would keep in stock, false for spares, consumables, services, freight), group: for machines, return the matching stock group EXACTLY if one of these is the same kind and size: ${JSON.stringify(groups.slice(0,150))}; otherwise propose "<Machine Type> · <Size>" (e.g. "All-Geared Lathe · 6 ft"); "" for non-machines.
@@ -649,7 +649,8 @@ async function identify(){
     for(const k of ['name','type','size','brand','model','serial','tip','confidence'])if(typeof out[k]==='string')f[k]=out[k].slice(0,140);
     if(CATS.includes(out.category))f.category=out.category;
     if(COND.includes(out.condition))f.condition=out.condition;
-    if(Array.isArray(out.specs))f.specs=out.specs.filter(s=>s&&s.label).slice(0,10).map(s=>({label:String(s.label).slice(0,40),value:String(s.value??'').slice(0,80)}));
+    if(Array.isArray(out.specs))f.specs=out.specs.filter(s=>s&&s.label).slice(0,12).map(s=>({label:String(s.label).slice(0,40),value:String(s.value??'').slice(0,80)}));
+    if(typeof subsOf==='function'){const sc=String(out.subcategory||'').trim();f.subcategory=subsOf(f.category).some(c=>c.name===sc)?sc:'';applyTpl(f)}
     f.group=(typeof out.group==='string'&&out.group.trim())?out.group.trim().slice(0,90):[f.type,f.size].filter(Boolean).join(' · ');
     snap.aiDone=true;snap.groupTouched=false;
   }catch(e){snap.err=aiErr(e)}
@@ -1085,7 +1086,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='doSell'){const i=it();if(!i)return;const n=readQty('slQ',q(i));if(await act('sell',{id:i.id,qty:n,note:$('#slN').value.trim()},'Sold '+n+' ✓'))closeSheet();return}
   if(t.id==='doReserve'){const i=it();if(!i)return;if(await act('reserve',{id:i.id,on:true,name:$('#rsN').value.trim()},'Reserved ✓'))setTimeout(()=>openItem(i.id),300);return}
   if(t.id==='doEdit'){const i=it();if(!i)return;const specs=$('#eSpecs').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.indexOf(':');return k>0?{label:l.slice(0,k).trim(),value:l.slice(k+1).trim()}:{label:l,value:''}});
-    const patch={name:$('#eName').value.trim(),group:$('#eGroup').value.trim(),category:$('#eCat').value,status:$('#eSt').value,model:$('#eModel').value.trim(),serial:$('#eSerial').value.trim(),condition:$('#eCond').value,qty:Math.max(0,parseInt($('#eQty').value)||0),specs,notes:$('#eNotes').value.trim()};
+    const patch={name:$('#eName').value.trim(),group:$('#eGroup').value.trim(),category:$('#eCat').value,subcategory:$('#eSub')?$('#eSub').value:undefined,status:$('#eSt').value,model:$('#eModel').value.trim(),serial:$('#eSerial').value.trim(),condition:$('#eCond').value,qty:Math.max(0,parseInt($('#eQty').value)||0),specs,notes:$('#eNotes').value.trim()};
     if(await act('updateItem',{id:i.id,patch},'Saved ✓'))setTimeout(()=>openItem(i.id),300);return}
   if(t.id==='doDelete'){const i=it();if(!i)return;if(await act('deleteItem',{id:i.id},'Deleted'))closeSheet();return}
   if(d.myloc){lsSet('tlp_myloc',d.myloc);if(!snap.form.locationId)snap.form.locationId=d.myloc;if(!inv.f.locationId)inv.f.locationId=d.myloc;if(!sale.f.locationId)sale.f.locationId=d.myloc;closeSheet();toast('You’re at '+locNm(d.myloc));render();return}
@@ -1176,7 +1177,7 @@ async function saveSnap(){
   if(!f.name&&!f.group){toast('Give the machine a name or group');return}if(!f.locationId){toast('Choose the location');return}
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
   if(f.catalogKey&&typeof catByKey==='function'){const e=catByKey(f.catalogKey);if(e&&e.specs)mergeSpecs(f.specs,Object.keys(e.specs).map(k=>({label:k,value:e.specs[k]})))}
-  const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,specs:f.specs.filter(s=>s.label||s.value),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
+  const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,subcategory:f.subcategory||'',specs:f.specs.filter(s=>String(s.value||'').trim()),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
   const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;if(LAST_SAVED)await countAutoAdd(item.locationId,LAST_SAVED.id,item.qty);await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
 async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await countAutoAdd(m.locationId,m.id,add);await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
@@ -2799,6 +2800,207 @@ QUEUEABLE.add('note');
 /* keep the old sheet "Sell" working from other places */
 setTimeout(()=>{try{buildOM()}catch(e){}},0);
 window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(['stock','home','item'].includes(ui.view))renderView()},200)});
+/* ================= SHARED PRODUCT CATEGORIES · CATALOGUE PRODUCTS · QUOTE DEMAND =================
+   One list of categories (with subcategories) kept in the Quote Maker sheet and read by both apps.
+   The stock app: picks category + subcategory, fills each category's spec template, creates
+   catalogue products straight from the Confirm screen, and shows how often machines were quoted. */
+const CATM={cats:[],products:[],canEdit:false,canDecide:false,loaded:false,err:''};
+const DEM={keys:{},at:0,loaded:false};
+const QDIVS=['Machine Tools','Sheet Metal','Recycling','Construction','Material Handling','CNC','Wood & uPVC','Special Purpose Machines'];
+try{const o=JSON.parse(lsGet('tlp_cats')||'null');if(o&&o.cats){Object.assign(CATM,o);applyCats()}}catch(e){}
+function applyCats(){const tops=CATM.cats.filter(c=>!c.parent&&c.active&&c.status==='approved').map(c=>c.name);if(!tops.length)return;
+  const keep=tops.filter(n=>n!=='Other');keep.push('Other');CATS.splice(0,CATS.length,...keep)}
+async function loadCats(force){if(MODE!=='sheet')return;if(CATM.loaded&&!force)return;
+  try{const j=await SB.get({action:'cats'});const d=j.data||{};Object.assign(CATM,{cats:d.cats||[],products:d.products||[],canEdit:!!d.canEdit,canDecide:!!d.canDecide,loaded:true,err:''});
+    lsSet('tlp_cats',JSON.stringify({cats:CATM.cats,products:CATM.products}));applyCats();if(['snap','confirm','stock','reports','home','item'].includes(ui.view))renderView()}
+  catch(e){CATM.err=e.message}}
+async function loadDemand(force){if(MODE!=='sheet'||(!force&&DEM.loaded&&Date.now()-DEM.at<600000))return;
+  try{const j=await SB.get({action:'demand'});Object.assign(DEM,{keys:(j.data||{}).keys||{},at:Date.now(),loaded:true});if(['home','item','reports'].includes(ui.view))renderView()}catch(e){}}
+const _loadCatalogue=loadCatalogue;loadCatalogue=async function(force){loadCats(force);loadDemand(false);return _loadCatalogue(force)};
+function topCats(all){return CATM.cats.filter(c=>!c.parent&&(all||(c.active&&c.status==='approved')))}
+function catRec(name){const n=String(name||'').toLowerCase();return CATM.cats.find(c=>!c.parent&&(c.name.toLowerCase()===n||(c.aliases||[]).some(a=>a.toLowerCase()===n)))||null}
+function subsOf(top,all){const t=catRec(top);return t?CATM.cats.filter(c=>c.parent===t.id&&(all||(c.active&&c.status==='approved'))):[]}
+function specTpl(top){const t=catRec(top);return t?(t.specs||[]):[]}
+function applyTpl(f){const tp=specTpl(f.category);if(!tp.length)return;const have=new Set((f.specs||[]).map(s=>catNorm(s.label)));
+  tp.forEach(l=>{if(!have.has(catNorm(l))){f.specs.push({label:l,value:''});have.add(catNorm(l))}})}
+function subSelect(top,val,attr){const s=subsOf(top);if(!s.length&&!val)return '';
+  return `<label class="fld"><span>Subcategory</span><select class="sel" ${attr}><option value="">— none —</option>${s.map(c=>`<option ${c.name===val?'selected':''}>${esc(c.name)}</option>`).join('')}${val&&!s.some(c=>c.name===val)?`<option selected>${esc(val)}</option>`:''}</select></label>`}
+function demandOf(key){return key?DEM.keys[String(key).toLowerCase()]||null:null}
+
+/* ---- Snap form: subcategory + spec template ---- */
+const _renderViewC=renderView;renderView=function(){_renderViewC.apply(this,arguments);try{catsPostRender()}catch(e){console.warn(e)}};
+function catsPostRender(){
+  if(ui.view==='snap'){const sel=document.querySelector('select[data-f="category"]');
+    if(sel&&!document.querySelector('[data-f="subcategory"]')){const h=subSelect(snap.form.category,snap.form.subcategory||'','data-f="subcategory"');if(h){const lab=sel.closest('label');lab.insertAdjacentHTML('afterend',h)}}
+    const sp=document.getElementById('addSpec');if(sp&&specTpl(snap.form.category).length&&!document.getElementById('tplHint')){sp.insertAdjacentHTML('beforebegin',`<div id="tplHint" class="muted" style="font-size:12px;margin:2px 0 6px">Spec template for ${esc(snap.form.category)} — fill what you can, empty ones are not saved.</div>`)}}
+  if(ui.view==='item'){const i=S.items.find(x=>x.id===ui.itemId);if(!i)return;
+    document.querySelectorAll('.flds .fl').forEach(f=>{const l=f.querySelector('label');if(l&&l.textContent==='Category'&&i.subcategory)f.querySelector('div').textContent=i.category+' › '+i.subcategory});
+    const sm=document.querySelector('.ipsheet .smart');const d=demandOf(i.catalogKey);
+    if(sm&&i.catalogKey&&!sm.querySelector('[data-dem]'))sm.insertAdjacentHTML('beforeend',`<button data-dem="1" title="Quotes in the Quote Maker that name this machine"><i>💬</i><div><b>${d?d.q90:0}</b>Quoted (90 days)</div></button>`)}
+  if(ui.view==='home'&&(isAdmin()||isManagerView()||canCost())){const slot=document.getElementById('askSlot');if(slot&&!document.getElementById('demCard')){const h=demandCard();if(h)slot.insertAdjacentHTML('beforebegin',h)}}
+  if(ui.view==='reports'&&!document.getElementById('catRep')){const st=document.querySelector('#view .stats');if(st)st.insertAdjacentHTML('afterend',catReportHTML())}
+}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.f==='category'&&ui.view==='snap'){setTimeout(()=>{snap.form.subcategory='';applyTpl(snap.form);renderView()},0)}
+  if(t.id==='eCat'){const box=document.getElementById('eSubBox');if(box)box.innerHTML=subSelect(t.value,'','id="eSub"')}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dem]');if(b){const i=S.items.find(x=>x.id===ui.itemId);const d=i&&demandOf(i.catalogKey);
+  openSheet(`<div class="sh-t">Quote demand</div><div class="sh-s">${esc(i?i.catalogName||i.name:'')}</div>${d?`<div class="stats" style="margin-top:10px"><div class="stat"><div class="v num">${d.q30}</div><div class="l">Quoted · 30 days</div></div><div class="stat"><div class="v num">${d.q90}</div><div class="l">Quoted · 90 days</div></div><div class="stat"><div class="v num">${d.open}</div><div class="l">Quotes still open</div></div><div class="stat"><div class="v num">${d.won}</div><div class="l">Won / ordered</div></div></div><div class="muted" style="font-size:12.5px">Last quoted ${esc(new Date(d.last).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}. Counted from Quote Maker quotations that name this machine.</div>`:'<div class="muted" style="margin:10px 0">Not quoted in the last 6 months.</div>'}<button class="btn soft block" style="margin-top:12px" onclick="closeSheet()">Close</button>`)}});
+
+/* edit sheet: subcategory under category */
+const _openSheetC=openSheet;openSheet=function(h){_openSheetC.apply(this,arguments);try{const c=document.getElementById('eCat');if(c&&!document.getElementById('eSubBox')){const i=S.items.find(x=>x.id===sheetItem);
+  c.closest('.grid2').insertAdjacentHTML('afterend',`<div id="eSubBox">${subSelect(c.value,i?i.subcategory||'':'','id="eSub"')}</div>`)}}catch(e){}};
+
+/* ---- most quoted machines (overview) ---- */
+function demandCard(){if(!DEM.loaded)return '';const stock={};S.items.filter(live).forEach(i=>{if(i.catalogKey)stock[i.catalogKey]=(stock[i.catalogKey]||0)+q(i)});
+  const rows=Object.entries(DEM.keys).filter(([k,d])=>d.q90>0).sort((a,b)=>b[1].q90-a[1].q90).slice(0,6);if(!rows.length)return '';
+  return `<div class="card" id="demCard" style="padding:12px 14px"><div style="font-weight:700;margin-bottom:6px">💬 Most quoted · 90 days</div>${rows.map(([k,d])=>{const e=catByKey(k),n=stock[k]||0;
+    return `<div class="actv" style="justify-content:space-between;gap:8px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e?e.name:k.split('|')[1]||k)}</span><span style="flex:none"><b>${d.q90}</b> quotes · ${n?`<b style="color:var(--ok)">${n} in stock</b>`:'<b style="color:var(--red)">none in stock</b>'}</span></div>`}).join('')}
+   <div class="muted" style="font-size:12px;margin-top:6px">Machines quoted often but not in stock are worth buying.</div></div>`}
+
+/* ---- reports by category ---- */
+function catReportHTML(){const L=S.items.filter(live).filter(i=>!ui.rLoc||i.locationId===ui.rLoc),cm=costMap(),cost=canCost();
+  const R={};const g=(c,s)=>{const o=R[c]=R[c]||{qty:0,val:0,sold:0,quoted:0,subs:{}};if(s){o.subs[s]=o.subs[s]||{qty:0,val:0,sold:0,quoted:0}}return [o,s?o.subs[s]:null]};
+  L.forEach(i=>{const [o,s]=g(i.category||'Other',i.subcategory||'');const v=(cm[groupOf(i)]||0)*q(i);o.qty+=q(i);o.val+=v;if(s){s.qty+=q(i);s.val+=v}});
+  const itemOf=id=>S.items.find(x=>x.id===id);(typeof RLOG!=='undefined'&&RLOG.rows||[]).filter(e=>e.action==='sell').forEach(e=>{const i=itemOf(e.itemId);const [o,s]=g(i?i.category||'Other':'Other',i?i.subcategory||'':'');o.sold+=e.qty||0;if(s)s.sold+=e.qty||0});
+  const byKey={};S.items.forEach(i=>{if(i.catalogKey&&!byKey[i.catalogKey])byKey[i.catalogKey]=i});
+  Object.entries(DEM.keys).forEach(([k,d])=>{const i=byKey[k];const top=i?i.category||'Other':((catRec(d.cat)||{}).name||'Other');const [o,s]=g(top,i?i.subcategory||'':'');o.quoted+=d.q90;if(s)s.quoted+=d.q90});
+  const order=CATS.slice();const keys=Object.keys(R).sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99));if(!keys.length)return '<div id="catRep"></div>';
+  const row=(n,o,sub)=>`<tr${sub?'':' style="font-weight:700"'}><td${sub?' style="padding-left:18px;color:var(--ink2)"':''}>${sub?'› ':''}${esc(n)}</td><td class="rt">${o.qty}</td>${cost?`<td class="rt">${o.val?money(o.val):'—'}</td>`:''}<td class="rt">${o.sold}</td><td class="rt">${o.quoted}</td></tr>`;
+  return `<div class="card" id="catRep" style="overflow:auto"><div style="font-weight:700;margin-bottom:6px">By category</div><table class="otbl" style="min-width:420px"><tr><th>Category</th><th class="rt">In stock</th>${cost?'<th class="rt">Value at cost</th>':''}<th class="rt">Sold in period</th><th class="rt">Quoted · 90 d</th></tr>
+   ${keys.map(k=>row(k,R[k])+Object.keys(R[k].subs).sort().map(s=>row(s,R[k].subs[s],1)).join('')).join('')}</table></div>`}
+if(typeof GROUPS!=='undefined'&&!GROUPS.some(g=>g[0]==='subcategory'))GROUPS.splice(3,0,['subcategory','Subcategory']);
+const _grpKey=grpKey;grpKey=function(i){return ui.gb==='subcategory'?((i.category||'Other')+(i.subcategory?' › '+i.subcategory:'')):_grpKey(i)};
+
+/* ================= CATEGORY MANAGER (Configuration → Product categories) ================= */
+const CM={open:{}};
+function useCount(c){const L=S.items.filter(live);if(!c.parent)return L.filter(i=>i.category===c.name).reduce((a,i)=>a+q(i),0);const p=CATM.cats.find(x=>x.id===c.parent);return L.filter(i=>p&&i.category===p.name&&i.subcategory===c.name).reduce((a,i)=>a+q(i),0)}
+function openCatsMgr(){loadCats(true).then(()=>{if($('#cmRoot'))drawCats()});openSheet(`<div id="cmRoot"></div>`);drawCats()}
+function drawCats(){const root=$('#cmRoot');if(!root)return;const ed=CATM.canEdit,all=CATM.cats,tops=all.filter(c=>!c.parent);
+  const pend=all.filter(c=>c.status!=='approved');
+  root.innerHTML=`<div class="sh-t">Product categories</div><div class="sh-s">One list for Stock and the Quote Maker. ${ed?'Tap a category to edit it.':'Only an admin can change these; you can suggest a new one.'}</div>
+   ${CATM.err&&!all.length?`<div class="card" style="border-left:4px solid var(--red)">${esc(CATM.err)}</div>`:''}
+   ${pend.length?`<div class="h">Waiting for approval</div>${pend.map(c=>`<div class="card" style="padding:10px 12px;display:flex;gap:8px;align-items:center"><div style="flex:1"><b>${esc(c.name)}</b><div class="muted" style="font-size:12px">${c.parent?'under '+esc((all.find(x=>x.id===c.parent)||{}).name||''):'main category'} · suggested by ${esc(c.by)}</div></div>${ed?`<button class="btn" data-cmok="${esc(c.id)}" style="padding:6px 10px">Approve</button><button class="btn ghost" data-cmno="${esc(c.id)}" style="padding:6px 10px">✕</button>`:'<span class="badge">waiting</span>'}</div>`).join('')}`:''}
+   <div style="margin-top:8px">${tops.filter(c=>c.status==='approved').map((c,ix,arr)=>{const subs=all.filter(x=>x.parent===c.id&&x.status==='approved'),open=CM.open[c.id];
+     return `<div class="card" style="padding:0;margin-bottom:8px;${c.active?'':'opacity:.55'}"><div style="display:flex;align-items:center;gap:8px;padding:10px 12px">
+       <button data-cmtog="${esc(c.id)}" style="flex:1;text-align:left;min-width:0"><b>${open?'▾':'▸'} ${esc(c.name)}</b>${c.active?'':' <span class="badge">hidden</span>'}
+        <div class="muted" style="font-size:12px">${[subs.length?subs.length+' subcategories':'',useCount(c)?useCount(c)+' in stock':'',c.division?'Quote design: '+c.division:'',c.gst!==''&&c.gst!==undefined?'GST '+c.gst+'%':'',c.hsn?'HSN '+c.hsn:'',c.minDefault?'min '+c.minDefault:''].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></button>
+       ${ed?`<button class="btn ghost" data-cmup="${esc(c.id)}" ${ix?'':'disabled'} style="padding:5px 8px">↑</button><button class="btn ghost" data-cmdn="${esc(c.id)}" ${ix<arr.length-1?'':'disabled'} style="padding:5px 8px">↓</button><button class="btn soft" data-cmed="${esc(c.id)}" style="padding:5px 10px">Edit</button>`:''}</div>
+       ${open?`<div style="border-top:1px solid var(--line);padding:6px 12px 10px">${(c.specs||[]).length?`<div class="muted" style="font-size:12px;margin:4px 0 6px">Spec template: ${esc(c.specs.join(', '))}</div>`:''}${(c.aliases||[]).length?`<div class="muted" style="font-size:12px;margin-bottom:6px">Also called: ${esc(c.aliases.join(', '))}</div>`:''}
+         ${subs.map(s=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;${s.active?'':'opacity:.55'}"><span style="flex:1">› ${esc(s.name)} <span class="muted" style="font-size:12px">${useCount(s)?useCount(s)+' in stock':''}</span></span>${ed?`<button class="btn ghost" data-cmed="${esc(s.id)}" style="padding:4px 9px;font-size:12.5px">Edit</button>`:''}</div>`).join('')||'<div class="muted" style="font-size:12.5px">No subcategories</div>'}
+         <button class="btn soft" data-cmnew="${esc(c.id)}" style="margin-top:6px;padding:6px 10px;font-size:13px">＋ ${ed?'Add':'Suggest'} subcategory</button></div>`:''}</div>`}).join('')}</div>
+   <button class="btn block" data-cmnew="" style="margin-top:6px">＋ ${ed?'Add':'Suggest'} a main category</button>
+   <button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">Close</button>`}
+function catForm(c,parent){const ed=CATM.canEdit,tops=CATM.cats.filter(x=>!x.parent&&x.status==='approved'),isTop=!(c?c.parent:parent),C=S.companies||[];
+  $('#cmRoot').innerHTML=`<div class="sh-t">${c?'Edit':(ed?'New':'Suggest a')} ${isTop?'category':'subcategory'}</div>
+   <label class="fld"><span>Name</span><input class="inp" id="cfN" value="${esc(c?c.name:'')}" placeholder="${isTop?'e.g. Welding Machines':'e.g. All-Geared Lathe'}"></label>
+   ${c&&!CATM.cats.some(x=>x.parent===c.id)||!c&&!isTop?`<label class="fld"><span>Sits under</span><select class="sel" id="cfP">${ed&&c?'<option value="">— main category —</option>':''}${tops.filter(t=>!c||t.id!==c.id).map(t=>`<option value="${esc(t.id)}" ${(c?c.parent:parent)===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}
+   ${ed&&isTop?`<label class="fld"><span>Spec template (comma separated — Snap fills these)</span><input class="inp" id="cfS" value="${esc(c?(c.specs||[]).join(', '):'')}" placeholder="Capacity, Motor HP, Weight"></label>
+   <div class="grid2"><label class="fld"><span>Quotation design</span><select class="sel" id="cfD"><option value="">—</option>${QDIVS.map(d=>`<option ${c&&c.division===d?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
+    <label class="fld"><span>Quotes under company</span><select class="sel" id="cfC"><option value="">— branch's company —</option>${C.map(x=>`<option value="${esc(x.id)}" ${c&&c.company===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="fld"><span>GST %</span><input class="inp" id="cfG" inputmode="decimal" value="${esc(c&&c.gst!==''&&c.gst!==undefined?c.gst:'18')}"></label>
+    <label class="fld"><span>HSN code</span><input class="inp" id="cfH" inputmode="numeric" value="${esc(c?c.hsn:'')}"></label>
+    <label class="fld"><span>Default minimum stock</span><input class="inp" id="cfM" inputmode="numeric" value="${esc(c&&c.minDefault!==''&&c.minDefault!==undefined?c.minDefault:'')}" placeholder="none"></label></div>
+   <label class="fld"><span>Also called (other names, separated by | — keeps old quotes and sheets linked)</span><input class="inp" id="cfA" value="${esc(c?(c.aliases||[]).join(' | '):'')}"></label>`:''}
+   ${ed&&c?`<label class="row" style="gap:8px;margin:6px 0 10px"><input type="checkbox" id="cfOn" ${c.active?'checked':''}> Show this ${isTop?'category':'subcategory'}</label>`:''}
+   <button class="btn block" id="cfSave">${ed?'Save':'Send for approval'}</button>
+   ${ed&&c?`<button class="btn ghost block" style="margin-top:8px;color:var(--red)" data-cmdel="${esc(c.id)}">Delete (hides it if machines use it)</button>`:''}
+   <button class="btn soft block" style="margin-top:8px" data-cmback="1">← Back</button>`;
+  $('#cfSave').onclick=async()=>{const v=id=>{const n=document.getElementById(id);return n?n.value.trim():undefined};
+    const cat={id:c?c.id:'',name:v('cfN'),parent:document.getElementById('cfP')?v('cfP'):(c?c.parent:parent||'')};
+    if(ed&&isTop){Object.assign(cat,{specs:v('cfS'),division:v('cfD'),company:v('cfC'),gst:v('cfG'),hsn:v('cfH'),minDefault:v('cfM'),aliases:v('cfA')})}else if(c){Object.assign(cat,{specs:c.specs,division:c.division,company:c.company,gst:c.gst,hsn:c.hsn,minDefault:c.minDefault,aliases:c.aliases})}
+    if(ed&&c)cat.active=document.getElementById('cfOn').checked;
+    if(!cat.name){toast('Give it a name');return}
+    const r=await act('saveCat',{cat},ed?'Saved ✓':'Sent to your admin for approval');if(r){const m=r.res&&r.res.moved;if(m)toast('Saved ✓ · '+m+' machine record'+(m>1?'s':'')+' moved to the new name');await loadCats(true);drawCats()}}}
+document.addEventListener('click',async e=>{const b=e.target.closest('#cmRoot button');if(!b)return;const d=b.dataset;
+  if(d.cmtog){CM.open[d.cmtog]=!CM.open[d.cmtog];drawCats();return}
+  if(d.cmed){catForm(CATM.cats.find(x=>x.id===d.cmed),'');return}
+  if(d.cmnew!==undefined){catForm(null,d.cmnew);return}
+  if(d.cmback){drawCats();return}
+  if(d.cmok||d.cmno){if(await act('approveCat',{id:d.cmok||d.cmno,ok:!!d.cmok},d.cmok?'Approved ✓':'Removed')){await loadCats(true);drawCats()}return}
+  if(d.cmdel){const r=await act('deleteCat',{id:d.cmdel},'');if(r){toast(r.res&&r.res.hidden?'In use, so it is hidden instead of deleted':'Deleted');await loadCats(true);drawCats()}return}
+  if(d.cmup||d.cmdn){const tops=topCats(true).filter(c=>c.status==='approved'),ix=tops.findIndex(c=>c.id===(d.cmup||d.cmdn)),j=d.cmup?ix-1:ix+1;if(ix<0||j<0||j>=tops.length)return;
+    const a=tops[ix],c=tops[j];const sa=a.sort,sc=c.sort===sa?sa+(d.cmup?-1:1):c.sort;
+    const base=x=>({id:x.id,name:x.name,parent:x.parent,specs:x.specs,division:x.division,company:x.company,gst:x.gst,hsn:x.hsn,minDefault:x.minDefault,aliases:x.aliases,active:x.active});
+    if(await act('saveCat',{cat:Object.assign(base(a),{sort:sc})},'')&&await act('saveCat',{cat:Object.assign(base(c),{sort:sa})},'')){await loadCats(true);drawCats()}return}});
+/* menu entries */
+try{const cfg=MENUS.find(m=>m[0]==='cfg');if(cfg&&!cfg[2].some(s=>s[0]==='pcats'))cfg[2].splice(1,0,['pcats','🗂 Product categories'])}catch(e){}
+const _omActC=omAct;omAct=function(k){if(k==='pcats'){closeOM();openCatsMgr();return}return _omActC(k)};
+const _openMoreC=openMore;openMore=function(){_openMoreC();try{const g=document.querySelector('#sheetCard [data-om="help"]');if(g&&!document.querySelector('#sheetCard [data-om="pcats"]')){const n=g.cloneNode(true);n.dataset.om='pcats';n.innerHTML=n.innerHTML.replace('❓','🗂').replace(/How to use/,'Product categories');g.parentNode.insertBefore(n,g)}}catch(e){}};
+setTimeout(()=>{try{buildOM()}catch(e){}},0);
+
+/* ================= CONFIRM SCREEN, UPGRADED =================
+   Waiting machines grouped by machine group · tick several and tie them at once · create the catalogue
+   product right here (it appears in the Quote Maker) · look-alikes at the same branch can be merged ·
+   products and categories suggested by staff wait here for approval. */
+const CF={sel:new Set()};
+confirmV=function(v){
+  const list=catToConfirm(),pend=CATM.canDecide?CATM.products.filter(p=>p.status!=='approved'):[],pc=CATM.canEdit?CATM.cats.filter(c=>c.status!=='approved'):[];
+  [...CF.sel].forEach(id=>{if(!list.some(i=>i.id===id))CF.sel.delete(id)});
+  const groups={};list.forEach(i=>{const g=groupOf(i)||i.name||'—';(groups[g]=groups[g]||[]).push(i)});
+  v.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn soft" data-go="home" style="padding:7px 11px">← Back</button><div class="muted">${list.length} waiting</div></div>
+   <h2 style="margin:0 0 4px">Machines to confirm</h2>
+   <p class="muted" style="margin:0 0 12px;font-size:13.5px">Every one of these already counts in stock. Confirming ties it to the catalogue, so quotes can trust it. Not in the catalogue yet? Tap <b>＋ New product</b> and it appears in the Quote Maker too.${isAdmin()?'':' You see the machines at your own branch.'}</p>
+   ${pend.length||pc.length?`<div class="h">Waiting for approval</div>${pend.map(p=>`<div class="card" style="padding:11px 13px;border-left:4px solid var(--warn)"><div class="row" style="gap:10px;align-items:flex-start">${p.photo?`<div class="th" style="${cssUrl(p.photo)};width:62px;height:52px;border-radius:9px;flex:none"></div>`:''}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b><div class="muted" style="font-size:12.5px">New product · ${esc(p.category)}${p.subcategory?' › '+esc(p.subcategory):''} · by ${esc(p.by)}${p.itemIds.length?' · ties '+p.itemIds.length+' machine'+(p.itemIds.length>1?'s':''):''}</div>${Object.keys(p.specs||{}).length?`<div class="muted" style="font-size:12px">${esc(Object.entries(p.specs).map(([k,x])=>k+': '+x).join(' · '))}</div>`:''}</div></div>
+     <div class="row" style="gap:8px;margin-top:8px">${isAdmin()?`<input class="inp" data-pprice="${esc(p.id)}" inputmode="decimal" placeholder="Selling price ₹ (optional)" value="${p.price||''}" style="flex:1">`:'<span style="flex:1"></span>'}<button class="btn" data-pok="${esc(p.id)}">Approve</button><button class="btn ghost" data-pno="${esc(p.id)}">Reject</button></div></div>`).join('')}
+     ${pc.map(c=>`<div class="card" style="padding:10px 13px;border-left:4px solid var(--warn);display:flex;gap:8px;align-items:center"><div style="flex:1"><b>${esc(c.name)}</b><div class="muted" style="font-size:12.5px">New ${c.parent?'subcategory under '+esc((CATM.cats.find(x=>x.id===c.parent)||{}).name||''):'category'} · by ${esc(c.by)}</div></div><button class="btn" data-cmok2="${esc(c.id)}">Approve</button><button class="btn ghost" data-cmno2="${esc(c.id)}">✕</button></div>`).join('')}`:''}
+   ${list.length>1&&catCanConfirm()?`<div class="cfbar card" style="padding:9px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:3"><b style="flex:1">${CF.sel.size?CF.sel.size+' selected':'Tick machines to do several at once'}</b>
+     ${CF.sel.size?`<button class="btn" data-cfbulk="tie">Tie to a catalogue machine…</button><button class="btn soft" data-cfbulk="new">＋ One new product for all</button><button class="btn ghost" data-cfbulk="clear">Clear</button>`:''}</div>`:''}
+   ${list.length?Object.keys(groups).sort().map(g=>{const its=groups[g];return `${its.length>1?`<div class="ghd" style="margin-top:12px"><span>${esc(g)} · ${its.length}</span><button class="btn ghost" data-cfgrp="${esc(g)}" style="padding:4px 9px;font-size:12.5px">Select all ${its.length}</button></div>`:''}${its.map(i=>confirmCard(i)).join('')}`}).join(''):`<div class="empty">Nothing waiting. Every machine is tied to the catalogue.</div>`}`};
+const _confirmCard=confirmCard;
+confirmCard=function(i){let h=_confirmCard(i);
+  const look=S.items.find(x=>x.id!==i.id&&live(x)&&x.locationId===i.locationId&&!(x.serial&&i.serial)&&groupOf(x).toLowerCase()===groupOf(i).toLowerCase()&&(x.model||'')===(i.model||'')&&x.catalogKey);
+  const extra=`${look&&!h.includes('data-catmerge')?`<div class="catdup">Same machine already at this branch (${esc(look.catalogName||look.name)}, ${q(look)} nos). <button class="btn soft" data-catmerge="${esc(look.id)}" data-catdrop="${esc(i.id)}" style="margin-left:6px;padding:5px 10px;font-size:12px">Merge into it</button> <button class="btn soft" data-catfix="${esc(i.id)}" data-catkey="${esc(look.catalogKey)}" style="padding:5px 10px;font-size:12px">Tie the same way</button></div>`:''}
+   <div class="row" style="gap:8px;margin-top:9px;flex-wrap:wrap">${catCanConfirm()?`<label class="row" style="gap:6px;font-size:13px;flex:1"><input type="checkbox" data-cfsel="${esc(i.id)}" ${CF.sel.has(i.id)?'checked':''}> Select</label>`:''}
+    <button class="btn soft" data-cfsearch="${esc(i.id)}" style="padding:7px 11px;font-size:13px">🔍 Search catalogue</button>${can('add')||catCanConfirm()?`<button class="btn" data-cfnew="${esc(i.id)}" style="padding:7px 11px;font-size:13px">＋ New product</button>`:''}</div>`;
+  h=h.replace(/Nothing in the catalogue looks like this machine\.[^<]*/,'Nothing in the catalogue looks like this machine. Search the catalogue, or add it as a new product — it goes to the Quote Maker as well.');
+  return h.replace(/<\/div>\s*$/,extra+'</div>')};
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.cfsel){t.checked?CF.sel.add(t.dataset.cfsel):CF.sel.delete(t.dataset.cfsel);renderView()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||ui.view!=='confirm'&&!b.closest('#sheetCard'))return;const d=b.dataset;
+  if(d.cfgrp){catToConfirm().filter(i=>(groupOf(i)||i.name||'—')===d.cfgrp).forEach(i=>CF.sel.add(i.id));renderView();return}
+  if(d.cfbulk==='clear'){CF.sel.clear();renderView();return}
+  if(d.cfbulk==='tie'){openCatPicker([...CF.sel]);return}
+  if(d.cfbulk==='new'){openNewProduct([...CF.sel]);return}
+  if(d.cfsearch){openCatPicker([d.cfsearch]);return}
+  if(d.cfnew){openNewProduct([d.cfnew]);return}
+  if(d.pok||d.pno){const id=d.pok||d.pno,pr=document.querySelector(`[data-pprice="${id}"]`);const patch=pr&&pr.value?{price:num(pr.value)}:null;
+    if(await act('decideProduct',{id,ok:!!d.pok,patch},d.pok?'Approved ✓ — it is in the catalogue now':'Rejected')){await Promise.all([loadCats(true),loadCatalogue(true)]);renderView()}return}
+  if(d.cmok2||d.cmno2){if(await act('approveCat',{id:d.cmok2||d.cmno2,ok:!!d.cmok2},d.cmok2?'Approved ✓':'Removed')){await loadCats(true);renderView()}return}
+  if(d.cfpick){const ids=JSON.parse(b.closest('[data-cfids]').dataset.cfids),e2=catByKey(d.cfpick);if(!e2)return;
+    const r=ids.length===1?await act('matchItem',{id:ids[0],catalogKey:e2.key,catalogName:e2.name},'Confirmed: '+e2.name):await act('bulkMatch',{ids,catalogKey:e2.key,catalogName:e2.name},ids.length+' machines tied to '+e2.name);
+    if(r){closeSheet();CF.sel.clear();renderView()}return}});
+function openCatPicker(ids){const its=ids.map(id=>S.items.find(x=>x.id===id)).filter(Boolean);if(!its.length)return;
+  openSheet(`<div class="sh-t">Tie ${its.length>1?its.length+' machines':'this machine'} to…</div><div class="sh-s">${esc(its.length>1?groupOf(its[0])+(its.length>1?' and others':''):its[0].name||groupOf(its[0]))}</div>
+   <input class="inp" id="cpQ" placeholder="Search the catalogue — name, size, category" value="${esc(groupOf(its[0]))}" style="margin:8px 0"><div id="cpR" data-cfids='${esc(JSON.stringify(ids))}'></div>
+   <button class="btn soft block" style="margin-top:8px" data-cfnew2="1">＋ Not there — new product</button>`);
+  const draw=()=>{const w=catWords($('#cpQ').value);const R=(w.length?CATL.list.map(c=>({c,s:catScore(w,c)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s):CATL.list.map(c=>({c,s:0}))).slice(0,25);
+    $('#cpR').innerHTML=R.map(x=>`<div class="catrow" style="margin-top:6px"><div style="flex:1;min-width:0"><div style="font-weight:700">${esc(x.c.name)}</div><div class="muted" style="font-size:12px">${esc(x.c.category)}${x.c.subcategory?' · '+esc(x.c.subcategory):''}${x.c.fromStock?' · added from stock':''}</div></div><button class="btn soft" data-cfpick="${esc(x.c.key)}" style="padding:7px 11px;font-size:13px">This one</button></div>`).join('')||'<div class="muted">Nothing found. Try fewer words.</div>'};
+  $('#cpQ').addEventListener('input',draw);draw();$('[data-cfnew2]').onclick=()=>openNewProduct(ids)}
+function openNewProduct(ids){const its=ids.map(id=>S.items.find(x=>x.id===id)).filter(Boolean);if(!its.length)return;const i=its[0];
+  const specs=(i.specs||[]).filter(s=>s.label&&s.value).map(s=>({label:s.label,value:s.value}));const tpl=specTpl(i.category);tpl.forEach(l=>{if(!specs.some(s=>catNorm(s.label)===catNorm(l)))specs.push({label:l,value:''})});
+  const same=catToConfirm().filter(x=>!ids.includes(x.id)&&groupOf(x).toLowerCase()===groupOf(i).toLowerCase());
+  const ph=its.map(x=>(x.photos||[])[0]).find(Boolean)||'';
+  openSheet(`<div class="sh-t">New catalogue product</div><div class="sh-s">${its.length>1?its.length+' machines will be tied to it':'From '+esc(i.name||groupOf(i))+' · '+esc(locNm(i.locationId))}. It shows in the Quote Maker too${CATM.canDecide||isAdmin()?'':' once your admin approves it'}.</div>
+   ${ph?`<div class="th" style="${cssUrl(ph)};width:100%;height:150px;border-radius:12px;margin:8px 0"></div>`:''}
+   <label class="fld"><span>Product name (as it should appear on quotes)</span><input class="inp" id="npN" value="${esc(i.name||groupOf(i))}"></label>
+   <div class="grid2"><label class="fld"><span>Category</span><select class="sel" id="npC">${topCats().map(c=>`<option ${c.name===(catRec(i.category)||{}).name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div id="npSubBox">${subSelect(i.category,i.subcategory||'','id="npS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="npS" placeholder="optional"></label>'}</div></div>
+   ${isAdmin()?`<label class="fld"><span>Selling price for quotes ₹ (excl. GST, optional)</span><input class="inp" id="npP" inputmode="decimal"></label>`:''}
+   <div class="fld"><span>Specifications</span><div id="npSp">${specs.map((s,ix)=>`<div class="spec"><input class="inp" data-npl="${ix}" value="${esc(s.label)}" placeholder="Label"><input class="inp" data-npv="${ix}" value="${esc(s.value)}" placeholder="Value"></div>`).join('')}</div></div>
+   ${same.length?`<label class="row" style="gap:8px;margin:4px 0 10px;font-size:14px"><input type="checkbox" id="npSame" checked> Also tie the other ${same.length} waiting “${esc(groupOf(i))}”</label>`:''}
+   <button class="btn block" id="npGo">${CATM.canDecide||isAdmin()?'Add to catalogue & confirm':'Send for approval'}</button><button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">Cancel</button>`);
+  $('#npC').onchange=e=>{$('#npSubBox').innerHTML=subSelect(e.target.value,'','id="npS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="npS" placeholder="optional"></label>'};
+  $('#npGo').onclick=async()=>{const sp=[...document.querySelectorAll('[data-npl]')].map(n=>({label:n.value.trim(),value:(document.querySelector(`[data-npv="${n.dataset.npl}"]`).value||'').trim()})).filter(s=>s.label&&s.value);
+    const all=ids.concat($('#npSame')&&$('#npSame').checked?same.map(x=>x.id):[]);
+    const prod={name:$('#npN').value.trim(),category:$('#npC').value,subcategory:($('#npS')&&$('#npS').value||'').trim(),price:$('#npP')?num($('#npP').value):0,specs:sp,photo:ph,itemIds:all};
+    if(!prod.name){toast('Give it a name');return}
+    const b=$('#npGo');b.disabled=true;const r=await act('saveProduct',{prod},'');b.disabled=false;if(!r)return;const res=r.res||{};
+    if(res.exists){toast('Already in the catalogue as “'+res.name+'” — tying to it');await act(all.length>1?'bulkMatch':'matchItem',all.length>1?{ids:all,catalogKey:res.key,catalogName:res.name}:{id:all[0],catalogKey:res.key,catalogName:res.name},'Confirmed: '+res.name)}
+    else toast(res.status==='approved'?'Added to the catalogue ✓ — '+all.length+' machine'+(all.length>1?'s':'')+' confirmed':'Sent for approval ✓');
+    CF.sel.clear();closeSheet();await Promise.all([loadCats(true),loadCatalogue(true)]);renderView()}}
+setTimeout(()=>{if(MODE==='sheet'){loadCats(false);loadDemand(false)}},1500);
+
+function catPromptExtra(){const tops=topCats();if(!tops.length)return '';const sub={},tp={};tops.forEach(t=>{const s=subsOf(t.name).map(x=>x.name);if(s.length)sub[t.name]=s;if((t.specs||[]).length)tp[t.name]=t.specs});
+  return `10. subcategory = one of the list for the chosen category, or "" if none fits: ${JSON.stringify(sub)}
+11. For these categories put these spec labels first, exactly as written, when the photo shows them: ${JSON.stringify(tp)}
+`}
 </script>
 </body>
 
