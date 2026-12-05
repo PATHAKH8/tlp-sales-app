@@ -15,7 +15,8 @@
  * automatically as rates too, once their names are mapped to a model.
  *
  * Who sees what:
- *   everyone signed in   → Quote at, Lowest, rate freshness, stock (pbPrice) and may submit rates
+ *   everyone signed in   → Quote at, rate freshness, stock (pbPrice) and may submit rates
+ *   branch in-charge too → Lowest (floor price)
  *   admin / "sees buy prices" → suppliers, buying rates, landed cost, margins (pbPrice details, pbList)
  *   admin only           → approve rates, settings, Tally import
  */
@@ -50,7 +51,7 @@ function pb_(a, p, me, isPost) {
     switch (a) {
       case 'pbBoot': return { ok: true, data: { me: { name: me.name, email: me.email, role: me.role, admin: admin, cost: cost, location: me.location || '' },
         locations: locs_().map(l => ({ id: l.id, name: l.name, city: pbCity_(l.city || l.name) })), pending: admin ? pbPendingCount_() : 0 } };
-      case 'pbPrice': return { ok: true, data: pbPrice_(String(p.key || ''), String(p.city || ''), cost) };
+      case 'pbPrice': return { ok: true, data: pbPrice_(String(p.key || ''), String(p.city || ''), cost, cost || !!me.manager) };
       case 'pbList': need('cost'); return { ok: true, data: pbList_(String(p.city || '')) };
       case 'pbPending': need('admin'); return { ok: true, data: pbPending_() };
       case 'pbSettings': need('admin'); return { ok: true, data: pbSettings_() };
@@ -66,7 +67,7 @@ function pb_(a, p, me, isPost) {
     switch (a) {
       case 'pbSave': res = pbSave_(p.rates || [], p.images || [], by, admin); break;
       case 'pbDecide': need('admin'); res = pbDecide_(p.ids || [String(p.id || '')], !!p.ok, p.patch || null, by); break;
-      case 'pbRequest': res = pbRequest_(String(p.key || ''), String(p.model || ''), String(p.city || ''), by); break;
+      case 'pbRequest': res = pbRequest_(String(p.key || ''), String(p.model || ''), String(p.city || ''), by, String(p.kind || 'rate'), String(p.note || '')); break;
       case 'pbCloseRequest': need('admin'); res = pbCloseRequest_(String(p.id || '')); break;
       case 'pbSaveSettings': need('admin'); res = pbSaveSettings_(p.settings || {}); break;
       case 'pbSaveMap': need('admin'); res = pbSaveMap_(p.maps || [], by); break;
@@ -163,7 +164,7 @@ function pbBest_(cmp) {
 }
 
 /* ---------------- the price card ---------------- */
-function pbPrice_(key, city, cost) {
+function pbPrice_(key, city, cost, floor) {
   key = String(key || '').trim().toLowerCase();
   if (!key) throw new Error('No machine');
   const cat = pbCat_(), entry = cat[key] || null, rules = pbRules_(), rule = pbRuleFor_(rules, entry && entry.category);
@@ -190,6 +191,7 @@ function pbPrice_(key, city, cost) {
       : status === 'fresh' ? 'Based on a ' + best.days + '-day-old rate' + (city ? ', delivered to ' + city : '') + '.'
       : status === 'check' ? 'The rate is ' + best.days + ' days old or past its validity. Get it confirmed before quoting.'
       : 'The rate is ' + best.days + ' days old. Do not quote until it is updated.' };
+  if (!floor) { delete out.lowest; out.floorHidden = true; }
   if (cost) {
     const unit = units.filter(u => u.here && u.cost).sort((a, b) => b.days - a.days)[0] || null;
     Object.assign(out, { markup: rule.markup, minMargin: rule.minMargin, cost: best ? best.landed : 0, costFrom: best ? best.supplier : '', costApprox: best ? best.approx : false,
@@ -305,11 +307,12 @@ function pbDecide_(ids, ok, patch, by) {
   return { done: n };
 }
 function pbDeleteRate_(id) { const r = rows_(PB_RATES, PB_RATE_COLS).find(x => String(x.id) === id); if (r) ss_().getSheetByName(PB_RATES).deleteRow(r._row); return {}; }
-function pbRequest_(key, model, city, by) {
+function pbRequest_(key, model, city, by, kind, note) {
   if (!key) throw new Error('No machine');
-  const open = rows_(PB_REQ, PB_REQ_COLS).find(r => r.status === 'open' && String(r.key) === key);
-  if (open) return { already: true };
-  ss_().getSheetByName(PB_REQ).appendRow(['q' + Date.now().toString(36), key, model.slice(0, 120), city.slice(0, 40), by, Date.now(), 'open']);
+  const better = kind === 'price';
+  const open = rows_(PB_REQ, PB_REQ_COLS).find(r => r.status === 'open' && String(r.key) === key && String(r.by) === by && (String(r.model).indexOf('Better price') === 0) === better);
+  if (open && !better) return { already: true };
+  ss_().getSheetByName(PB_REQ).appendRow(['q' + Date.now().toString(36), key, ((better ? 'Better price: ' : '') + model + (note ? ' · ' + note : '')).slice(0, 200), city.slice(0, 40), by, Date.now(), 'open']);
   return { asked: true };
 }
 function pbCloseRequest_(id) { const r = rows_(PB_REQ, PB_REQ_COLS).find(x => String(x.id) === id); if (r) ss_().getSheetByName(PB_REQ).getRange(r._row, PB_REQ_COLS.indexOf('status') + 1).setValue('done'); return {}; }

@@ -120,7 +120,7 @@ App: **https://pathakh8.github.io/tlp-sales-app/prices/** (same sign-in as the s
 **How it works**
 - **Add rate:** paste a WhatsApp message, email or quotation, or add screenshots. AI reads the rate, GST, freight, validity and matches the machine to your model. Staff rates wait for admin approval; admin rates are saved directly.
 - **Share from WhatsApp (Android):** open the Price Book in Chrome → menu → *Add to Home screen*. Then in WhatsApp long-press the supplier's message → Share → *Price Book*.
-- **Price:** pick a machine and the city. Everyone sees **Quote at**, **Lowest**, freshness and stock. Admins and "sees buy prices" users also see every supplier, landed cost, stock-unit cost and margin.
+- **Price:** pick a machine and the city. Salespeople see **Quote at**, freshness and stock, and can ask for approval of a lower price. Branch in-charges also see **Lowest** (floor price). Admins and "sees buy prices" users also see every supplier, landed cost, stock-unit cost and margin.
 - **Sales app:** the product window shows the same Price Book card for the showroom you quote from.
 - **Fresh / Check rate / Don't quote:** under 90 days = fresh; 90–180 days or past validity = check; over 180 days = don't quote.
 - **Landed cost** = rate without GST + freight to that city. If the supplier gave freight to another city, the **freight table** (Settings) is used; otherwise it is marked "approx."

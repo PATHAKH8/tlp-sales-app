@@ -8645,11 +8645,12 @@ async function tlpPriceCard(p) {
     const tone = { fresh: 'bg-emerald-100 text-emerald-800', check: 'bg-amber-100 text-amber-800', old: 'bg-red-100 text-red-800', none: 'bg-slate-200 text-slate-700' }[d.status] || '';
     let h = `<div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
         <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-widest text-slate-500">PRICE BOOK · FOR ${e(String(city).toUpperCase())}</span><span class="text-[10px] font-black rounded-full px-2 py-0.5 ${tone}">${e(d.statusText)}</span></div>`;
-    if (d.status !== 'none') h += `<div class="grid grid-cols-2 gap-2 ${d.status === 'old' ? 'opacity-60' : ''}">
+    if (d.status !== 'none') h += `<div class="grid ${d.lowest ? 'grid-cols-2' : 'grid-cols-1'} gap-2 ${d.status === 'old' ? 'opacity-60' : ''}">
             <div class="rounded-lg bg-blue-800 text-white p-2.5"><div class="text-[10px] font-black">QUOTE AT</div><div class="text-lg font-extrabold">${rs(d.quote)}</div><div class="text-[10px]">+ GST</div></div>
-            <div class="rounded-lg border-2 border-red-600 p-2"><div class="text-[10px] font-black text-red-700">LOWEST</div><div class="text-lg font-extrabold text-slate-900">${rs(d.lowest)}</div><div class="text-[10px] text-slate-500">below needs approval</div></div></div>`;
+            ${d.lowest ? `<div class="rounded-lg border-2 border-red-600 p-2"><div class="text-[10px] font-black text-red-700">LOWEST</div><div class="text-lg font-extrabold text-slate-900">${rs(d.lowest)}</div><div class="text-[10px] text-slate-500">below needs approval</div></div>` : ''}</div>`;
     h += `<p class="text-[11px] text-slate-600 leading-snug">${e(d.reason)}</p>
         <div class="flex justify-between text-[11px]"><span class="text-slate-500">Stock</span><span class="font-semibold text-slate-800">${d.stock.total ? (d.stock.here ? d.stock.here + ' in ' + e(city) : 'None in ' + e(city)) + (d.stock.total > d.stock.here ? ' · ' + e(d.stock.text) : '') : 'Not in stock'}</span></div>`;
+    if (d.floorHidden && d.status !== 'none' && d.status !== 'old') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" data-kind="price" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Customer wants a lower price? Ask for approval</button>`;
     if (d.status !== 'fresh') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Ask for a fresh rate</button>`;
     if (d.suppliers && d.status !== 'none') {
         const best = d.suppliers[0] || {};
@@ -8662,11 +8663,13 @@ async function tlpPriceCard(p) {
     box.innerHTML = h + '</div>';
 }
 async function tlpAskRate(btn) {
-    const key = btn.dataset.k, model = btn.dataset.m, city = btn.dataset.c;
+    const key = btn.dataset.k, model = btn.dataset.m, city = btn.dataset.c, kind = btn.dataset.kind || 'rate';
+    let note = '';
+    if (kind === 'price') { const v = prompt('What price does the customer want? (optional)', ''); if (v === null) return; note = v ? 'customer asks ₹' + v : ''; }
     try {
-        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pbRequest', session: localStorage.getItem('tlp_session_token') || '', key: key, model: model, city: city }) });
+        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pbRequest', session: localStorage.getItem('tlp_session_token') || '', key: key, model: model, city: city, kind: kind, note: note }) });
         const j = await r.json(); if (!j.ok) throw new Error(j.error);
-        btn.textContent = 'Asked. The price updates once it is approved.'; btn.disabled = true;
+        btn.textContent = kind === 'price' ? 'Sent for approval.' : 'Asked. The price updates once it is approved.'; btn.disabled = true;
     } catch (err) { showNotification('Could not ask: ' + err.message, 'error'); }
 }
 

@@ -159,12 +159,13 @@ function priceCard(p){
   if(p.err)return back+`<div class="err">${esc(p.err)}</div>`;
   const noRate=p.status==='none';
   let h=`${back}<div class="card" style="margin-top:10px"><div class="row"><div class="grow"><div style="font-size:19px;font-weight:800">${esc(p.model)}</div><div class="mute small">${esc(p.category)} · for ${esc(p.city)}</div></div>${pill(p.status)}</div>`;
-  if(!noRate)h+=`<div class="big"><div class="q" style="${p.status==='old'?'opacity:.55':''}"><div class="lbl">QUOTE AT</div><div class="num">${rs(p.quote)}</div><div class="small">+ GST</div></div>
-    <div class="l" style="${p.status==='old'?'opacity:.55':''}"><div class="lbl" style="color:var(--red2)">LOWEST</div><div class="num">${rs(p.lowest)}</div><div class="small mute">below needs approval</div></div></div>`;
+  if(!noRate)h+=`<div class="big" style="${p.lowest?'':'grid-template-columns:1fr'};${p.status==='old'?'opacity:.55':''}"><div class="q"><div class="lbl">QUOTE AT</div><div class="num">${rs(p.quote)}</div><div class="small">+ GST</div></div>
+    ${p.lowest?`<div class="l"><div class="lbl" style="color:var(--red2)">LOWEST</div><div class="num">${rs(p.lowest)}</div><div class="small mute">below needs approval</div></div>`:''}</div>`;
   h+=`<div class="${p.status==='fresh'?'mute':'note'}" style="font-size:14px;margin:6px 0 10px">${esc(p.reason)}</div>
   <div class="line"><span>Stock</span><span>${p.stock.total?`<b>${p.stock.here?p.stock.here+' in '+esc(p.city):'None in '+esc(p.city)}</b>${p.stock.total>p.stock.here?' · '+esc(p.stock.text):''}`:'Not in stock'}</span></div>
   ${p.validTill?`<div class="line"><span>Rate valid till</span><span>${esc(p.validTill)}</span></div>`:''}`;
   if(p.status!=='fresh')h+=`<button class="btn wide" style="margin-top:10px" onclick="askRate()">Ask for a fresh rate</button>`;
+  if(p.floorHidden&&!noRate&&p.status!=='old')h+=`<button class="btn wide" style="margin-top:10px" onclick="askBetter()">Customer wants a lower price? Ask for approval</button>`;
   h+=`</div>`;
   if(S.me.cost&&!noRate)h+=detailsCard(p);
   if(S.me.cost&&noRate)h+=`<div class="card"><p class="small mute">No buying rate for this machine yet.</p><button class="btn blue" onclick="go('add')">Add a rate</button></div>`;
@@ -186,6 +187,8 @@ function detailsCard(p){
   </div>`}
 function waLink(s,p){const t=`Namaste, please share your current rate for ${s.theirModel||p.model}, with GST, freight to ${p.city} and validity. — TL Pathak Group`;
   const ph=String(s.phone||'').replace(/\D/g,'');return 'https://wa.me/'+(ph?(ph.length===10?'91'+ph:ph):'')+'?text='+encodeURIComponent(t)}
+async function askBetter(){const v=prompt('What price does the customer want? (optional)','');if(v===null)return;
+  try{await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city,kind:'price',note:v?'customer asks ₹'+v:''},true);toast('Sent. You will hear back from your branch head or Hitesh.')}catch(e){toast(e.message)}}
 async function askRate(){try{const j=await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city},true);toast(j.res&&j.res.already?'Already asked. Hitesh will update it.':'Asked. You will see the new price once it is approved.')}catch(e){toast(e.message)}}
 
 /* ---------- ADD RATE ---------- */
@@ -281,7 +284,7 @@ function approveView(){const A=S.approve;if(!A)return '<div class="card">Loading
     ${r.validTill||r.accessories?`<div class="small mute">${esc([r.validTill&&'valid till '+r.validTill,r.accessories].filter(Boolean).join(' · '))}</div>`:''}
     ${r.proof?`<div class="small">${r.proof.split(' ').map((u,k)=>`<a href="${esc(u)}" target="_blank" rel="noopener">Proof ${k+1}</a>`).join(' ')}</div>`:''}
     <div class="row" style="margin-top:10px"><button class="btn main grow" onclick="decide(${i},true)">Approve</button><button class="btn warn" onclick="decide(${i},false)">Reject</button></div></div>`).join('')}
-  ${A.requests.length?`<h3>Sales team asked for a fresh rate</h3>${A.requests.map(q=>`<div class="card"><div class="row"><div class="grow"><b>${esc(q.model||q.key)}</b><div class="small mute">for ${esc(q.city)} · ${esc(q.by)}</div></div>
+  ${A.requests.length?`<h3>Requests from the sales team</h3>${A.requests.map(q=>`<div class="card"><div class="row"><div class="grow"><b>${esc(q.model||q.key)}</b><div class="small mute">for ${esc(q.city)} · ${esc(q.by)}</div></div>
     <button class="btn sm" onclick="openPrice('${esc(q.key)}')">Suppliers</button><button class="btn sm" onclick="closeReq('${esc(q.id)}')">Done</button></div></div>`).join('')}`:''}`}
 async function decide(i,ok){const r=S.approve.rates[i];if(ok&&!r.key)return toast('Pick the TL Pathak model first');
   try{await api('pbDecide',{ids:[r.id],ok,patch:r.newKey?{key:r.newKey}:null},true);toast(ok?'Approved':'Rejected');loadApprove()}catch(e){toast(e.message)}}
