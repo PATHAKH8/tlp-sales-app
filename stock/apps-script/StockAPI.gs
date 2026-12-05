@@ -81,6 +81,7 @@ function setup() {
     const tmp = upsertUser_({ email: OWNER_EMAIL, name: 'Hitesh Pathak', role: 'admin', active: true }, true);
     Logger.log('Admin account created: ' + OWNER_EMAIL + '   ONE-TIME password: ' + tmp + '   (you will set your own at first sign-in)');
   } else Logger.log('Setup done. Admin ' + OWNER_EMAIL + ' already exists (run resetAdminPassword() if you forgot the password).');
+  try { P.deleteProperty('PB_READY'); pbEnsure_(); } catch (e) {}   // Price Book tabs
   Logger.log('Add GEMINI_KEY in Project Settings → Script properties.');
 }
 function resetAdminPassword() {
@@ -144,6 +145,7 @@ function handle_(p, isPost) {
       const tmp = upsertUser_(u, a === 'resetPassword' || isNew);
       return out_({ ok: true, tempPassword: tmp || '', users: allUsers_().map(pub_) }, cb);
     }
+    if (String(a).slice(0, 2) === 'pb') return out_(pb_(a, p, me, isPost), cb);   // Price Book (PriceBook.gs)
     if (!isPost) {
       if (a === 'ver') { try { backupDaily_(false); } catch (e) {} return out_({ ok: true, ver: P.getProperty('VER') || '0' }, cb); }
       if (a === 'itemLog') { const it = toItem_(findItem_(String(p.id || ''))); if (br && String(it.locationId) !== br) throw new Error('Not at your branch');
@@ -723,7 +725,7 @@ function lows_(br) {
 }
 function alerts_() { try { return Object.assign({ emails: OWNER_EMAIL, low: true, monthly: true }, JSON.parse(P.getProperty('ALERTS') || '{}')); } catch (e) { return { emails: OWNER_EMAIL, low: true, monthly: true }; } }
 /* runs every morning (install once with installAutomations): backup, low-stock email, and on the 1st the monthly report */
-function dailyJob() { try { backupDaily_(false); } catch (e) {} sendReports_(false); }
+function dailyJob() { try { backupDaily_(false); } catch (e) {} sendReports_(false); try { pbDaily_(false); } catch (e) {} }
 function installAutomations() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyJob').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Kolkata').create();
