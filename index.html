@@ -10071,6 +10071,71 @@ async function qpPreview() {
 }
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal') && /^qp-(qty|rate|extras)$/.test(e.target.id || '')) qpUpdateTotals(); });
 
+
+// ================= SHARED PRODUCT CATEGORIES (kept by the Stock app) =================
+// Admins manage the category list in Stock Live → Configuration → Product categories. This app
+// shows those names and order on the category chips, and adds the machines created from the
+// stock app's Confirm screen to the catalog, so they can be quoted like any sheet product.
+let tlpShared = { cats: [], products: [], at: 0 };
+try { const o = JSON.parse(localStorage.getItem('tlp_shared_cats') || 'null'); if (o && o.cats) tlpShared = o; } catch (e) {}
+async function tlpLoadShared(force) {
+    if (!force && tlpShared.at && Date.now() - tlpShared.at < 300000) return;
+    if (!localStorage.getItem('tlp_session_token')) return;
+    try {
+        const d = await tlpStockGet('cats');
+        const before = JSON.stringify([tlpShared.cats, tlpShared.products]);
+        tlpShared = { cats: (d.cats || []).filter(c => c.status === 'approved'), products: (d.products || []).filter(x => x.status === 'approved'), at: Date.now() };
+        localStorage.setItem('tlp_shared_cats', JSON.stringify(tlpShared));
+        if (before !== JSON.stringify([tlpShared.cats, tlpShared.products])) {
+            if (typeof renderCatalog === 'function') renderCatalog();
+            if (typeof renderCategoryChips === 'function') renderCategoryChips();
+        }
+    } catch (e) {}
+}
+function tlpTopFor(raw) {
+    const n = String(raw || '').trim().toLowerCase();
+    return tlpShared.cats.find(c => !c.parent && (c.name.toLowerCase() === n || (c.aliases || []).some(a => a.toLowerCase() === n))) || null;
+}
+function tlpMergeStockProducts() {
+    if (!Array.isArray(products) || !tlpShared.products.length) return;
+    for (let i = products.length - 1; i >= 0; i--) if (products[i] && products[i].fromStockApp) products.splice(i, 1);
+    const have = new Set(products.map(p => tlpCatKey(p.category, p.name)));
+    tlpShared.products.forEach(x => {
+        if (!x.key || have.has(x.key)) return;
+        have.add(x.key);
+        products.push({
+            id: products.length + 1, name: x.name, category: x.category, subcategory: x.subcategory || 'General',
+            price: +x.price || 0, purchasePrice: 0, stock: 'In Stock', specs: x.specs || {}, imageUrl: x.photo || '',
+            links: { video: '', describedVideo: '', catalogPdf: '', userManual: '' }, importedFromFileId: 'stock-app', fromStockApp: true
+        });
+    });
+}
+(function () {
+    const _rc = renderCatalog;
+    renderCatalog = function () { try { tlpMergeStockProducts(); } catch (e) {} return _rc.apply(this, arguments); };
+    const _chips = renderCategoryChips;
+    renderCategoryChips = function () {
+        try { tlpMergeStockProducts(); } catch (e) {}
+        const r = _chips.apply(this, arguments);
+        try {
+            const box = document.getElementById('main-category-chips');
+            if (box && tlpShared.cats.length) {
+                const btns = [...box.querySelectorAll('button')];
+                const rank = b => { const raw = decodeURIComponent(((b.getAttribute('onclick') || '').match(/decodeURIComponent\('([^']*)'\)/) || [])[1] || ''); if (raw === 'All') return -1; const t = tlpTopFor(raw); return t ? t.sort : 99999; };
+                btns.forEach(b => {
+                    const raw = decodeURIComponent(((b.getAttribute('onclick') || '').match(/decodeURIComponent\('([^']*)'\)/) || [])[1] || '');
+                    const t = tlpTopFor(raw);
+                    if (t && t.name !== raw && b.firstChild && b.firstChild.nodeType === 3) { b.firstChild.nodeValue = t.name; b.title = raw; }
+                });
+                btns.sort((a, b) => rank(a) - rank(b)).forEach(b => box.appendChild(b));
+            }
+        } catch (e) {}
+        return r;
+    };
+    setTimeout(() => tlpLoadShared(false), 2500);
+    setInterval(() => tlpLoadShared(false), 300000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tlpLoadShared(false); });
+})();
 </script>
 </body>
 </html>
