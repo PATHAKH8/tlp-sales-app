@@ -714,8 +714,14 @@ function render(){
   if(ui.view==='buy'&&pl.active)return;
   const ae=document.activeElement;if(ae&&['askQ','bq'].includes(ae.id))return;
   if(ui.view==='stock'&&$('#list')){renderList();return}
+  if(typingNow()){_renderLater=true;return}   // a live update waits until the person leaves the box
   renderView();
 }
+let _renderLater=false;
+function typingNow(){const ae=document.activeElement;if(!ae)return false;const t=(ae.tagName||'').toLowerCase();
+  if(t==='textarea'||t==='select'||ae.isContentEditable)return true;
+  return t==='input'&&!['checkbox','radio','file','button','submit','range','color'].includes((ae.type||'').toLowerCase())}
+document.addEventListener('focusout',()=>{if(!_renderLater)return;setTimeout(()=>{if(_renderLater&&!typingNow()){_renderLater=false;if(MODE==='sheet')render()}},300)});
 function renderView(){
   tabsHTML();
   const v=$('#view');
@@ -2799,7 +2805,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
 QUEUEABLE.add('note');
 /* keep the old sheet "Sell" working from other places */
 setTimeout(()=>{try{buildOM()}catch(e){}},0);
-window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(['stock','home','item'].includes(ui.view))renderView()},200)});
+/* Redraw only when the layout really switches between phone and desktop. On phones the keyboard
+   opening shrinks the window: redrawing then replaced the box being typed in and closed the keyboard. */
+let _lastDesk=isDesk();
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{const d=isDesk();if(d===_lastDesk)return;_lastDesk=d;
+  if(typingNow())return;if(MODE==='sheet'&&['stock','home','item'].includes(ui.view))renderView()},250)});
 /* ================= SHARED PRODUCT CATEGORIES · CATALOGUE PRODUCTS · QUOTE DEMAND =================
    One list of categories (with subcategories) kept in the Quote Maker sheet and read by both apps.
    The stock app: picks category + subcategory, fills each category's spec template, creates
