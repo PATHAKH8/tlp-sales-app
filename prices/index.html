@@ -3,137 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d4f9c">
+<meta name="theme-color" content="#0A2E6B">
 <title>TL Pathak Price Book</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="../stock/icon-180.png"><link rel="apple-touch-icon" href="../stock/icon-180.png">
 <style>
-:root{--blue:#1d4f9c;--blue2:#e8eef8;--red:#c4161c;--red2:#a01217;--green:#1d7a46;--green2:#e3f5ea;--amber:#7a4700;--amber2:#fff4e0;--ink:#16202e;--mute:#5b6675;--line:#e2e6ec;--bg:#f4f6f9}
+:root{--blue:#0B5FAE;--blue-d:#0A2E6B;--blue-l:#EAF2FB;--red:#D9261C;--red-d:#A81A12;--red-l:#FDECEA;--ink:#1F2733;--ink2:#566070;--ink3:#8A93A0;--bg:#F3F4F7;--line:#E3E6EB;--ok:#1E8E3E;--ok-d:#16672D;--ok-l:#E5F4EA;--warn:#8A5300;--warn-l:#FFF3DE;--r:10px}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%;font-size:14px}
 a{color:var(--blue)}
 button,input,select,textarea{font:inherit;color:inherit}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d5dbe3;border-radius:10px;background:#fff;font-size:16px}
-textarea{min-height:110px;resize:vertical}
-label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--mute)}
-.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
-.brand{font-weight:800;font-size:17px;white-space:nowrap}.brand b{color:var(--red)}.brand span{color:var(--blue)}
-.top select{width:auto;max-width:48%;padding:8px 10px;font-size:14px;margin-left:auto}
-main{max-width:760px;margin:0 auto;padding:14px 14px 96px}
-.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
-.row{display:flex;gap:10px;align-items:center}.grow{flex:1;min-width:0}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid #d5dbe3;background:#fff;font-size:15px;cursor:pointer;text-decoration:none;color:var(--ink)}
-.btn.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
-.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
-.btn.warn{color:var(--red2);border-color:#e3a3a5}
-.btn.wide{width:100%}.btn.sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:10px}
-.btn[disabled]{opacity:.55}
-.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.big>div{border-radius:12px;padding:13px}
-.q{background:var(--blue);color:#fff}.l{border:2px solid var(--red)}
-.lbl{font-size:12px;font-weight:700;letter-spacing:.02em}
-.num{font-size:24px;font-weight:800;margin-top:2px}
-.small{font-size:12px}.mute{color:var(--mute)}
-.line{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}.line>span:first-child{color:var(--mute)}
-.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
-.p-fresh{background:var(--green2);color:#16603a}.p-check{background:var(--amber2);color:var(--amber)}.p-old,.p-none{background:#fde8e8;color:var(--red2)}
-.hit{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #eef1f5;padding:13px 4px;font-size:15px;cursor:pointer}
-.hit small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:6}
-nav.tabs button{flex:1;max-width:150px;border:0;background:none;padding:10px 4px 12px;font-size:12px;color:var(--mute);cursor:pointer;position:relative;min-height:56px}
-nav.tabs button.on{color:var(--blue);font-weight:700}
-nav.tabs svg{display:block;margin:0 auto 3px;width:22px;height:22px}
-.badge{position:absolute;top:6px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;font-weight:700}
-table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;color:var(--mute);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:9px 6px;border-bottom:1px solid #eef1f5;vertical-align:top}
-.scroll{overflow-x:auto}
-.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#16202e;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90%}
-.err{background:#fde8e8;color:var(--red2);padding:10px 12px;border-radius:10px;font-size:14px;margin:8px 0}
-.note{background:var(--blue2);padding:10px 12px;border-radius:10px;font-size:14px;margin:8px 0}
-.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
-.miss{border-color:#e3a3a5!important;background:#fff8f8}
-h2{font-size:18px;margin:4px 0 12px}h3{font-size:15px;margin:14px 0 8px}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:15;display:flex;align-items:flex-end;justify-content:center}
-.sheet>div{background:#fff;width:100%;max-width:640px;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid #CED4DD;border-radius:8px;background:#fff;font-size:15px}
+input:focus,select:focus,textarea:focus{outline:2px solid #9CC0EA;border-color:var(--blue)}
+textarea{min-height:120px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink2)}
 .sr{position:absolute;left:-9999px}
-.srow{display:grid;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eef1f5}.srow input,.srow select{padding:8px;font-size:15px;min-width:0}.srow .btn.sm{padding:0;min-height:38px}.srow.h{font-size:12px;color:var(--mute);font-weight:600;border:0;padding-bottom:0}
+/* top menu bar */
+.top{position:sticky;top:0;z-index:20;background:var(--blue-d);color:#fff;height:48px;display:flex;align-items:center;gap:4px;padding:0 10px}
+.top .apps{width:40px;height:40px;display:grid;place-items:center;border-radius:8px;color:#fff;text-decoration:none}
+.top .apps:hover,.menu button:hover,.menu button.on{background:rgba(255,255,255,.12)}
+.top .name{font-weight:700;font-size:16px;margin:0 10px 0 2px;white-space:nowrap}
+.menu{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.menu::-webkit-scrollbar{display:none}
+.menu button{background:none;border:0;color:#fff;padding:0 12px;height:48px;font-size:14px;cursor:pointer;white-space:nowrap;position:relative}
+.menu button.on{font-weight:700;box-shadow:inset 0 -3px 0 #fff}
+.badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:5px;font-weight:700;line-height:17px}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.top select{width:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);padding:6px 8px;font-size:13px}
+.top select option{color:var(--ink)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:700;font-size:13px}
+.menu2{display:none}
+@media(max-width:760px){.top .menu{display:none}.menu2{display:flex;position:sticky;top:48px;z-index:19;background:var(--blue-d);overflow-x:auto;scrollbar-width:none;padding:0 4px}.menu2 button{height:42px}.top .name{font-size:15px}}
+/* control panel */
+.cp{background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.crumb{font-size:17px;font-weight:700;display:flex;gap:6px;align-items:center;min-width:0}.crumb a{font-weight:500;text-decoration:none}.crumb .sep{color:var(--ink3)}
+.cp .search{flex:1 1 280px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid #CED4DD;border-radius:8px;padding:4px 8px;background:#fff;min-height:40px}
+.cp .search input{border:0;flex:1;min-width:120px;padding:5px;outline:0}
+.facet{display:inline-flex;align-items:center;gap:5px;background:var(--blue-l);border:1px solid #CFDDF0;border-radius:6px;padding:3px 8px;font-size:12.5px;white-space:nowrap}
+.facet button{border:0;background:none;padding:0 2px;cursor:pointer;color:var(--ink2)}
+.vsw{display:flex;border:1px solid #CED4DD;border-radius:8px;overflow:hidden;background:#fff}.vsw button{border:0;background:#fff;padding:0 10px;height:38px;cursor:pointer}.vsw button.on{background:var(--blue-l);color:var(--blue)}
+.dd{position:relative}.dd>div{position:absolute;right:0;top:44px;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:10px;min-width:220px}
+.dd h4{margin:4px 6px 6px;font-size:12px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.dd .opt{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer}.dd .opt:hover{background:var(--bg)}.dd .opt.on{color:var(--blue);font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.grid.stats{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}@media(max-width:640px){.grid.stats{grid-template-columns:1fr 1fr;gap:10px}.grid.stats .tile{padding:12px}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #CED4DD;background:#fff;font-size:14px;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.btn.warn{color:var(--red-d);border-color:#EBB0AC}
+.btn.wide{width:100%}.btn.sm{min-height:34px;padding:0 10px;font-size:13px}.btn[disabled]{opacity:.55}
+.lbl{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.num{font-size:24px;font-weight:800;margin-top:2px}
+.small{font-size:12.5px}.mute{color:var(--ink2)}
+.line{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.line>span:first-child{color:var(--ink2)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.p-fresh,.p-approved{background:var(--ok-l);color:var(--ok-d)}.p-check,.p-pending{background:var(--warn-l);color:var(--warn)}.p-old,.p-none,.p-rejected{background:var(--red-l);color:var(--red-d)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.big>div{border-radius:10px;padding:13px}.q{background:var(--blue);color:#fff}.l{border:2px solid var(--red)}
+.tile{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:left;cursor:pointer;display:block;width:100%}
+.tile:hover{border-color:#9CC0EA}
+.hit{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #EEF0F3;padding:12px 6px;font-size:15px;cursor:pointer}.hit:hover{background:var(--bg)}.hit small{display:block;color:var(--ink2);font-size:12px;margin-top:2px}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:var(--ink2);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#FAFBFC;font-weight:600}td{padding:9px 10px;border-bottom:1px solid #EEF0F3;vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:#F6F9FD}tr.grp td{background:#F1F3F6;font-weight:700;cursor:pointer}
+.scroll{overflow-x:auto}.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kan{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer}.kan:hover{border-color:#9CC0EA}
+.status{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}.status span{padding:7px 14px;background:#fff;color:var(--ink3);white-space:nowrap}.status span.on{background:var(--blue-l);color:var(--blue);font-weight:700}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.drop{border:2px dashed #B8C4D6;border-radius:12px;padding:22px;text-align:center;color:var(--ink2);background:#FAFBFD}.drop.over{border-color:var(--blue);background:var(--blue-l)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs .t{position:relative;width:70px;height:70px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;display:grid;place-items:center;font-size:12px;text-align:center}.thumbs img{width:100%;height:100%;object-fit:cover}.thumbs .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;line-height:1}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;white-space:nowrap;color:var(--ink2);border-bottom:3px solid transparent}.tabs button.on{color:var(--blue);border-color:var(--blue);font-weight:700}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2733;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;max-width:90%}
+.err{background:var(--red-l);color:var(--red-d);padding:10px 12px;border-radius:8px;margin:8px 0}
+.note{background:var(--blue-l);padding:10px 12px;border-radius:8px;margin:8px 0}
+.miss{border-color:#E3A3A5!important;background:#FFF8F8}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:flex;align-items:flex-end;justify-content:center}.sheet>div{background:#fff;width:100%;max-width:640px;max-height:85vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px}
+.srow{display:grid;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #EEF0F3}.srow input,.srow select{padding:7px 8px;min-width:0}.srow.h{font-size:12px;color:var(--ink2);font-weight:600;border:0;padding-bottom:0}
 .g4{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 40px}.g4b{grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(0,1fr) 40px}.g4c{grid-template-columns:minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,1.4fr) 40px}
+.rec{width:64px;height:64px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;font-weight:700}.rec.on{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.6}}
+@media(max-width:640px){.form,.two{grid-template-columns:1fr}main{padding:12px}.cp{padding:10px 12px}.hide-s{display:none}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-/* ================= TL Pathak Price Book =================
-   Uses the stock app's backend (same sign-in). Buying prices are only ever sent by the
-   server to admins and people with "sees buy prices"; this page just shows what it gets. */
+/* ================= TL Pathak Price Book (Odoo-style) =================
+   Uses the stock app's backend (same sign-in). Buying prices come from the server only to
+   admins and "sees buy prices" users; the floor price only to them and branch in-charges. */
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rs=n=>n?'₹'+Math.round(+n).toLocaleString('en-IN'):'—';
 const today=()=>new Date().toISOString().slice(0,10);
-const ST={fresh:'Fresh',check:'Check rate',old:"Don't quote",none:'No rate yet'};
-const pill=s=>`<span class="pill p-${esc(s)}">${esc(ST[s]||s)}</span>`;
+const CURS=['INR','USD','CNY','EUR','JPY','GBP','AED','TWD','KRW','SGD','CHF'];
+const SYM={INR:'₹',USD:'$',CNY:'¥',EUR:'€',JPY:'¥',GBP:'£'};
+const money=(n,c)=>!n?'—':(!c||c==='INR')?rs(n):(SYM[c]||c+' ')+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})+(SYM[c]?' '+c:'');
+const ST={fresh:'Fresh',check:'Check rate',old:"Don't quote",none:'No rate yet',pending:'To approve',approved:'Approved',rejected:'Rejected'};
+const pill=s=>s?`<span class="pill p-${esc(s)}">${esc(ST[s]||s)}</span>`:'';
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-const S={api:'',session:ls.get('tlp_sess')||ls.get('tlp_session_token'),me:null,locations:[],city:ls.get('pb_city'),cat:[],view:'price',
-  pending:0,price:null,q:'',add:null,approve:null,list:null,listQ:'',listF:'all',settings:null,tally:null,busy:false};
+const S={qty:1,suppliers:null,sup:null,api:'',session:ls.get('tlp_sess')||ls.get('tlp_session_token'),me:null,locations:[],city:ls.get('pb_city'),cat:[],view:'overview',sub:'',
+  pending:0,ov:null,price:null,q:'',add:null,approve:null,list:null,rates:null,rate:null,settings:null,tally:null,email:null,
+  rq:{q:'',f:[],g:'',v:innerWidth<700?'kanban':'list'},lq:{q:'',f:'all',g:'category'}};
 
 /* ---------- server ---------- */
 async function api(action,params,post){
   if(!S.api)throw new Error('No server address');
   let r;
-  if(post){r=await fetch(S.api,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,session:S.session,...params})})}
-  else{r=await fetch(S.api+'?'+new URLSearchParams({action,session:S.session,...(params||{})}),{redirect:'follow'})}
+  if(post)r=await fetch(S.api,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,session:S.session,...params})});
+  else r=await fetch(S.api+'?'+new URLSearchParams({action,session:S.session,...(params||{})}),{redirect:'follow'});
   const j=await r.json();
-  if(!j.ok){if(j.error==='SIGNED_OUT'){S.session='';ls.set('tlp_sess','');render();}throw new Error(j.error==='SIGNED_OUT'?'Please sign in again':j.error==='CHANGE_PASSWORD'?'Open the stock app once to set your password':(j.error||'Server error'))}
+  if(!j.ok){if(j.error==='SIGNED_OUT'){S.session='';ls.set('tlp_sess','');render()}throw new Error(j.error==='SIGNED_OUT'?'Please sign in again':j.error==='CHANGE_PASSWORD'?'Open the stock app once to set your password':(j.error||'Server error'))}
   return j;
 }
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
 async function boot(){
   try{S.api=ls.get('tlp_api');if(!S.api){const c=await fetch('../stock/config.json',{cache:'no-store'}).then(r=>r.json());S.api=c.apiUrl||''}}catch(e){}
   if(!S.session){render();return}
-  try{
-    const b=await api('pbBoot');S.me=b.data.me;S.locations=b.data.locations;S.pending=b.data.pending;
+  try{const b=await api('pbBoot');S.me=b.data.me;S.locations=b.data.locations;S.pending=b.data.pending;
     if(!S.city){const mine=S.locations.find(l=>l.id===S.me.location);S.city=(mine&&mine.city)||'Howrah'}
-    api('catalogue').then(j=>{S.cat=(j.data&&j.data.catalog)||[];if(S.view==='price')render()}).catch(()=>{});
+    api('catalogue').then(j=>{S.cat=(j.data&&j.data.catalog)||[];render()}).catch(()=>{});
   }catch(e){if(!S.session){render();return}S.bootErr=e.message}
-  const h=location.hash.slice(1);if(h)S.view=h.split('/')[0];
+  const h=location.hash.slice(1).split('/');if(h[0])S.view=h[0];
   await takeShared();
-  render();
+  go(S.view,true);
 }
 
 /* ---------- sign in ---------- */
-function loginView(){return `<main><div class="card" style="margin-top:30px"><h2>Sign in</h2><p class="mute small">Use the same email and password as the stock app and the sales app.</p>
+function loginView(){return `<div class="top"><span class="name">TL Pathak · Price Book</span></div><main style="max-width:420px"><div class="card" style="margin-top:30px"><h2>Sign in</h2><p class="mute small">Same email and password as the stock app and the sales app.</p>
 <form onsubmit="return doLogin(event)"><label class="f">Email<input id="le" type="email" autocomplete="username" value="${esc(ls.get('tlp_lastemail'))}" required></label><br>
-<label class="f">Password<input id="lp" type="password" autocomplete="current-password" required></label><br>
-<div id="lerr"></div><button class="btn blue wide">Sign in</button></form></div></main>`}
+<label class="f">Password<input id="lp" type="password" autocomplete="current-password" required></label><br><div id="lerr"></div><button class="btn pri wide">Sign in</button></form></div></main>`}
 async function doLogin(e){e.preventDefault();const em=$('#le').value.trim(),pw=$('#lp').value;$('#lerr').innerHTML='';
   try{const r=await fetch(S.api,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',email:em,password:pw})});const j=await r.json();
     if(!j.ok)throw new Error(j.error);S.session=j.session;ls.set('tlp_sess',j.session);ls.set('tlp_user',JSON.stringify(j.user));ls.set('tlp_lastemail',em);if(j.shared)ls.set('tlp_session_token',j.session);boot();
   }catch(err){$('#lerr').innerHTML=`<div class="err">${esc(err.message)}</div>`}return false}
 
 /* ---------- layout ---------- */
-const IC={price:'<path d="M3 12l9-9h8v8l-9 9z M15.5 8.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-add:'<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-approve:'<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
-list:'<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-settings:'<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'};
-function tabs(){const t=[['price','Price'],['add','Add rate']];if(S.me.admin)t.push(['approve','Approve']);if(S.me.cost)t.push(['list','All rates']);if(S.me.admin)t.push(['settings','Settings']);
-  return `<nav class="tabs" aria-label="Sections">${t.map(([k,n])=>`<button class="${S.view===k?'on':''}" onclick="go('${k}')" aria-current="${S.view===k?'page':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>${n}${k==='approve'&&S.pending?`<span class="badge">${S.pending}</span>`:''}</button>`).join('')}</nav>`}
+function menus(){const m=[['overview','Overview'],['price','Prices'],['add','New rate']];
+  if(S.me.cost)m.push(['rates','Rates']);if(S.me.admin)m.push(['approve','Approvals']);if(S.me.cost)m.push(['report','Reporting']);if(S.me.admin)m.push(['config','Configuration']);return m}
+function menuHtml(){return menus().map(([k,n])=>`<button class="${S.view===k||(k==='rates'&&S.view==='rate')?'on':''}" onclick="go('${k}')">${n}${k==='approve'&&S.pending?`<span class="badge">${S.pending}</span>`:''}</button>`).join('')}
 function topBar(){const cities=[...new Set(S.locations.map(l=>l.city).filter(Boolean))];if(S.city&&cities.indexOf(S.city)<0)cities.unshift(S.city);
-  return `<div class="top"><div class="brand"><b>TL</b> <span>PATHAK</span> <span class="mute" style="font-weight:500;font-size:14px">Price Book</span></div>
-  <label class="sr" for="city">Quote for city</label><select id="city" onchange="setCity(this.value)" title="Prices are worked out for delivery to this city">${cities.map(c=>`<option ${c===S.city?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`}
-function setCity(c){S.city=c;ls.set('pb_city',c);S.list=null;if(S.price)openPrice(S.price.key);else render()}
-function go(v){S.view=v;history.replaceState(null,'','#'+v);if(v==='approve')loadApprove();if(v==='list')loadList();if(v==='settings')loadSettings();render();window.scrollTo(0,0)}
-function render(){
-  const app=$('#app');
+  return `<div class="top"><a class="apps" href="../" title="TL Pathak apps" aria-label="All TL Pathak apps"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="7.5" y="1" width="5" height="5" rx="1"/><rect x="14" y="1" width="5" height="5" rx="1"/><rect x="1" y="7.5" width="5" height="5" rx="1"/><rect x="7.5" y="7.5" width="5" height="5" rx="1"/><rect x="14" y="7.5" width="5" height="5" rx="1"/><rect x="1" y="14" width="5" height="5" rx="1"/><rect x="7.5" y="14" width="5" height="5" rx="1"/><rect x="14" y="14" width="5" height="5" rx="1"/></svg></a>
+  <span class="name">Price Book</span><nav class="menu" aria-label="Menu">${menuHtml()}</nav>
+  <div class="right"><label class="sr" for="city">Prices for city</label><select id="city" onchange="setCity(this.value)" title="Landed cost and prices are worked out for delivery to this city">${cities.map(c=>`<option ${c===S.city?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <span class="avatar" title="${esc(S.me.name)}">${esc((S.me.name||'?').trim().charAt(0).toUpperCase())}</span></div></div>
+  <nav class="menu menu2" aria-label="Menu">${menuHtml()}</nav>`}
+function cp(crumbs,extra){return `<div class="cp"><div class="crumb">${crumbs}</div>${extra||''}</div>`}
+function setCity(c){S.city=c;ls.set('pb_city',c);S.list=null;S.ov=null;if(S.view==='price'&&S.price)openPrice(S.price.key);else go(S.view,true)}
+function go(v,quiet){S.view=v;history.replaceState(null,'','#'+v);
+  if(v==='overview')loadOverview();if(v==='approve')loadApprove();if(v==='report')loadList();if(v==='rates'&&!S.rates)loadRates();if(v==='config'){if(!S.settings)loadSettings();loadEmail();loadSuppliers()}
+  render();if(!quiet)window.scrollTo(0,0)}
+function render(){const app=$('#app');
   if(!S.session){app.innerHTML=loginView();return}
   if(!S.me){app.innerHTML=`<main><div class="card">${S.bootErr?`<div class="err">${esc(S.bootErr)}</div><button class="btn" onclick="location.reload()">Try again</button>`:'Loading…'}</div></main>`;return}
-  const V={price:priceView,add:addView,approve:approveView,list:listView,settings:settingsView}[S.view]||priceView;
-  app.innerHTML=topBar()+'<main>'+V()+'</main>'+tabs();
-  const f=$('#q');if(f&&S.view==='price'&&!S.price){f.focus();f.setSelectionRange(f.value.length,f.value.length)}
+  const V={overview:overviewView,price:priceView,add:addView,rates:ratesView,rate:rateForm,approve:approveView,report:reportView,config:configView}[S.view]||overviewView;
+  const ae=document.activeElement,id=ae&&ae.id,pos=ae&&ae.selectionStart;
+  app.innerHTML=topBar()+V();
+  if(id){const f=document.getElementById(id);if(f&&f.tagName==='INPUT'&&f.type!=='file'){f.focus();try{f.setSelectionRange(pos,pos)}catch(e){}}}
 }
 
-/* ---------- catalog search (shared by several screens) ---------- */
+/* ---------- catalogue search ---------- */
 const STOP={the:1,and:1,for:1,with:1,machine:1,machines:1,type:1,model:1};
 const words=s=>norm(String(s||'').replace(/(\d)([a-z])/gi,'$1 $2').replace(/([a-z])(\d)/gi,'$1 $2')).split(' ').filter(w=>w.length>1&&!STOP[w]);
 function findCat(q,n){const w=words(q);if(!w.length)return [];
@@ -141,105 +171,168 @@ function findCat(q,n){const w=words(q);if(!w.length)return [];
   .filter(x=>x.s>.3).sort((a,b)=>b.s-a.s).slice(0,n||12).map(x=>x.c)}
 const catName=k=>{const c=S.cat.find(x=>String(x.key).toLowerCase()===String(k).toLowerCase());return c?c.name:''};
 
-/* ---------- PRICE ---------- */
+/* ---------- OVERVIEW ---------- */
+async function loadOverview(){try{const j=await api('pbOverview');S.ov=j.data;if(S.me.admin)S.pending=(j.data.pending||0)+(j.data.requests||0)}catch(e){S.ov={err:e.message}}if(S.view==='overview')render()}
+function overviewView(){const o=S.ov||{};const T=(n,l,sub,tone,act)=>`<button class="tile" onclick="${act}"><div class="lbl" style="color:${tone}">${l}</div><div class="num">${n??'…'}</div><div class="small mute">${sub}</div></button>`;
+  let h=cp('Overview')+'<main>';
+  if(o.err)h+=`<div class="err">${esc(o.err)}</div>`;
+  h+=`<div class="grid stats" style="margin-bottom:14px">`;
+  if(S.me.admin){h+=T(o.pending,'To approve','new rates from the team and email','var(--warn)',"go('approve')")+T(o.requests,'Requests','fresh rate or lower price','var(--warn)',"go('approve')")+T(o.unmatched,'Names to match','Stock Live bills and price lists','var(--red-d)',"S.sub='match';go('config')")}
+  if(S.me.cost)h+=T(o.stale,'Rates getting old','of '+(o.models??'…')+' models','var(--red-d)',"S.lq.f='check';go('report')")+T(o.week,'Rates this week','added in the last 7 days','var(--blue)',"go('rates')");
+  if(!S.me.cost)h+=T(o.myRequests,'My open requests','waiting for an answer','var(--warn)',"");
+  h+=`</div><div class="card"><h2>Add a rate</h2><div class="grid">
+    <button class="tile" onclick="newAdd('paste')"><b>Paste a message</b><div class="small mute">WhatsApp, email text, or type what the supplier said</div></button>
+    <button class="tile" onclick="newAdd('files')"><b>Upload from computer</b><div class="small mute">Quotation PDF, price list Excel, screenshots</div></button>
+    <button class="tile" onclick="newAdd('voice')"><b>Speak it</b><div class="small mute">After a phone call, say the rate in Hindi, Bengali or English</div></button>
+    ${S.me.admin?`<button class="tile" onclick="S.sub='email';go('config')"><b>Email inbox</b><div class="small mute">${o.email&&o.email.on?'On · forward rates to '+esc(o.email.address):'Forward supplier emails to one address'}</div></button>`:''}
+  </div></div>`;
+  if(o.staleTop&&o.staleTop.length)h+=`<div class="card"><h2>Rates to reconfirm</h2>${o.staleTop.map(r=>`<button class="hit" onclick="openPrice('${esc(r.key)}')">${esc(r.model)} ${pill(r.status)}<small>${r.days} days old · best from ${esc(r.bestFrom)}</small></button>`).join('')}</div>`;
+  if(o.mine&&o.mine.length)h+=`<div class="card"><h2>Rates I added</h2>${o.mine.map(r=>`<div class="line"><span>${esc(r.model)}${r.supplier?' · '+esc(r.supplier):''} <span class="small mute">${esc(r.date)} · ${esc(r.source)}</span></span>${pill(r.status)}</div>`).join('')}</div>`;
+  return h+'</main>'}
+
+/* ---------- PRICES ---------- */
 function priceView(){
   if(S.price)return priceCard(S.price);
   const hits=findCat(S.q);
-  return `<label class="sr" for="q">Search machine</label><input id="q" placeholder="Search machine, e.g. bandsaw 250" value="${esc(S.q)}" oninput="S.q=this.value;renderHits()" autocomplete="off">
-  <div id="hits" class="card" style="padding:4px 12px;margin-top:10px;${hits.length?'':'display:none'}">${hitsHtml(hits)}</div>
-  ${!S.q?`<p class="mute small" style="margin-top:14px">Prices are for delivery to <b>${esc(S.city)}</b>. Change the city at the top.</p>`:''}
-  ${S.q&&!hits.length?`<p class="mute small" style="margin-top:14px">${S.cat.length?'No machine found. Try fewer words.':'Loading machines…'}</p>`:''}`}
+  return cp('Prices',`<div class="search"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="#8A93A0" stroke-width="2"/><path d="M13 13l5 5" stroke="#8A93A0" stroke-width="2"/></svg><label class="sr" for="q">Search machine</label><input id="q" placeholder="Search machine, e.g. bandsaw 250" value="${esc(S.q)}" oninput="S.q=this.value;renderHits()" autocomplete="off"></div>`)+
+  `<main style="max-width:760px"><div id="hits" class="card" style="padding:4px 12px;${hits.length?'':'display:none'}">${hitsHtml(hits)}</div>
+  ${!S.q?`<p class="mute">Search a machine to see its price for delivery to <b>${esc(S.city)}</b>. Change the city at the top.</p>`:''}
+  ${S.q&&!hits.length?`<p class="mute">${S.cat.length?'No machine found. Try fewer words.':'Loading machines…'}</p>`:''}</main>`}
 function hitsHtml(h){return h.map(c=>`<button class="hit" onclick="openPrice('${esc(c.key)}')">${esc(c.name)}<small>${esc(c.category)}${c.subcategory?' · '+esc(c.subcategory):''}</small></button>`).join('')}
 function renderHits(){const h=findCat(S.q),b=$('#hits');b.innerHTML=hitsHtml(h);b.style.display=h.length?'':'none'}
-async function openPrice(key){S.price={key,loading:true};S.view='price';render();
-  try{const j=await api('pbPrice',{key,city:S.city});S.price=j.data}catch(e){S.price={key,err:e.message}}render()}
+async function openPrice(key){S.price={key,loading:true};S.view='price';history.replaceState(null,'','#price');render();
+  try{const j=await api('pbPrice',{key,city:S.city,qty:S.qty||1});S.price=j.data}catch(e){S.price={key,err:e.message}}render()}
 function priceCard(p){
-  const back=`<button class="btn sm" onclick="S.price=null;render()" aria-label="Back to search">‹ Search</button>`;
-  if(p.loading)return back+`<div class="card" style="margin-top:10px">Working out the price…</div>`;
-  if(p.err)return back+`<div class="err">${esc(p.err)}</div>`;
+  const crumb=`<a href="#price" onclick="S.price=null;render();return false">Prices</a><span class="sep">/</span><span>${esc(p.model||'…')}</span>`;
+  const qty=`<label class="row small" style="gap:6px">Quantity<input type="number" min="1" value="${S.qty}" style="width:80px;padding:6px 8px" onchange="S.qty=Math.max(1,+this.value||1);openPrice('${esc(p.key)}')"></label>`;
+  if(p.loading)return cp(crumb,qty)+`<main><div class="card">Working out the price…</div></main>`;
+  if(p.err)return cp(crumb,qty)+`<main><div class="err">${esc(p.err)}</div></main>`;
   const noRate=p.status==='none';
-  let h=`${back}<div class="card" style="margin-top:10px"><div class="row"><div class="grow"><div style="font-size:19px;font-weight:800">${esc(p.model)}</div><div class="mute small">${esc(p.category)} · for ${esc(p.city)}</div></div>${pill(p.status)}</div>`;
-  if(!noRate)h+=`<div class="big" style="${p.lowest?'':'grid-template-columns:1fr'};${p.status==='old'?'opacity:.55':''}"><div class="q"><div class="lbl">QUOTE AT</div><div class="num">${rs(p.quote)}</div><div class="small">+ GST</div></div>
-    ${p.lowest?`<div class="l"><div class="lbl" style="color:var(--red2)">LOWEST</div><div class="num">${rs(p.lowest)}</div><div class="small mute">below needs approval</div></div>`:''}</div>`;
-  h+=`<div class="${p.status==='fresh'?'mute':'note'}" style="font-size:14px;margin:6px 0 10px">${esc(p.reason)}</div>
+  let h=`<div class="card"><div class="row"><div class="grow"><div style="font-size:19px;font-weight:800">${esc(p.model)}</div><div class="mute small">${esc(p.category)} · delivered to ${esc(p.city)}${p.qty>1?' · '+p.qty+' units':''}</div></div>${p.imported?'<span class="pill" style="background:#EEE9FB;color:#5B3FB8">Import</span> ':''}${pill(p.status)}</div>`;
+  if(!noRate)h+=`<div class="big" style="${p.lowest?'':'grid-template-columns:1fr'};${p.status==='old'?'opacity:.55':''}"><div class="q"><div class="lbl">Quote at${p.qty>1?' (each)':''}</div><div class="num">${rs(p.quote)}</div><div class="small">+ GST</div></div>
+    ${p.lowest?`<div class="l"><div class="lbl" style="color:var(--red-d)">Lowest</div><div class="num">${rs(p.lowest)}</div><div class="small mute">below needs approval</div></div>`:''}</div>`;
+  h+=`<div class="${p.status==='fresh'?'mute':'note'}" style="margin:6px 0 10px">${esc(p.reason)}</div>
+  ${p.delivery?`<div class="line"><span>Delivery</span><b>${esc(p.delivery)}</b></div>`:''}
   <div class="line"><span>Stock</span><span>${p.stock.total?`<b>${p.stock.here?p.stock.here+' in '+esc(p.city):'None in '+esc(p.city)}</b>${p.stock.total>p.stock.here?' · '+esc(p.stock.text):''}`:'Not in stock'}</span></div>
-  ${p.validTill?`<div class="line"><span>Rate valid till</span><span>${esc(p.validTill)}</span></div>`:''}`;
-  if(p.status!=='fresh')h+=`<button class="btn wide" style="margin-top:10px" onclick="askRate()">Ask for a fresh rate</button>`;
-  if(p.floorHidden&&!noRate&&p.status!=='old')h+=`<button class="btn wide" style="margin-top:10px" onclick="askBetter()">Customer wants a lower price? Ask for approval</button>`;
-  h+=`</div>`;
+  ${p.validTill?`<div class="line"><span>Rate valid till</span><span>${esc(p.validTill)}</span></div>`:''}
+  <div class="row wrap" style="margin-top:10px">${p.status!=='fresh'?`<button class="btn" onclick="askRate()">Ask for a fresh rate</button>`:''}${p.floorHidden&&!noRate&&p.status!=='old'?`<button class="btn" onclick="askBetter()">Customer wants a lower price? Ask for approval</button>`:''}</div></div>`;
   if(S.me.cost&&!noRate)h+=detailsCard(p);
-  if(S.me.cost&&noRate)h+=`<div class="card"><p class="small mute">No buying rate for this machine yet.</p><button class="btn blue" onclick="go('add')">Add a rate</button></div>`;
-  return h}
-function detailsCard(p){
-  const m=p.margin,u=p.unit;
-  return `<div class="card"><div class="row"><div class="grow" style="font-weight:800">Buying details</div><span class="mute small">only you${S.me.admin?'':' and admins'} see this</span></div>
-  ${u?`<div class="line"><span>This unit (${esc(u.location)} stock)</span><b>${rs(u.cost)}</b></div><div class="line"><span>Stock age</span><span style="${u.days>120?'color:var(--amber);font-weight:700':''}">${u.days} days${u.days>120?' · sell first':''}</span></div>`:''}
-  <div class="line"><span>Replacement cost${p.costApprox?' (freight approx.)':''}</span><b>${rs(p.cost)}</b></div>
-  ${m?`<div class="line" style="background:var(--green2);border-radius:10px;padding:9px 11px;margin:6px 0"><span style="color:#16603a;font-weight:700">Margin at quote price</span><b style="color:#16603a">${rs(m.amount)} · ${m.pct}%</b></div>`:''}
-  <div class="small mute">Markup ${p.markup}% · lowest ${p.minMargin}% over cost</div>
+  if(S.me.cost&&noRate)h+=`<div class="card"><p class="mute">No buying rate for this machine yet.</p><button class="btn pri" onclick="newAdd('paste')">Add a rate</button></div>`;
+  return cp(crumb,'<span class="grow"></span>'+qty)+`<main style="max-width:900px">${h}</main>`}
+function detailsCard(p){const m=p.margin,u=p.unit;
+  return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Buying details</h2><span class="small mute">${S.me.admin?'only you and "Purchase rates" users':'supplier names shown as codes'}</span></div>
+  <div class="two" style="margin-top:8px"><div>
+  ${u?`<div class="line"><span>This unit (${esc(u.location)} stock)</span><b>${rs(u.cost)}</b></div><div class="line"><span>Stock age</span><span style="${u.days>120?'color:var(--warn);font-weight:700':''}">${u.days} days${u.days>120?' · sell first':''}</span></div>`:''}
+  <div class="line"><span>Replacement cost${p.costApprox?' (approx.)':''}</span><b>${rs(p.cost)}</b></div>
+  <div class="line"><span>Markup · lowest</span><span>${p.markup}% · ${p.minMargin}%</span></div></div>
+  <div>${m?`<div style="background:var(--ok-l);border-radius:10px;padding:12px"><div class="lbl" style="color:var(--ok-d)">Margin at quote price</div><div class="num" style="color:var(--ok-d)">${rs(m.amount)} · ${m.pct}%</div></div>`:''}</div></div>
+  ${p.accWarn?`<div class="note" style="background:var(--warn-l)">${esc(p.accWarn)}</div>`:''}
   <h3>All suppliers, delivered to ${esc(p.city)}</h3>
-  ${p.suppliers.map((s,i)=>`<div style="border-top:1px solid #eef1f5;padding:10px 0">
-    <div class="row"><div class="grow"><b>${esc(s.supplier||'Supplier')}</b>${s.city?` · <span class="mute">${esc(s.city)}</span>`:''}${i===0&&s.status==='fresh'?' <span class="pill p-fresh">Best</span>':''}</div><b>${rs(s.landed)}</b></div>
-    <div class="small mute">${esc(s.theirModel)} · ${rs(s.rate)} ${s.gstMode==='incl'?'incl.':'+'} GST · freight ${s.freight?rs(s.freight):'nil'}${s.approx?' (approx.)':''} · ${esc(s.source)} · ${s.days} days ${pill(s.status)}</div>
-    ${s.accessories||s.payTerms?`<div class="small mute">${esc([s.payTerms,s.accessories].filter(Boolean).join(' · '))}</div>`:''}
-    <div class="row" style="margin-top:6px;flex-wrap:wrap">${s.proof?s.proof.split(' ').map((u,k)=>`<a class="small" href="${esc(u)}" target="_blank" rel="noopener">Proof ${k+1}</a>`).join(' '):''}
-    <a class="btn sm" href="${waLink(s,p)}" target="_blank" rel="noopener">Ask ${esc((s.supplier||'').split(' ')[0])} on WhatsApp</a></div></div>`).join('')}
-  </div>`}
+  <div class="scroll"><table><thead><tr><th>Supplier</th><th>Their model</th><th>Price</th><th>Duty, freight, other</th><th>Landed</th><th>Delivery</th><th>Rate age</th><th></th></tr></thead><tbody>
+  ${p.suppliers.map((s,i)=>{const b=s.breakdown||{},imp=s.type==='Import';return `<tr><td><b>${esc(s.supplier||'Supplier')}</b>${i===0&&s.status==='fresh'?' <span class="pill p-fresh">Best</span>':''}<div class="small mute">${esc([s.city,s.country].filter(Boolean).join(', '))}${imp?' · Import':''}</div></td>
+    <td>${esc(s.theirModel)}${s.minQty>1?`<div class="small mute">from ${s.minQty} units</div>`:''}${s.payTerms||s.accessories?`<div class="small mute">${esc([s.payTerms,s.accessories].filter(Boolean).join(' · '))}</div>`:''}</td>
+    <td>${money(s.rate,s.currency)}<div class="small mute">${imp?esc(b.incoterm||'')+(b.fx?' · ₹'+b.fx+'/'+esc(s.currency):''):(s.gstMode==='incl'?'incl. ':'+ ')+s.gst+'% GST'}</div></td>
+    <td>${imp?`<details><summary class="small">${rs(s.landed-(b.value||0))}</summary><div class="small mute" style="line-height:1.6">Value ${rs(b.value)}<br>Sea freight ${rs(b.sea)}${(s.calcNotes||[]).some(n=>/sea/.test(n))?' (est.)':''}<br>Insurance ${rs(b.insurance)}<br>Duty ${b.bcdPct}% + SWS ${rs(b.duty)}${b.hsCode?' · HS '+esc(b.hsCode):''}<br>Clearing ${rs(b.clearing)}<br>Port to ${esc(p.city)} ${rs(b.inland)}${s.money?'<br>Cost of advance '+rs(s.money):''}</div></details>`
+      :`${s.freight?rs(s.freight):'freight nil'}${s.approx?' <span class="small mute">approx.</span>':''}${b.gstCost?'<div class="small mute">GST not claimable '+rs(b.gstCost)+'</div>':''}${s.money?'<div class="small mute">advance '+rs(s.money)+'</div>':''}`}
+      ${(s.calcNotes||[]).filter(n=>!/sea freight/.test(n)).map(n=>`<div class="small" style="color:var(--warn)">${esc(n)}</div>`).join('')}</td>
+    <td><b>${rs(s.landed)}</b></td><td>${s.leadDays?'~'+s.leadDays+' days':'—'}</td>
+    <td>${pill(s.status)}<div class="small mute">${s.days} days · ${esc(s.source)}</div>${s.proof?'<div>'+s.proof.split(' ').map((u,k)=>`<a class="small" href="${esc(u)}" target="_blank" rel="noopener">Proof ${k+1}</a>`).join(' ')+'</div>':''}</td>
+    <td>${S.me.admin?`<a class="btn sm" href="${waLink(s,p)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function waLink(s,p){const t=`Namaste, please share your current rate for ${s.theirModel||p.model}, with GST, freight to ${p.city} and validity. — TL Pathak Group`;
   const ph=String(s.phone||'').replace(/\D/g,'');return 'https://wa.me/'+(ph?(ph.length===10?'91'+ph:ph):'')+'?text='+encodeURIComponent(t)}
+async function askRate(){try{const j=await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city},true);toast(j.res&&j.res.already?'Already asked.':'Asked. The price updates once a new rate is approved.')}catch(e){toast(e.message)}}
 async function askBetter(){const v=prompt('What price does the customer want? (optional)','');if(v===null)return;
-  try{await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city,kind:'price',note:v?'customer asks ₹'+v:''},true);toast('Sent. You will hear back from your branch head or Hitesh.')}catch(e){toast(e.message)}}
-async function askRate(){try{const j=await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city},true);toast(j.res&&j.res.already?'Already asked. Hitesh will update it.':'Asked. You will see the new price once it is approved.')}catch(e){toast(e.message)}}
+  try{await api('pbRequest',{key:S.price.key,model:S.price.model,city:S.city,kind:'price',note:v?'customer asks ₹'+v:''},true);toast('Sent for approval.')}catch(e){toast(e.message)}}
 
-/* ---------- ADD RATE ---------- */
-function newAdd(){return {text:'',images:[],source:'WhatsApp',busy:false,err:'',read:null}}
-function addView(){
-  const A=S.add=S.add||newAdd();
-  if(A.read)return addReview(A);
-  return `<h2>Add a rate</h2>
-  <div class="note small">Fastest: in WhatsApp, long-press the supplier's message → <b>Share</b> → <b>TL Pathak Price Book</b>. Install this page on your phone first (browser menu → Add to Home screen).</div>
-  <div class="card"><label class="f">Where is it from?<select onchange="S.add.source=this.value">${['WhatsApp','Email','Quotation','Price list','Phone call','Other'].map(s=>`<option ${s===A.source?'selected':''}>${s}</option>`).join('')}</select></label><br>
-  <label class="f">Paste the message, or type what the supplier said<textarea id="atext" placeholder="e.g. Rate for 250 semi auto bandsaw HBS-250SA 1,72,000 + GST, freight 14,400 to Howrah, valid till 31 Dec" oninput="S.add.text=this.value">${esc(A.text)}</textarea></label>
-  <div style="margin:12px 0"><div class="thumbs">${A.images.map((d,i)=>`<button class="btn sm" style="padding:0;border:0" onclick="S.add.images.splice(${i},1);render()" aria-label="Remove photo ${i+1}"><img src="${d}" alt=""></button>`).join('')}</div>
-  <label class="btn" style="margin-top:8px">+ Screenshot, photo or PDF page<input type="file" accept="image/*" multiple class="sr" onchange="addImgs(this.files)"></label></div>
+/* ---------- NEW RATE: paste, upload from computer, voice ---------- */
+function newAdd(mode){S.add={mode:mode||'paste',text:'',files:[],source:mode==='files'?'Quotation':mode==='voice'?'Phone call':'WhatsApp',busy:false,err:'',read:null,rec:null};go('add')}
+function addView(){const A=S.add=S.add||{mode:'paste',text:'',files:[],source:'WhatsApp',busy:false,err:'',read:null};
+  const crumb='New rate'+(A.read?'<span class="sep">/</span><span>Check and save</span>':'');
+  if(A.read)return cp(crumb)+'<main style="max-width:900px">'+addReview(A)+'</main>';
+  const tab=(k,n)=>`<button class="${A.mode===k?'on':''}" onclick="S.add.mode='${k}';render()">${n}</button>`;
+  let body='';
+  if(A.mode==='paste')body=`<label class="f">Paste the message, or type what the supplier said<textarea id="atext" placeholder="e.g. Rate for 250 semi auto bandsaw HBS-250SA 1,72,000 + GST, freight 14,400 to Howrah, valid till 31 Dec" oninput="S.add.text=this.value">${esc(A.text)}</textarea></label>
+    <p class="small mute">Tip: on a computer you can also paste a screenshot here with Ctrl+V. On an Android phone, share straight from WhatsApp (install this page first: browser menu → Add to Home screen).</p>`;
+  if(A.mode==='files')body=`<div class="drop" id="drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');addFiles(event.dataTransfer.files)">
+    <b>Drag files here</b><div class="small" style="margin:6px 0 12px">Quotation PDF · price list Excel or CSV · screenshots and photos · up to 8 files</div>
+    <label class="btn pri">Choose files<input type="file" multiple class="sr" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.csv,.txt,.eml" onchange="addFiles(this.files)"></label></div>
+    <label class="f" style="margin-top:12px">Anything to add? (optional)<input value="${esc(A.text)}" oninput="S.add.text=this.value" placeholder="e.g. freight to Cuttack 18,000"></label>`;
+  if(A.mode==='voice')body=`<div style="text-align:center;padding:10px 0"><button class="rec ${A.rec?'on':''}" onclick="toggleRec()" aria-label="${A.rec?'Stop recording':'Start recording'}">${A.rec?'Stop':'Speak'}</button>
+    <p class="small mute">Say the supplier, machine, rate, GST, freight and validity. Hindi, Bengali or English. Up to 90 seconds.</p></div>
+    <label class="f">What we heard (you can correct it)<textarea id="atext" oninput="S.add.text=this.value">${esc(A.text)}</textarea></label>`;
+  const thumbs=A.files.length?`<div class="thumbs" style="margin-top:12px">${A.files.map((f,i)=>`<div class="t">${f.type.startsWith('image/')?`<img src="${f.data}" alt="">`:`<span>${esc(f.kind)}<br><span class="small mute">${esc(f.name.slice(0,14))}</span></span>`}<button class="x" onclick="S.add.files.splice(${i},1);render()" aria-label="Remove ${esc(f.name)}">×</button></div>`).join('')}</div>`:'';
+  return cp(crumb)+`<main style="max-width:820px"><div class="card"><div class="tabs" role="tablist">${tab('paste','Paste or type')}${tab('files','Upload from computer')}${tab('voice','Speak it')}${S.me.admin?`<button onclick="S.sub='email';go('config')">Email inbox</button>`:''}</div>
+  ${body}${thumbs}
+  <div class="row wrap" style="margin-top:14px"><label class="f" style="flex:0 1 220px">Where is it from?<select onchange="S.add.source=this.value">${['WhatsApp','Email','Quotation','Price list','Phone call','Visit','Other'].map(s=>`<option ${s===A.source?'selected':''}>${s}</option>`).join('')}</select></label><span class="grow"></span>
+  <button class="btn" onclick="manualRate()">Type it in myself</button><button class="btn pri" ${A.busy?'disabled':''} onclick="readRate()">${A.busy?'Reading…':'Read it'}</button></div>
   ${A.err?`<div class="err">${esc(A.err)}</div>`:''}
-  <button class="btn blue wide" ${A.busy?'disabled':''} onclick="readRate()">${A.busy?'Reading…':'Read it'}</button>
-  <p class="small mute">AI reads the rate, GST, freight and validity, and matches the machine to your model. You check it before saving.</p></div>
-  <button class="btn wide" onclick="manualRate()">Type it in myself</button>`}
-async function addImgs(files){for(const f of [...files].slice(0,6)){if(!/^image\//.test(f.type))continue;S.add.images.push(await shrink(f))}render()}
+  <p class="small mute">AI reads the rate, GST, freight and validity, and matches each machine to your model. You check everything before saving.</p></div></main>`}
+async function addFiles(list){const A=S.add;for(const f of [...list]){if(A.files.length>=8)break;
+  try{if(/^image\//.test(f.type))A.files.push({name:f.name,type:'image/jpeg',kind:'Picture',data:await shrink(f)});
+    else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>7e6){toast(f.name+' is too big (over 7 MB)');continue}A.files.push({name:f.name,type:'application/pdf',kind:'PDF',data:await asDataUrl(f,'application/pdf')})}
+    else if(/\.(xlsx|xls|csv)$/i.test(f.name)){await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let t='';wb.SheetNames.slice(0,3).forEach(n=>{t+='\n--- '+n+' ---\n'+XLSX.utils.sheet_to_csv(wb.Sheets[n]).split('\n').filter(l=>l.replace(/,/g,'').trim()).slice(0,400).join('\n')});A.files.push({name:f.name,type:'text/sheet',kind:'Excel',text:t.slice(0,18000)})}
+    else if(/\.(txt|eml)$/i.test(f.name)||/^text\//.test(f.type)){A.files.push({name:f.name,type:'text/plain',kind:'Text',text:(await f.text()).slice(0,15000)})}
+    else toast(f.name+': this kind of file cannot be read');
+  }catch(e){toast(f.name+': '+e.message)}}render()}
+function asDataUrl(f,type){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).replace(/^data:[^;]*;/,'data:'+type+';'));r.onerror=()=>no(new Error('Could not read the file'));r.readAsDataURL(f)})}
 function shrink(file){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))};im.onerror=()=>ok(r.result);im.src=r.result};r.readAsDataURL(file)})}
-async function readRate(){const A=S.add;A.err='';if(!A.text.trim()&&!A.images.length){A.err='Paste the message or add a screenshot first.';return render()}
+document.addEventListener('paste',async e=>{if(S.view!=='add'||!S.add||S.add.read)return;const items=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.type.startsWith('image/'));if(!items.length)return;e.preventDefault();await addFiles(items.map(i=>i.getAsFile()).filter(Boolean));toast('Screenshot added')});
+async function toggleRec(){const A=S.add;
+  if(A.rec){A.rec.stop();return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(st),ch=[];A.rec=mr;mr.ondataavailable=e=>ch.push(e.data);
+    mr.onstop=async()=>{st.getTracks().forEach(t=>t.stop());A.rec=null;A.busy=true;render();
+      try{const b=new Blob(ch,{type:mr.mimeType||'audio/webm'});const d=await asDataUrl(b,(mr.mimeType||'audio/webm').split(';')[0]);const j=await api('transcribe',{audio:d},true);A.text=(A.text?A.text+'\n':'')+(j.text||'');if(!j.text)toast('No speech heard. Try again.')}catch(e){A.err=e.message}A.busy=false;render()};
+    mr.start();setTimeout(()=>{if(A.rec===mr)mr.stop()},90000);render()}catch(e){toast('Microphone not allowed: '+e.message)}}
+async function readRate(){const A=S.add;A.err='';
+  const extra=A.files.filter(f=>f.text).map(f=>'\n\n--- File: '+f.name+' ---\n'+f.text).join('');
+  const bin=A.files.filter(f=>f.data).map(f=>f.data);
+  if(!A.text.trim()&&!extra&&!bin.length){A.err='Paste the message, add a file or speak the rate first.';return render()}
   A.busy=true;render();
-  try{const j=await api('pbRead',{text:A.text,images:A.images},true);A.read=j.data;if(!A.read.items||!A.read.items.length)throw new Error('No price found in it. Check the message or type it in.');A.read.date=A.read.date||today()}
+  try{const j=await api('pbRead',{text:A.text+extra,images:bin},true);A.read=j.data;if(!A.read.items||!A.read.items.length)throw new Error('No price found. Check the message or type it in.');A.read.date=A.read.date||today()}
   catch(e){A.err=e.message;A.read=null}A.busy=false;render()}
-function manualRate(){S.add.read={supplier:'',supplierCity:'',date:today(),items:[{machine:'',theirModel:'',rate:0,gstMode:'extra',gst:18,freight:0,deliveredTo:S.city,validTill:'',payTerms:'',accessories:'',key:'',sure:'pick',suggestions:[]}],missing:[]};render()}
+function manualRate(){S.add.read={supplier:'',supplierCity:'',date:today(),items:[blankItem()],missing:[]};render()}
+function blankItem(){const k=S.add&&S.add.read&&S.add.read.known;return {machine:'',theirModel:'',rate:0,currency:(k&&k.currency)||'INR',incoterm:'',gstMode:'extra',gst:18,freight:0,seaFreight:0,deliveredTo:S.city,validTill:'',payTerms:'',accessories:'',minQty:1,leadDays:'',itc:'',key:'',sure:'pick',suggestions:[]}}
 function addReview(A){const R=A.read,miss=new Set((R.missing||[]).map(norm));
-  const fld=(i,k,lab,type)=>{const v=R.items[i][k];const bad=(k==='rate'&&!+v)||(miss.has(norm(k))&&!v);return `<label class="f">${lab}<input ${type?`type="${type}"`:''} class="${bad?'miss':''}" value="${esc(v??'')}" oninput="S.add.read.items[${i}]['${k}']=this.value"></label>`};
-  return `<h2>Check and save</h2>
-  <div class="card"><div class="two"><label class="f">Supplier<input class="${R.supplier?'':'miss'}" value="${esc(R.supplier)}" oninput="S.add.read.supplier=this.value"></label>
-  <label class="f">Supplier city<input value="${esc(R.supplierCity)}" oninput="S.add.read.supplierCity=this.value"></label>
+  return `<div class="card"><div class="form"><label class="f">Supplier<input class="${R.supplier?'':'miss'}" value="${esc(R.supplier)}" oninput="S.add.read.supplier=this.value"></label>
+  <label class="f">Supplier city or port<input value="${esc(R.supplierCity)}" oninput="S.add.read.supplierCity=this.value"></label>
+  <label class="f">Country<input value="${esc(R.country||'')}" placeholder="India" oninput="S.add.read.country=this.value"></label>
   <label class="f">Rate date<input type="date" value="${esc(R.date)}" oninput="S.add.read.date=this.value"></label>
-  <label class="f">Source<input value="${esc(A.source)}" oninput="S.add.source=this.value"></label></div></div>
-  ${R.items.map((it,i)=>`<div class="card">
-    <div class="row"><div class="grow lbl">MACHINE ${R.items.length>1?i+1:''}</div>${R.items.length>1?`<button class="btn sm warn" onclick="S.add.read.items.splice(${i},1);render()">Remove</button>`:''}</div>
-    ${it.machine?`<div class="small mute" style="margin:4px 0 8px">In the message: ${esc(it.machine)}</div>`:''}
-    ${modelPicker('add',i,it.key,it.keyName||catName(it.key),it.sure,it.suggestions)}
-    <div class="two" style="margin-top:10px">${fld(i,'theirModel',"Supplier's model")}${fld(i,'rate','Rate (₹ per machine)','number')}
-    <label class="f">GST<select onchange="S.add.read.items[${i}].gstMode=this.value"><option value="extra" ${it.gstMode!=='incl'?'selected':''}>${esc(it.gst||18)}% extra</option><option value="incl" ${it.gstMode==='incl'?'selected':''}>Included</option></select></label>
-    ${fld(i,'freight','Freight + packing (₹)','number')}${fld(i,'deliveredTo','Freight is to (city)')}${fld(i,'validTill','Valid till','date')}${fld(i,'payTerms','Payment terms')}${fld(i,'accessories','Accessories included')}</div>
-    ${landedLine(it)}</div>`).join('')}
+  <label class="f">Source<input value="${esc(A.source)}" oninput="S.add.source=this.value"></label></div>
+  ${R.known?`<div class="small mute" style="margin-top:8px">Known supplier ${esc(R.known.code||'')} · ${esc(R.known.type)} · ${esc(R.known.currency)}</div>`:''}
+  ${A.files.length?`<div class="small mute" style="margin-top:8px">${A.files.length} file${A.files.length>1?'s':''} will be kept as proof.</div>`:''}</div>
+  ${R.items.map((it,i)=>itemCard('add',i,it,miss,R.items.length)).join('')}
+  <button class="btn sm" style="margin-bottom:14px" onclick="S.add.read.items.push(blankItem());render()">+ Another machine or quantity price</button>
   ${A.err?`<div class="err">${esc(A.err)}</div>`:''}
-  <button class="btn main wide" ${A.busy?'disabled':''} onclick="saveRates()">${A.busy?'Saving…':S.me.admin?'Save rate'+(R.items.length>1?'s':''):'Send for approval'}</button>
-  <p class="small mute" style="text-align:center">${S.me.admin?'Saved straight into the price book.':'Hitesh approves it, then the price updates for everyone.'}</p>
-  <button class="btn wide" onclick="S.add=newAdd();render()">Start again</button>`}
-function landedLine(it){const r=+it.rate||0,g=+it.gst||18,b=it.gstMode==='incl'?r/(1+g/100):r,l=Math.round(b+(+it.freight||0));return r?`<div class="note" style="margin-top:10px">Landed cost <b>${rs(l)}</b>${it.deliveredTo?' at '+esc(it.deliveredTo):''} <span class="mute small">(without GST)</span></div>`:''}
+  <div class="row wrap"><button class="btn" onclick="S.add.read=null;render()">Back</button><span class="grow"></span><button class="btn ok" ${A.busy?'disabled':''} onclick="saveRates()">${A.busy?'Saving…':S.me.admin?'Save '+(R.items.length>1?R.items.length+' rates':'rate'):'Send for approval'}</button></div>
+  <p class="small mute" style="text-align:right">${S.me.admin?'Saved straight into the price book.':'Your admin approves it, then the price updates for everyone.'}</p>`}
+/* One machine's fields — used when adding (ctx 'add') */
+function itemCard(ctx,i,it,miss,n){const P=`S.add.read.items[${i}]`,imp=(it.currency||'INR')!=='INR';
+  const fld=(k,lab,type,ph)=>{const v=it[k];const bad=(k==='rate'&&!+v)||(miss&&miss.has(norm(k))&&!v);return `<label class="f">${lab}<input ${type?`type="${type}"`:''} class="${bad?'miss':''}" value="${esc(v??'')}" placeholder="${esc(ph||'')}" oninput="${P}['${k}']=this.value;${P}._calc=null"></label>`};
+  return `<div class="card"><div class="row"><div class="grow lbl mute">Machine ${n>1?i+1+' of '+n:''}</div>${n>1?`<button class="btn sm warn" onclick="S.add.read.items.splice(${i},1);render()">Remove</button>`:''}</div>
+    ${it.machine?`<div class="small mute" style="margin:4px 0 8px">In the message: ${esc(it.machine)}</div>`:''}
+    ${modelPicker(ctx,i,it.key,it.keyName||catName(it.key),it.sure,it.suggestions)}
+    <div class="form" style="margin-top:12px">${fld('theirModel',"Supplier's model")}
+    <div class="row" style="gap:8px;align-items:end"><label class="f" style="flex:0 0 96px">Currency<select onchange="${P}.currency=this.value;${P}._calc=null;render()">${CURS.map(c=>`<option ${c===(it.currency||'INR')?'selected':''}>${c}</option>`).join('')}</select></label><div class="grow">${fld('rate','Price per machine','number')}</div></div>
+    ${imp?`<label class="f">Price terms<select onchange="${P}.incoterm=this.value;${P}._calc=null;render()">${['FOB','EXW','FCA','CFR','CIF','DDP'].map(c=>`<option ${c===(it.incoterm||'FOB')?'selected':''}>${c}</option>`).join('')}</select></label>
+      ${fld('seaFreight','Sea freight per machine (₹)','number','blank = estimate')}${fld('clearing','Clearing + port charges (₹)','number','blank = your default')}${fld('inland','Port to branch freight (₹)','number','blank = freight table')}${fld('dutyPct','Basic duty % (blank = category)','number')}${fld('fxRate','Exchange rate ₹ (blank = today)','number')}`
+     :`<label class="f">GST<select onchange="${P}.gstMode=this.value;${P}._calc=null;render()"><option value="extra" ${it.gstMode!=='incl'?'selected':''}>${esc(it.gst||18)}% extra</option><option value="incl" ${it.gstMode==='incl'?'selected':''}>Included</option></select></label>
+      ${fld('freight','Freight + packing (₹)','number')}${fld('deliveredTo','Freight is to (city)')}
+      <label class="f">GST credit<select onchange="${P}.itc=this.value;${P}._calc=null;render()"><option value="" ${it.itc!=='no'?'selected':''}>Claimable (normal)</option><option value="no" ${it.itc==='no'?'selected':''}>Not claimable — add GST to cost</option></select></label>`}
+    ${fld('minQty','Price applies from quantity','number')}${fld('leadDays','Delivery days','number')}${fld('validTill','Valid till','date')}${fld('payTerms','Payment terms')}${fld('accessories','Accessories included')}</div>
+    ${landedLine(it,i)}</div>`}
+function landedLine(it,i){const r=+it.rate||0;if(!r)return '';
+  if((it.currency||'INR')==='INR'&&!it._calc){const g=+it.gst||18,b=it.gstMode==='incl'?r/(1+g/100):r,l=Math.round(b*(it.itc==='no'?1+g/100:1)+(+it.freight||0));return `<div class="note" style="margin-top:12px">Landed cost about <b>${rs(l)}</b>${it.deliveredTo?' at '+esc(it.deliveredTo):''} <span class="small mute">(without GST${it.itc==='no'?', GST added as not claimable':''}) · supplier settings like "no GST" apply when saved</span></div>`}
+  const c=it._calc;if(!c)return `<div class="note" style="margin-top:12px"><button class="btn sm pri" onclick="calcItem(${i})">Work out landed cost</button> <span class="small mute">price × exchange rate + sea freight, insurance, duty, clearing, freight to ${esc(S.city)}</span></div>`;
+  return `<div class="note" style="margin-top:12px">Landed at ${esc(S.city)} <b>${rs(c.landed)}</b>${c.foreign?` <span class="small mute">= value ${rs(c.value)} (₹${c.fx||'?'}/${esc(c.currency)}) + sea ${rs(c.sea)} + insurance ${rs(c.insurance)} + duty ${rs(c.duty)} + clearing ${rs(c.clearing)} + port to branch ${rs(c.inland)}${c.money?' + cost of advance '+rs(c.money):''}</span>`:''}
+  ${(c.calcNotes||[]).map(n=>`<div class="small" style="color:var(--warn)">${esc(n)}</div>`).join('')}</div>`}
+async function calcItem(i){const R=S.add.read,it=R.items[i];try{const j=await api('pbCalc',{rate:JSON.stringify({...it,supplier:R.supplier,supplierCity:R.supplierCity}),city:S.city});it._calc=j.data;render()}catch(e){toast(e.message)}}
 function modelPicker(ctx,i,key,name,sure,sug){
-  const lab=key?`<b>${esc(name||catName(key)||key)}</b> ${sure==='mapped'?'<span class="pill p-fresh">Known</span>':sure==='likely'?'<span class="pill p-check">Check</span>':''}`:'<span style="color:var(--red2);font-weight:700">Pick the TL Pathak model</span>';
-  return `<div class="row" style="background:var(--blue2);border-radius:10px;padding:10px 12px"><div class="grow">${lab}</div><button class="btn sm" onclick="pickModel('${ctx}',${i})">${key?'Change':'Pick'}</button></div>
-  ${!key&&sug&&sug.length?`<div class="row" style="flex-wrap:wrap;margin-top:6px">${sug.slice(0,3).map(s=>`<button class="btn sm" onclick="setModel('${ctx}',${i},'${esc(s.key)}')">${esc(s.name)}</button>`).join('')}</div>`:''}`}
+  const lab=key?`<b>${esc(name||catName(key)||key)}</b> ${sure==='mapped'?'<span class="pill p-fresh">Known</span>':sure==='likely'?'<span class="pill p-check">Check</span>':''}`:'<span style="color:var(--red-d);font-weight:700">Pick the TL Pathak model</span>';
+  return `<div class="row" style="background:var(--blue-l);border-radius:8px;padding:9px 12px"><div class="grow">${lab}</div><button class="btn sm" onclick="pickModel('${ctx}',${i})">${key?'Change':'Pick'}</button></div>
+  ${!key&&sug&&sug.length?`<div class="row wrap" style="margin-top:6px">${sug.slice(0,3).map(s=>`<button class="btn sm" onclick="setModel('${ctx}',${i},'${esc(s.key)}')">${esc(s.name)}</button>`).join('')}</div>`:''}`}
 function pickModel(ctx,i){const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
   d.innerHTML=`<div><div class="row"><h2 class="grow" style="margin:0">Pick the model</h2><button class="btn sm" onclick="this.closest('.sheet').remove()">Close</button></div>
-  <input id="pq" style="margin:12px 0" placeholder="Search your models" autocomplete="off"><div id="ph"></div>
+  <input id="pq" style="margin:12px 0" placeholder="Search your models" autocomplete="off" aria-label="Search your models"><div id="ph"></div>
   ${ctx==='tally'?`<button class="btn wide warn" style="margin-top:10px" onclick="setModel('${ctx}',${i},'skip');this.closest('.sheet').remove()">Not a machine — skip this name</button>`:''}</div>`;
   document.body.appendChild(d);const q=d.querySelector('#pq'),ph=d.querySelector('#ph');
   const show=()=>{ph.innerHTML=findCat(q.value,20).map(c=>`<button class="hit" data-k="${esc(c.key)}">${esc(c.name)}<small>${esc(c.category)}</small></button>`).join('')||'<p class="mute small">Type to search.</p>'};
@@ -247,94 +340,195 @@ function pickModel(ctx,i){const d=document.createElement('div');d.className='she
 function setModel(ctx,i,key){
   if(ctx==='add'){const it=S.add.read.items[i];it.key=key;it.keyName=catName(key);it.sure='mapped'}
   else if(ctx==='approve'){const r=S.approve.rates[i];r.key=key;r.model=catName(key);r.newKey=key}
+  else if(ctx==='rate'){S.rate.key=key;S.rate.model=catName(key);S.rate._patch.key=key}
   else if(ctx==='tally'){const n=S.tally.names[i];n.key=key;n.sure='mapped'}
   render()}
 async function saveRates(){const A=S.add,R=A.read;A.err='';
-  if(!R.supplier.trim()){A.err='Write the supplier name.';return render()}
-  if(R.items.some(it=>!+it.rate)){A.err='Every machine needs a rate.';return render()}
+  if(!String(R.supplier).trim()){A.err='Write the supplier name.';return render()}
+  if(R.items.some(it=>!+it.rate)){A.err='Every machine needs a price.';return render()}
   if(S.me.admin&&R.items.some(it=>!it.key)){A.err='Pick the TL Pathak model for each machine.';return render()}
   A.busy=true;render();
-  try{const rates=R.items.map(it=>({...it,supplier:R.supplier,supplierCity:R.supplierCity,date:R.date,source:A.source,raw:A.text.slice(0,500)}));
-    const j=await api('pbSave',{rates,images:A.images},true);
-    toast(j.res.pending?'Sent for approval':'Saved');S.add=newAdd();if(S.price)openPrice(S.price.key)}
-  catch(e){A.err=e.message}A.busy=false;render()}
-/* rates shared into the app from WhatsApp (see sw.js) */
+  try{const rates=R.items.map(it=>{const x={...it,supplier:R.supplier,supplierCity:R.supplierCity,country:R.country,date:R.date,source:A.source,raw:A.text.slice(0,500)};delete x._calc;delete x.suggestions;return x});
+    const j=await api('pbSave',{rates,images:A.files.filter(f=>f.data).map(f=>f.data)},true);
+    toast((j.res.saved?(j.res.pending?'Sent for approval':'Saved'):'Nothing new saved')+(j.res.duplicates?' · '+j.res.duplicates+' already in the price book, skipped':''));S.add=null;S.rates=null;go(S.me.cost?'rates':'overview')}
+  catch(e){A.err=e.message;A.busy=false;render()}}
 async function takeShared(){if(!/share=1/.test(location.search)||!('caches' in window))return;
   try{const c=await caches.open('pb-share');const t=await c.match('text');const n=+(await (await c.match('count')||new Response('0')).text());
-    S.add=newAdd();S.add.text=t?await t.text():'';
-    for(let i=0;i<n;i++){const r=await c.match('img'+i);if(r){const b=await r.blob();S.add.images.push(await shrink(new File([b],'s.jpg',{type:b.type||'image/jpeg'})))}}
+    S.add={mode:'paste',text:t?await t.text():'',files:[],source:'WhatsApp',busy:false,err:'',read:null};
+    for(let i=0;i<n;i++){const r=await c.match('img'+i);if(r){const b=await r.blob();if(b.type==='application/pdf')S.add.files.push({name:'shared.pdf',type:'application/pdf',kind:'PDF',data:await asDataUrl(b,'application/pdf')});else S.add.files.push({name:'shared.jpg',type:'image/jpeg',kind:'Picture',data:await shrink(new File([b],'s.jpg',{type:b.type||'image/jpeg'}))})}}
     await caches.delete('pb-share');S.view='add';history.replaceState(null,'',location.pathname+'#add');
-    if(S.add.text||S.add.images.length)setTimeout(readRate,50);
+    if(S.add.text||S.add.files.length)setTimeout(readRate,50);
   }catch(e){}}
 
-/* ---------- APPROVE ---------- */
-async function loadApprove(){try{const j=await api('pbPending');S.approve=j.data;S.pending=j.data.rates.length+j.data.requests.length}catch(e){S.approve={err:e.message}}render()}
-function approveView(){const A=S.approve;if(!A)return '<div class="card">Loading…</div>';if(A.err)return `<div class="err">${esc(A.err)}</div>`;
-  if(!A.rates.length&&!A.requests.length)return `<h2>Approve rates</h2><div class="card">Nothing waiting. 👍</div>`;
-  return `<h2>Approve rates · ${A.rates.length}</h2>
-  ${A.rates.length>1?`<button class="btn wide" style="margin-bottom:12px" onclick="approveAll()">Approve all that have a model (${A.rates.filter(r=>r.key).length})</button>`:''}
-  ${A.rates.map((r,i)=>`<div class="card">
+/* ---------- RATES (list / kanban / form) ---------- */
+async function loadRates(){try{const j=await api('pbRates');S.rates=j.data}catch(e){S.rates={err:e.message}}if(S.view==='rates'||S.view==='rate')render()}
+const FILTERS=[['import','Imported'],['india','Indian'],['pending','To approve'],['fresh','Fresh'],['check','Check rate'],['old',"Don't quote"],['rejected','Rejected'],['email','From email'],['whatsapp','From WhatsApp'],['tally','From Tally']];
+const GROUPS=[['','No grouping'],['supplier','Supplier'],['supplierType','India / Import'],['model','Model'],['category','Category'],['source','Source'],['status','Status']];
+function rateMatch(r,f){if(f==='import')return r.supplierType==='Import'||r.currency!=='INR';if(f==='india')return !(r.supplierType==='Import'||r.currency!=='INR');return f==='pending'||f==='rejected'?r.status===f:f==='fresh'||f==='check'||f==='old'?r.fresh===f:f==='email'?r.source==='Email':f==='whatsapp'?r.source==='WhatsApp':f==='tally'?r.source==='Tally':true}
+function ratesView(){const R=S.rates,Q=S.rq;
+  const facets=Q.f.map(f=>`<span class="facet">${esc((FILTERS.find(x=>x[0]===f)||[])[1])}<button onclick="S.rq.f=S.rq.f.filter(x=>x!=='${f}');render()" aria-label="Remove filter">×</button></span>`).join('')+(Q.g?`<span class="facet">Group: ${esc((GROUPS.find(x=>x[0]===Q.g)||[])[1])}<button onclick="S.rq.g='';render()" aria-label="Remove grouping">×</button></span>`:'');
+  const tools=`<div class="search">${facets}<label class="sr" for="rq">Search rates</label><input id="rq" placeholder="Search machine, supplier, model…" value="${esc(Q.q)}" oninput="S.rq.q=this.value;render()"></div>
+   <div class="dd"><button class="btn" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Filters ▾</button><div hidden><h4>Filters</h4>${FILTERS.map(([k,n])=>`<button class="opt ${Q.f.includes(k)?'on':''}" onclick="togF('${k}')">${n}</button>`).join('')}<h4>Group by</h4>${GROUPS.map(([k,n])=>`<button class="opt ${Q.g===k?'on':''}" onclick="S.rq.g='${k}';render()">${n}</button>`).join('')}</div></div>
+   <div class="vsw" role="group" aria-label="View"><button class="${Q.v==='list'?'on':''}" onclick="S.rq.v='list';render()" aria-label="List view">☰ List</button><button class="${Q.v==='kanban'?'on':''}" onclick="S.rq.v='kanban';render()" aria-label="Card view">▦ Cards</button></div>
+   <button class="btn pri" onclick="newAdd('paste')">New</button>`;
+  if(!R)return cp('Rates',tools)+'<main><div class="card">Loading…</div></main>';if(R.err)return cp('Rates',tools)+`<main><div class="err">${esc(R.err)}</div></main>`;
+  const q=norm(Q.q);let rows=R.filter(r=>(!q||norm([r.model,r.supplier,r.theirModel,r.category,r.source].join(' ')).indexOf(q)>=0)&&Q.f.every(f=>rateMatch(r,f)));
+  const key=r=>Q.g==='status'?(ST[r.status==='approved'?r.fresh:r.status]||r.status):(r[Q.g]||'—');
+  let body;
+  if(Q.v==='kanban'){body=`<div class="grid">${rows.slice(0,300).map(r=>`<div class="kan" onclick="openRate('${esc(r.id)}')" role="button" tabindex="0"><div class="row"><b class="grow">${esc(r.model||r.theirModel||'Pick model')}</b>${pill(r.status==='approved'?r.fresh:r.status)}</div>
+    <div class="small mute" style="margin:4px 0 8px">${esc(r.supplier)} · ${esc(r.theirModel)}</div><div class="row"><span class="grow"><b>${rs(r.landed)}</b> <span class="small mute">landed</span></span><span class="small mute">${esc(r.date)} · ${esc(r.source)}</span></div></div>`).join('')}</div>`}
+  else{const tr=r=>`<tr class="click" onclick="openRate('${esc(r.id)}')"><td>${esc(r.date)}</td><td><b>${esc(r.model||'—')}</b><div class="small mute">${esc(r.theirModel)}</div></td><td>${esc(r.supplier)}<div class="small mute">${esc(r.supplierCity)}</div></td><td>${money(r.rate,r.currency)}<div class="small mute">${r.currency!=='INR'?esc((r.calc||{}).incoterm||'')+' · import':(r.gstMode==='incl'?'incl.':'+')+' GST'}${r.minQty>1?' · from '+r.minQty:''}</div></td><td class="hide-s">${r.freight?rs(r.freight):'nil'}<div class="small mute">${esc(r.deliveredTo)}</div></td><td><b>${rs(r.landed)}</b></td><td class="hide-s">${esc(r.source)}</td><td>${pill(r.status==='approved'?r.fresh:r.status)}</td></tr>`;
+    let tb='';if(Q.g){const gs={};rows.forEach(r=>(gs[key(r)]=gs[key(r)]||[]).push(r));tb=Object.keys(gs).sort().map(g=>`<tr class="grp"><td colspan="8">${esc(g)} (${gs[g].length})</td></tr>`+gs[g].slice(0,200).map(tr).join('')).join('')}else tb=rows.slice(0,400).map(tr).join('');
+    body=`<div class="tbl scroll"><table><thead><tr><th>Date</th><th>Model</th><th>Supplier</th><th>Rate</th><th class="hide-s">Freight</th><th>Landed</th><th class="hide-s">Source</th><th>Status</th></tr></thead><tbody>${tb||'<tr><td colspan="8" class="mute">No rates match.</td></tr>'}</tbody></table></div>`}
+  return cp('Rates',tools)+`<main>${body}<p class="small mute">${rows.length} rate${rows.length===1?'':'s'}. Landed cost without GST, to the city the supplier's freight is for.</p></main>`}
+function togF(k){const f=S.rq.f;S.rq.f=f.includes(k)?f.filter(x=>x!==k):[...f,k];render()}
+function openRate(id){const r=(S.rates||[]).find(x=>x.id===id);if(!r)return;S.rate={...r,_patch:{}};S.view='rate';history.replaceState(null,'','#rate');render();window.scrollTo(0,0)}
+function rateForm(){const r=S.rate;if(!r)return ratesView();const A=S.me.admin;
+  const f=(k,lab,type)=>`<label class="f">${lab}<input ${type?`type="${type}"`:''} value="${esc(r._patch[k]??r[k]??'')}" ${A?'':'readonly'} oninput="S.rate._patch['${k}']=this.value"></label>`;
+  const st=r.status||'pending';
+  return cp(`<a href="#rates" onclick="go('rates');return false">Rates</a><span class="sep">/</span><span>${esc(r.model||r.theirModel)}</span>`,
+    A?`<span class="grow"></span>${Object.keys(r._patch).length?`<button class="btn pri" onclick="saveRate()">Save</button><button class="btn" onclick="S.rate._patch={};render()">Discard</button>`:''}`:'')+
+  `<main style="max-width:980px"><div class="row wrap" style="margin-bottom:12px">${A&&st!=='approved'?`<button class="btn ok" onclick="setStatus('approved')">Approve</button>`:''}${A&&st!=='rejected'?`<button class="btn warn" onclick="setStatus('rejected')">Reject</button>`:''}${A&&st!=='pending'?`<button class="btn" onclick="setStatus('pending')">Back to “to approve”</button>`:''}
+   <span class="grow"></span><div class="status" aria-label="Status"><span class="${st==='pending'?'on':''}">To approve</span><span class="${st==='approved'?'on':''}">Approved</span>${st==='rejected'?'<span class="on">Rejected</span>':''}</div></div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><div class="grow"><div style="font-size:20px;font-weight:800">${esc(r.model||'No model yet')}</div><div class="mute">${esc(r.supplier)} · ${esc(r.theirModel)}</div></div>${r.status==='approved'?pill(r.fresh):''}</div>
+  ${A?modelPicker('rate',0,r.key,r.model,'mapped',[]):''}
+  <div class="form" style="margin-top:14px">${f('supplier','Supplier')}${f('supplierCity','Supplier city')}${f('theirModel',"Supplier's model")}${f('date','Rate date','date')}
+   <label class="f">Currency<select ${A?'':'disabled'} onchange="S.rate._patch.currency=this.value;render()">${CURS.map(c=>`<option ${c===(r._patch.currency||r.currency||'INR')?'selected':''}>${c}</option>`).join('')}</select></label>${f('rate','Price per machine','number')}
+   ${(r._patch.currency||r.currency||'INR')!=='INR'?`<label class="f">Price terms<select ${A?'':'disabled'} onchange="S.rate._patch.incoterm=this.value;render()">${['FOB','EXW','FCA','CFR','CIF','DDP'].map(c=>`<option ${c===(r._patch.incoterm||r.incoterm||'FOB')?'selected':''}>${c}</option>`).join('')}</select></label>${f('seaFreight','Sea freight (₹)','number')}${f('clearing','Clearing + port (₹)','number')}${f('inland','Port to branch (₹)','number')}${f('dutyPct','Basic duty % (blank = category)','number')}${f('fxRate','Exchange rate ₹ (blank = today)','number')}`
+   :`<label class="f">GST<select ${A?'':'disabled'} onchange="S.rate._patch.gstMode=this.value;render()"><option value="extra" ${(r._patch.gstMode||r.gstMode)!=='incl'?'selected':''}>${r.gst}% extra</option><option value="incl" ${(r._patch.gstMode||r.gstMode)==='incl'?'selected':''}>Included</option></select></label>
+     ${f('freight','Freight + packing (₹)','number')}${f('deliveredTo','Freight is to (city)')}<label class="f">GST credit<select ${A?'':'disabled'} onchange="S.rate._patch.itc=this.value;render()"><option value="" ${(r._patch.itc??r.itc)!=='no'?'selected':''}>Claimable</option><option value="no" ${(r._patch.itc??r.itc)==='no'?'selected':''}>Not claimable</option></select></label>`}
+   ${f('minQty','Price applies from quantity','number')}${f('leadDays','Delivery days','number')}${f('validTill','Valid till','date')}${f('payTerms','Payment terms')}${f('accessories','Accessories included')}${f('source','Source')}</div>
+  ${(()=>{const c=r.calc||{};return `<div class="note" style="margin-top:14px">Landed cost <b>${rs(r.landed)}</b>${c.foreign?` at ${esc(r.deliveredTo||'the port city')} <span class="small mute">= value ${rs(c.value)} (₹${c.fx||'?'}/${esc(c.currency)}, ${esc(c.incoterm)}) + sea ${rs(c.sea)} + insurance ${rs(c.insurance)} + duty ${rs(c.duty)}${c.hsCode?' (HS '+esc(c.hsCode)+')':''} + clearing ${rs(c.clearing)} + inland ${rs(c.inland)}${c.money?' + cost of advance '+rs(c.money):''}</span>`:(r.deliveredTo?' at '+esc(r.deliveredTo):'')} <span class="small mute">(saved values)</span>
+   ${(c.calcNotes||[]).map(n=>`<div class="small" style="color:var(--warn)">${esc(n)}</div>`).join('')}</div>`})()}</div>
+  ${r.proof?`<div class="card"><h2>Proof</h2><div class="thumbs">${r.proof.split(' ').map((u,k)=>/\/view$/.test(u)?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">PDF ${k+1}</a>`:`<a class="t" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Proof ${k+1}"></a>`).join('')}</div></div>`:''}
+  <div class="card"><h2>History</h2><div class="line"><span>Added</span><span>${esc(r.by)} · ${r.createdAt?new Date(r.createdAt).toLocaleString('en-IN'):''}</span></div>${r.decidedBy?`<div class="line"><span>${st==='rejected'?'Rejected':'Approved'} by</span><span>${esc(r.decidedBy)}</span></div>`:''}${r.notes?`<div class="line"><span>Note</span><span>${esc(r.notes)}</span></div>`:''}
+  ${r.raw?`<details style="margin-top:8px"><summary class="small">Original message</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg);padding:10px;border-radius:8px">${esc(r.raw)}</pre></details>`:''}
+  ${A?`<button class="btn sm warn" style="margin-top:12px" onclick="delRate()">Delete this rate</button>`:''}</div></main>`}
+async function saveRate(){try{await api('pbUpdateRate',{id:S.rate.id,patch:S.rate._patch},true);toast('Saved');await loadRates();openRate(S.rate.id)}catch(e){toast(e.message)}}
+async function setStatus(s){if(s==='approved'&&!(S.rate._patch.key||S.rate.key))return toast('Pick the TL Pathak model first');
+  try{await api('pbUpdateRate',{id:S.rate.id,patch:{...S.rate._patch,status:s}},true);toast(ST[s]);S.pending=Math.max(0,S.pending-(s!=='pending'&&S.rate.status==='pending'?1:0));await loadRates();openRate(S.rate.id)}catch(e){toast(e.message)}}
+async function delRate(){if(!confirm('Delete this rate? This cannot be undone.'))return;try{await api('pbDeleteRate',{id:S.rate.id},true);toast('Deleted');S.rate=null;await loadRates();go('rates')}catch(e){toast(e.message)}}
+
+/* ---------- APPROVALS ---------- */
+async function loadApprove(){try{const j=await api('pbPending');S.approve=j.data;S.pending=j.data.rates.length+j.data.requests.length}catch(e){S.approve={err:e.message}}if(S.view==='approve')render()}
+function approveView(){const A=S.approve;const head=cp('Approvals',A&&A.rates&&A.rates.filter(r=>r.key).length>1?`<span class="grow"></span><button class="btn ok" onclick="approveAll()">Approve all with a model (${A.rates.filter(r=>r.key).length})</button>`:'');
+  if(!A)return head+'<main><div class="card">Loading…</div></main>';if(A.err)return head+`<main><div class="err">${esc(A.err)}</div></main>`;
+  if(!A.rates.length&&!A.requests.length)return head+`<main><div class="card">Nothing waiting. 👍</div></main>`;
+  return head+`<main><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${A.rates.map((r,i)=>`<div class="card" style="margin:0">
     <div class="row small mute"><span class="grow">${esc(r.source)} · from ${esc(r.by)}</span><span>${esc(r.date)}</span></div>
-    <div style="font-weight:700;margin:6px 0 2px">${esc(r.supplier)}${r.supplierCity?' · '+esc(r.supplierCity):''}</div>
-    <div class="small mute">${esc(r.theirModel)}</div>
+    <div style="font-weight:700;margin:6px 0 2px">${esc(r.supplier)}${r.supplierCity?' · '+esc(r.supplierCity):''}</div><div class="small mute">${esc(r.theirModel)}</div>
     <div style="margin:8px 0">${modelPicker('approve',i,r.key,r.model,r.key?'mapped':'pick',[])}</div>
-    <div style="font-size:15px">${rs(r.rate)} ${r.gstMode==='incl'?'incl.':'+'} GST · freight ${rs(r.freight)} → landed <b>${rs(r.landed)}</b>${r.deliveredTo?' at '+esc(r.deliveredTo):''}</div>
-    ${r.vsLast!=null?`<div class="small" style="color:${r.vsLast>0?'var(--red2)':'#16603a'}">${r.vsLast>0?'↑':'↓'} ${Math.abs(r.vsLast)}% vs this supplier's last rate</div>`:''}
-    ${r.vsBest?`<div class="small" style="color:${r.vsBest.diff>0?'var(--red2)':'#16603a'}">${r.vsBest.diff>0?rs(r.vsBest.diff)+' above':rs(-r.vsBest.diff)+' below'} ${esc(r.vsBest.supplier)}</div>`:''}
-    ${r.validTill||r.accessories?`<div class="small mute">${esc([r.validTill&&'valid till '+r.validTill,r.accessories].filter(Boolean).join(' · '))}</div>`:''}
+    <div>${r.currency&&r.currency!=='INR'?money(r.rate,r.currency)+' '+esc(r.incoterm||'FOB')+' · import':rs(r.rate)+' '+(r.gstMode==='incl'?'incl.':'+')+' GST · freight '+(r.freight?rs(r.freight):'nil')}${r.minQty>1?' · from '+r.minQty+' units':''} → landed <b>${rs(r.landed)}</b>${r.deliveredTo?' at '+esc(r.deliveredTo):''}</div>
+    ${r.vsLast!=null?`<div class="small" style="color:${r.vsLast>0?'var(--red-d)':'var(--ok-d)'}">${r.vsLast>0?'↑':'↓'} ${Math.abs(r.vsLast)}% vs this supplier's last rate</div>`:''}
+    ${r.vsBest?`<div class="small" style="color:${r.vsBest.diff>0?'var(--red-d)':'var(--ok-d)'}">${r.vsBest.diff>0?rs(r.vsBest.diff)+' above':rs(-r.vsBest.diff)+' below'} ${esc(r.vsBest.supplier)}</div>`:''}
     ${r.proof?`<div class="small">${r.proof.split(' ').map((u,k)=>`<a href="${esc(u)}" target="_blank" rel="noopener">Proof ${k+1}</a>`).join(' ')}</div>`:''}
-    <div class="row" style="margin-top:10px"><button class="btn main grow" onclick="decide(${i},true)">Approve</button><button class="btn warn" onclick="decide(${i},false)">Reject</button></div></div>`).join('')}
-  ${A.requests.length?`<h3>Requests from the sales team</h3>${A.requests.map(q=>`<div class="card"><div class="row"><div class="grow"><b>${esc(q.model||q.key)}</b><div class="small mute">for ${esc(q.city)} · ${esc(q.by)}</div></div>
-    <button class="btn sm" onclick="openPrice('${esc(q.key)}')">Suppliers</button><button class="btn sm" onclick="closeReq('${esc(q.id)}')">Done</button></div></div>`).join('')}`:''}`}
+    <div class="row" style="margin-top:10px"><button class="btn ok grow" onclick="decide(${i},true)">Approve</button><button class="btn warn" onclick="decide(${i},false)">Reject</button></div></div>`).join('')}</div>
+  ${A.requests.length?`<h3>Requests from the sales team</h3><div class="tbl"><table><tbody>${A.requests.map(q=>`<tr><td><b>${esc(q.model||q.key)}</b><div class="small mute">for ${esc(q.city)} · ${esc(q.by)}</div></td><td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="openPrice('${esc(q.key)}')">Suppliers</button> <button class="btn sm" onclick="closeReq('${esc(q.id)}')">Done</button></td></tr>`).join('')}</tbody></table></div>`:''}</main>`}
 async function decide(i,ok){const r=S.approve.rates[i];if(ok&&!r.key)return toast('Pick the TL Pathak model first');
-  try{await api('pbDecide',{ids:[r.id],ok,patch:r.newKey?{key:r.newKey}:null},true);toast(ok?'Approved':'Rejected');loadApprove()}catch(e){toast(e.message)}}
+  try{await api('pbDecide',{ids:[r.id],ok,patch:r.newKey?{key:r.newKey}:null},true);toast(ok?'Approved':'Rejected');S.rates=null;loadApprove()}catch(e){toast(e.message)}}
 async function approveAll(){const ids=S.approve.rates.filter(r=>r.key&&!r.newKey).map(r=>r.id);if(!ids.length)return;
-  try{await api('pbDecide',{ids,ok:true},true);toast(ids.length+' approved');loadApprove()}catch(e){toast(e.message)}}
+  try{await api('pbDecide',{ids,ok:true},true);toast(ids.length+' approved');S.rates=null;loadApprove()}catch(e){toast(e.message)}}
 async function closeReq(id){try{await api('pbCloseRequest',{id},true);loadApprove()}catch(e){toast(e.message)}}
 
-/* ---------- ALL RATES ---------- */
-async function loadList(){try{const j=await api('pbList',{city:S.city});S.list=j.data}catch(e){S.list={err:e.message}}render()}
-function listView(){const L=S.list;if(!L)return '<div class="card">Loading…</div>';if(L.err)return `<div class="err">${esc(L.err)}</div>`;
-  const q=norm(S.listQ),rows=L.rows.filter(r=>(!q||norm(r.model+' '+r.category+' '+r.bestFrom).indexOf(q)>=0)&&(S.listF==='all'||(S.listF==='check'?r.status!=='fresh':r.status===S.listF)));
-  return `<div class="row"><h2 class="grow">All buying rates</h2><button class="btn sm" onclick="csv()">Download</button></div>
-  <div class="two" style="margin-bottom:10px"><div class="card" style="margin:0;padding:12px"><div class="lbl mute">MODELS WITH RATES</div><div class="num">${L.totals.models}</div></div>
-  <div class="card" style="margin:0;padding:12px"><div class="lbl" style="color:var(--amber)">TO RECONFIRM</div><div class="num">${L.totals.check}</div></div></div>
-  <div class="row" style="margin-bottom:10px"><label class="sr" for="lq">Filter</label><input id="lq" class="grow" placeholder="Filter by machine or supplier" value="${esc(S.listQ)}" oninput="S.listQ=this.value;clearTimeout(window._lt);window._lt=setTimeout(()=>{render();const f=$('#lq');f.focus();f.setSelectionRange(f.value.length,f.value.length)},250)">
-  <label class="sr" for="lf">Status</label><select id="lf" style="width:auto" onchange="S.listF=this.value;render()">${[['all','All'],['fresh','Fresh'],['check','To reconfirm']].map(([k,n])=>`<option value="${k}" ${S.listF===k?'selected':''}>${n}</option>`).join('')}</select></div>
-  <div class="card scroll" style="padding:6px"><table><thead><tr><th>Machine</th><th>Best landed</th><th>From</th><th>Next best</th><th>Last bought</th><th>Quote at</th><th>Rate</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><a href="#price" onclick="openPrice('${esc(r.key)}');return false">${esc(r.model)}</a><div class="small mute">${esc(r.category)}</div></td><td><b>${rs(r.best)}</b></td><td>${esc(r.bestFrom)}</td><td>${r.next?rs(r.next)+'<div class="small mute">'+esc(r.nextFrom)+'</div>':'—'}</td><td>${r.lastBuy?rs(r.lastBuy)+'<div class="small mute">'+esc(r.lastBuyDate)+'</div>':'—'}</td><td>${rs(r.quote)}<div class="small mute">${r.markup}%</div></td><td>${pill(r.status)}<div class="small mute">${r.days} days</div></td></tr>`).join('')||'<tr><td colspan="7" class="mute">No rates yet.</td></tr>'}
-  </tbody></table></div><p class="small mute">Landed cost without GST, delivered to ${esc(S.city)}.</p>`}
+/* ---------- REPORTING ---------- */
+async function loadList(){try{const j=await api('pbList',{city:S.city});S.list=j.data}catch(e){S.list={err:e.message}}if(S.view==='report')render()}
+function reportView(){const L=S.list,Q=S.lq;
+  const tools=`<div class="search"><label class="sr" for="lq">Filter</label><input id="lq" placeholder="Filter by machine or supplier" value="${esc(Q.q)}" oninput="S.lq.q=this.value;render()"></div>
+  <label class="sr" for="lf">Status</label><select id="lf" style="width:auto" onchange="S.lq.f=this.value;render()">${[['all','All'],['fresh','Fresh'],['check','To reconfirm']].map(([k,n])=>`<option value="${k}" ${Q.f===k?'selected':''}>${n}</option>`).join('')}</select>
+  <label class="sr" for="lg">Group by</label><select id="lg" style="width:auto" onchange="S.lq.g=this.value;render()">${[['category','Group: Category'],['bestFrom','Group: Best supplier'],['','No grouping']].map(([k,n])=>`<option value="${k}" ${Q.g===k?'selected':''}>${n}</option>`).join('')}</select>
+  <button class="btn" onclick="csv()">Download</button>`;
+  if(!L)return cp('Reporting<span class="sep">/</span><span>Buying rates by machine</span>',tools)+'<main><div class="card">Loading…</div></main>';
+  if(L.err)return cp('Reporting',tools)+`<main><div class="err">${esc(L.err)}</div></main>`;
+  const q=norm(Q.q),rows=L.rows.filter(r=>(!q||norm(r.model+' '+r.category+' '+r.bestFrom).indexOf(q)>=0)&&(Q.f==='all'||(Q.f==='check'?r.status!=='fresh':r.status===Q.f)));
+  const tr=r=>`<tr class="click" onclick="openPrice('${esc(r.key)}')"><td><b>${esc(r.model)}</b><div class="small mute">${esc(r.category)}</div></td><td><b>${rs(r.best)}</b></td><td>${esc(r.bestFrom)}</td><td class="hide-s">${r.next?rs(r.next)+'<div class="small mute">'+esc(r.nextFrom)+'</div>':'—'}</td><td class="hide-s">${r.lastBuy?rs(r.lastBuy)+'<div class="small mute">'+esc(r.lastBuyDate)+'</div>':'—'}</td><td>${rs(r.quote)}<div class="small mute">${r.markup}%</div></td><td>${pill(r.status)}<div class="small mute">${r.days} days</div></td></tr>`;
+  let tb='';if(Q.g){const gs={};rows.forEach(r=>(gs[r[Q.g]||'—']=gs[r[Q.g]||'—']||[]).push(r));tb=Object.keys(gs).sort().map(g=>`<tr class="grp"><td colspan="7">${esc(g)} (${gs[g].length})</td></tr>`+gs[g].map(tr).join('')).join('')}else tb=rows.map(tr).join('');
+  return cp('Reporting<span class="sep">/</span><span>Buying rates by machine</span>',tools)+`<main>
+  <div class="grid" style="margin-bottom:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"><div class="card" style="margin:0"><div class="lbl mute">Models with rates</div><div class="num">${L.totals.models}</div></div><div class="card" style="margin:0"><div class="lbl" style="color:var(--warn)">To reconfirm</div><div class="num">${L.totals.check}</div></div></div>
+  <div class="tbl scroll"><table><thead><tr><th>Machine</th><th>Best landed</th><th>From</th><th class="hide-s">Next best</th><th class="hide-s">Last bought</th><th>Quote at</th><th>Rate</th></tr></thead><tbody>${tb||'<tr><td colspan="7" class="mute">No rates yet.</td></tr>'}</tbody></table></div>
+  <p class="small mute">Landed cost without GST, delivered to ${esc(S.city)}.</p></main>`}
 function csv(){const L=S.list;const h=['Machine','Category','Best landed','From','Next best','Next from','Last bought','Last bought date','Quote at','Markup %','Status','Rate age (days)'];
   const rows=L.rows.map(r=>[r.model,r.category,r.best,r.bestFrom,r.next,r.nextFrom,r.lastBuy,r.lastBuyDate,r.quote,r.markup,ST[r.status],r.days]);
   const t='﻿'+[h,...rows].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='TL-Pathak-buying-rates-'+today()+'.csv';a.click()}
 
-/* ---------- SETTINGS (markups, freight, suppliers, Tally) ---------- */
-async function loadSettings(){try{const j=await api('pbSettings');S.settings=j.data}catch(e){S.settings={err:e.message}}render()}
-function settingsView(){const s=S.settings;if(!s)return '<div class="card">Loading…</div>';if(s.err)return `<div class="err">${esc(s.err)}</div>`;
-  if(S.tally)return tallyView();
-  const inp=(arr,i,k,type,ph)=>`<input ${type?`type="${type}"`:''} value="${esc(s[arr][i][k]??'')}" placeholder="${esc(ph||'')}" aria-label="${esc(ph||k)}" oninput="S.settings.${arr}[${i}].${k}=this.value" style="padding:8px">`;
-  return `<h2>Settings</h2>
-  <div class="card"><h3 style="margin-top:0">Markup by category</h3><p class="small mute">Quote at = landed cost + markup. Lowest = landed cost + minimum margin.</p>
-  <div class="srow g4 h"><span>Category</span><span>Markup %</span><span>Minimum %</span><span></span></div>
-  ${s.rules.map((r,i)=>`<div class="srow g4"><span>${r.category==='Default'?'<b>Default</b>':`<select aria-label="Category" onchange="S.settings.rules[${i}].category=this.value">${s.categories.map(c=>`<option ${c===r.category?'selected':''}>${esc(c)}</option>`).join('')}${s.categories.indexOf(r.category)<0?`<option selected>${esc(r.category)}</option>`:''}</select>`}</span>${inp('rules',i,'markup','number','Markup %')}${inp('rules',i,'minMargin','number','Minimum %')}<span>${r.category==='Default'?'':`<button class="btn sm warn" onclick="S.settings.rules.splice(${i},1);render()" aria-label="Remove">✕</button>`}</span></div>`).join('')}
-  <button class="btn sm" style="margin-top:8px" onclick="S.settings.rules.push({category:S.settings.categories[0]||'',markup:20,minMargin:10});render()">+ Category</button></div>
-  <div class="card"><h3 style="margin-top:0">Freight table</h3><p class="small mute">Approximate freight per machine from a supplier's city to your branch. Used when a supplier gave freight to another city.</p>
-  <div class="srow g4b h"><span>From</span><span>To</span><span>₹</span><span></span></div>
-  ${s.freight.map((r,i)=>`<div class="srow g4b">${inp('freight',i,'fromCity','','From city')}<select aria-label="To city" onchange="S.settings.freight[${i}].toCity=this.value">${s.cities.map(c=>`<option ${c===r.toCity?'selected':''}>${esc(c)}</option>`).join('')}${r.toCity&&s.cities.indexOf(r.toCity)<0?`<option selected>${esc(r.toCity)}</option>`:''}</select>${inp('freight',i,'amount','number','Amount')}<button class="btn sm warn" onclick="S.settings.freight.splice(${i},1);render()" aria-label="Remove">✕</button></div>`).join('')}
-  <button class="btn sm" style="margin-top:8px" onclick="S.settings.freight.push({fromCity:'',toCity:S.settings.cities[0]||'',amount:''});render()">+ Route</button></div>
-  <div class="card"><h3 style="margin-top:0">Suppliers</h3><p class="small mute">The WhatsApp number is used for "Ask on WhatsApp". New suppliers are added here automatically.</p>
-  <div class="srow g4c h"><span>Name</span><span>City</span><span>WhatsApp</span><span></span></div>
-  ${s.suppliers.map((r,i)=>`<div class="srow g4c">${inp('suppliers',i,'name','','Name')}${inp('suppliers',i,'city','','City')}${inp('suppliers',i,'phone','tel','WhatsApp')}<button class="btn sm warn" onclick="S.settings.suppliers.splice(${i},1);render()" aria-label="Remove">✕</button></div>`).join('')}
-  <button class="btn sm" style="margin-top:8px" onclick="S.settings.suppliers.push({name:'',city:'',phone:''});render()">+ Supplier</button></div>
-  <button class="btn main wide" onclick="saveSettings()">Save settings</button>
-  <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Match Stock Live bills and price lists</h3><p class="small mute">Purchase bills and manufacturer price lists from the stock app count as rates once each name is tied to one of your models. Match once; new bills with the same name then flow in by themselves.</p>
-  <button class="btn blue" onclick="loadMatch()">Check names to match</button></div>
-  <div class="card"><h3 style="margin-top:0">Import purchases from Tally</h3><p class="small mute">In Tally: Display More Reports → Account Books → Purchase Register → show item details → Export as Excel. Then choose the file here.</p>
-  <label class="btn blue">Choose Excel file<input type="file" class="sr" accept=".xlsx,.xls,.csv" onchange="tallyFile(this.files[0])"></label></div>`}
-async function saveSettings(){try{await api('pbSaveSettings',{settings:{rules:S.settings.rules,freight:S.settings.freight,suppliers:S.settings.suppliers}},true);toast('Saved');S.list=null;loadSettings()}catch(e){toast(e.message)}}
-
-/* Tally: read the sheet in the browser, guess the columns, match names to models, then import */
+/* ---------- CONFIGURATION ---------- */
+async function loadSettings(){try{const j=await api('pbSettings');S.settings=Object.assign({rules:[],duty:[],freight:[],learned:[],categories:[],cities:[],general:{},fx:null,maps:[]},j.data)}catch(e){S.settings={err:e.message}}if(S.view==='config')render()}
+async function loadEmail(){try{const j=await api('pbEmailStatus');S.email=j.data}catch(e){S.email={err:e.message}}if(S.view==='config')render()}
+const CFG=[['suppliers','Suppliers'],['pricing','Markups'],['import','Import, duty and costs'],['freight','Freight table'],['match','Match Stock Live names'],['tally','Tally import'],['email','Email inbox']];
+async function loadSuppliers(){try{const j=await api('pbSuppliers');S.suppliers=j.data}catch(e){S.suppliers={err:e.message}}if(S.view==='config')render()}
+function configView(){const sub=S.sub||'suppliers';
+  const side=`<div class="tabs" role="tablist">${CFG.map(([k,n])=>`<button class="${sub===k?'on':''}" onclick="S.sub='${k}';S.tally=null;S.sup=null;render()">${n}</button>`).join('')}</div>`;
+  const s=S.settings;let b='';
+  if(sub==='email')b=emailView();
+  else if(sub==='suppliers')b=S.sup?supplierForm():supplierList();
+  else if(!s)b='<div class="card">Loading…</div>';else if(s.err)b=`<div class="err">${esc(s.err)}</div>`;
+  else if(sub==='match'||sub==='tally')b=S.tally?tallyView():sub==='match'?`<div class="card"><h2>Match Stock Live bills and price lists</h2><p class="mute">Purchase bills and manufacturer price lists from the stock app count as rates once each name is tied to one of your models. Match once; later bills with the same name flow in by themselves.</p><button class="btn pri" onclick="loadMatch()">Check names to match</button></div>`
+    :`<div class="card"><h2>Import purchases from Tally</h2><p class="mute">In Tally: Display More Reports → Account Books → Purchase Register → show item details → Export as Excel. Then choose the file here.</p><label class="btn pri">Choose Excel file<input type="file" class="sr" accept=".xlsx,.xls,.csv" onchange="tallyFile(this.files[0])"></label></div>`;
+  else{const inp=(arr,i,k,type,ph)=>`<input ${type?`type="${type}"`:''} value="${esc(s[arr][i][k]??'')}" placeholder="${esc(ph||'')}" aria-label="${esc(ph||k)}" oninput="S.settings.${arr}[${i}].${k}=this.value">`;
+    const catSel=(arr,i,r)=>r.category==='Default'?'<b>Default</b>':`<select aria-label="Category" onchange="S.settings.${arr}[${i}].category=this.value">${s.categories.map(c=>`<option ${c===r.category?'selected':''}>${esc(c)}</option>`).join('')}${s.categories.indexOf(r.category)<0?`<option selected>${esc(r.category)}</option>`:''}</select>`;
+    if(sub==='pricing')b=`<div class="card"><h2>Markup by category</h2><p class="small mute">Quote at = landed cost + markup. Lowest = landed cost + minimum margin.</p>
+      <div class="srow g4 h"><span>Category</span><span>Markup %</span><span>Minimum %</span><span></span></div>
+      ${s.rules.map((r,i)=>`<div class="srow g4"><span>${catSel('rules',i,r)}</span>${inp('rules',i,'markup','number','Markup %')}${inp('rules',i,'minMargin','number','Minimum %')}<span>${r.category==='Default'?'':`<button class="btn sm warn" onclick="S.settings.rules.splice(${i},1);render()" aria-label="Remove">✕</button>`}</span></div>`).join('')}
+      <button class="btn sm" style="margin-top:10px" onclick="S.settings.rules.push({category:S.settings.categories[0]||'',markup:20,minMargin:10});render()">+ Category</button></div>`;
+    if(sub==='import'){const G=s.general,g=(k,lab,hint)=>`<label class="f">${lab}<input type="number" step="any" value="${esc(G[k])}" oninput="S.settings.general.${k}=this.value"><span class="small mute" style="font-weight:400">${hint}</span></label>`;
+      b=`<div class="card"><h2>Import duty by category</h2><p class="small mute">Duty on imported machines, on the CIF value: basic customs duty + AIDC, then social welfare surcharge on that duty. IGST paid at customs is claimed back, so it is not counted as cost. Get the HS code for each machine confirmed by your clearing agent; rates change in the Budget and with trade agreements.</p>
+      <div class="srow h" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.8fr) 40px"><span>Category</span><span>HS code</span><span>Basic duty %</span><span>AIDC %</span><span>SWS % of duty</span><span></span></div>
+      ${s.duty.map((r,i)=>`<div class="srow" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.8fr) 40px"><span>${catSel('duty',i,r)}</span>${inp('duty',i,'hsCode','','HS code')}${inp('duty',i,'bcd','number','Basic duty %')}${inp('duty',i,'aidc','number','AIDC %')}${inp('duty',i,'sws','number','SWS %')}<span>${r.category==='Default'?'':`<button class="btn sm warn" onclick="S.settings.duty.splice(${i},1);render()" aria-label="Remove">✕</button>`}</span></div>`).join('')}
+      <button class="btn sm" style="margin-top:10px" onclick="S.settings.duty.push({category:S.settings.categories[0]||'',hsCode:'',bcd:7.5,aidc:0,sws:10});render()">+ Category</button></div>
+      <div class="card"><h2>Other costs and defaults</h2><div class="form">
+      ${g('clearing','Clearing + port charges per imported machine (₹)','Agent, port, documents. Used when a rate does not give its own.')}${g('seaPct','Sea freight estimate (% of price)','Used for FOB/EXW rates when sea freight is not quoted.')}
+      ${g('insurancePct','Marine insurance (% of price + freight)','Used when the rate does not include insurance.')}${g('interestPct','Cost of money (% a year)','Advance paid × this % × delivery days. 0 switches it off.')}
+      ${g('importLead','Import delivery days','When a rate does not say.')}${g('localLead','Indian supplier delivery days','When a rate does not say.')}
+      <label class="f">Supplier names for "Purchase rates" users<select onchange="S.settings.general.hideNames=this.value==='1'"><option value="1" ${G.hideNames?'selected':''}>Show codes (SUP-001) — names only for admins</option><option value="0" ${!G.hideNames?'selected':''}>Show real names</option></select></label></div></div>
+      <div class="card"><div class="row"><h2 class="grow" style="margin:0">Exchange rates today</h2><button class="btn sm" onclick="fxRefresh()">Refresh</button></div><p class="small mute">Free daily reference rates (frankfurter.dev). Banks add a margin, so you can type the rate you actually paid on any rate.</p>
+      <div class="row wrap" style="gap:14px">${['USD','CNY','EUR','JPY','GBP'].map(c=>`<span><b>${c}</b> ₹${(s.fx&&s.fx.rates&&s.fx.rates[c])||'—'}</span>`).join('')}</div>${s.fx&&s.fx.date?`<p class="small mute">Rates of ${esc(s.fx.date)}</p>`:''}</div>`}
+    if(sub==='freight')b=`<div class="card"><h2>Freight table</h2><p class="small mute">Approximate freight per machine from a supplier's city or a port to your branch.</p>
+      <div class="srow g4b h"><span>From (city or port)</span><span>To</span><span>₹</span><span></span></div>
+      ${s.freight.map((r,i)=>`<div class="srow g4b">${inp('freight',i,'fromCity','','From city')}<select aria-label="To city" onchange="S.settings.freight[${i}].toCity=this.value">${s.cities.map(c=>`<option ${c===r.toCity?'selected':''}>${esc(c)}</option>`).join('')}${r.toCity&&s.cities.indexOf(r.toCity)<0?`<option selected>${esc(r.toCity)}</option>`:''}</select>${inp('freight',i,'amount','number','Amount')}<button class="btn sm warn" onclick="S.settings.freight.splice(${i},1);render()" aria-label="Remove">✕</button></div>`).join('')}
+      <button class="btn sm" style="margin-top:10px" onclick="S.settings.freight.push({fromCity:'',toCity:S.settings.cities[0]||'',amount:''});render()">+ Route</button></div>
+      ${s.learned&&s.learned.length?`<div class="card"><h2>Learned from your purchase bills</h2><p class="small mute">Freight per machine seen on bills in Stock Live (middle value). Add the ones that look right.</p>
+      ${s.learned.map((l,i)=>`<div class="line"><span>${esc(l.fromCity)} → ${esc(l.toCity)} · ${l.bills} bill${l.bills>1?'s':''}</span><span><b>${rs(l.amount)}</b> <button class="btn sm" onclick="S.settings.freight.push(S.settings.learned.splice(${i},1)[0]);render()">Add</button></span></div>`).join('')}</div>`:''}`;
+    if(['pricing','freight','import'].includes(sub))b+=`<div class="row"><span class="grow"></span><button class="btn ok" onclick="saveSettings()">Save</button></div>`}
+  return cp('Configuration<span class="sep">/</span><span>'+esc((CFG.find(x=>x[0]===sub)||[])[1])+'</span>')+`<main style="max-width:1000px">${side}${b}</main>`}
+function supplierList(){const L=S.suppliers;if(!L)return '<div class="card">Loading…</div>';if(L.err)return `<div class="err">${esc(L.err)}</div>`;
+  const q=norm(S.supQ||'');const rows=L.filter(s=>!q||norm([s.name,s.code,s.city,s.country,s.type].join(' ')).indexOf(q)>=0);
+  return `<div class="row wrap" style="margin-bottom:12px"><input style="flex:1 1 240px" placeholder="Search suppliers" aria-label="Search suppliers" value="${esc(S.supQ||'')}" id="supq" oninput="S.supQ=this.value;render()"><button class="btn pri" onclick="S.sup={type:'India',currency:'INR',gstReg:'yes',_new:true};render()">New supplier</button></div>
+  <div class="tbl scroll"><table><thead><tr><th>Code</th><th>Supplier</th><th>Where</th><th>Type</th><th>Rates</th><th>Cheapest on</th><th>Price change (1 yr)</th><th>Last rate</th></tr></thead><tbody>
+  ${rows.map(s=>`<tr class="click" onclick="openSupplier('${esc(s.name)}')"><td>${esc(s.code)}</td><td><b>${esc(s.name)}</b>${s.gstReg==='no'?'<div class="small" style="color:var(--warn)">no GST</div>':''}</td><td>${esc([s.city,s.country].filter(Boolean).join(', '))}</td><td>${s.type==='Import'?'<span class="pill" style="background:#EEE9FB;color:#5B3FB8">Import · '+esc(s.currency)+'</span>':'India'}</td>
+    <td>${s.rates}</td><td>${s.cheapest?s.cheapest+' model'+(s.cheapest>1?'s':''):'—'}</td><td>${s.change==null?'—':`<span style="color:${s.change>0?'var(--red-d)':'var(--ok-d)'}">${s.change>0?'+':''}${s.change}%</span>`}</td><td>${esc(s.lastRate||'—')}</td></tr>`).join('')||'<tr><td colspan="8" class="mute">No suppliers yet. They are added automatically when rates come in.</td></tr>'}</tbody></table></div>`}
+function openSupplier(name){const s=(S.suppliers||[]).find(x=>x.name===name);if(!s)return;S.sup={...s,_old:s.name};render();window.scrollTo(0,0)}
+function supplierForm(){const s=S.sup,imp=s.type==='Import';
+  const f=(k,lab,type,ph)=>`<label class="f">${lab}<input ${type?`type="${type}"`:''} value="${esc(s[k]??'')}" placeholder="${esc(ph||'')}" oninput="S.sup['${k}']=this.value"></label>`;
+  const sel=(k,lab,opts)=>`<label class="f">${lab}<select onchange="S.sup['${k}']=this.value;render()">${opts.map(([v,n])=>`<option value="${esc(v)}" ${String(s[k]??'')===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+  const ph=String(s.phone||'').replace(/\D/g,''),wa=ph?'https://wa.me/'+(ph.length===10?'91'+ph:ph)+'?text='+encodeURIComponent('Namaste, please send your latest price list with GST, freight and validity. — TL Pathak Group'):'';
+  return `<div class="row wrap" style="margin-bottom:12px"><button class="btn" onclick="S.sup=null;render()">‹ Suppliers</button><span class="grow"></span>${wa?`<a class="btn" href="${wa}" target="_blank" rel="noopener">Ask for price list on WhatsApp</a>`:''}${!s._new?`<button class="btn warn" onclick="delSupplier()">Delete</button>`:''}<button class="btn ok" onclick="saveSupplier()">Save</button></div>
+  <div class="card"><div class="row"><div class="grow"><div style="font-size:20px;font-weight:800">${esc(s.name||'New supplier')}</div><div class="mute">${esc(s.code||'')} ${imp?'· Import':'· India'}</div></div></div>
+  <div class="form" style="margin-top:14px">${f('name','Name')}${sel('type','Type',[['India','Indian supplier'],['Import','Import (abroad)']])}
+  ${f('contact','Contact person')}${f('phone','WhatsApp number','tel')}${f('email','Email','email')}${f('city',imp?'Port of arrival in India (for freight)':'City',imp?'Kolkata':'')}
+  ${imp?`${f('country','Country')}${sel('currency','Currency',CURS.filter(c=>c!=='INR').map(c=>[c,c]))}${sel('incoterm','Usual price terms',[['FOB','FOB'],['EXW','EXW'],['FCA','FCA'],['CFR','CFR'],['CIF','CIF'],['DDP','DDP']])}`
+    :`${f('state','State')}${f('gstin','GSTIN')}${sel('gstReg','GST registered?',[['yes','Yes — GST credit claimable'],['no','No — no GST on their bills']])}${f('msme','MSME number')}`}
+  ${f('payTerms','Payment terms','','e.g. 30% advance, balance before dispatch')}${f('advancePct','Advance %','number')}${f('creditDays','Credit days','number')}${f('leadDays','Usual delivery days','number')}
+  <label class="f" style="grid-column:1/-1">Notes<textarea style="min-height:70px" oninput="S.sup.notes=this.value">${esc(s.notes||'')}</textarea></label></div></div>
+  ${!s._new?`<div class="card"><h2>Scorecard</h2><div class="grid stats"><div><div class="lbl mute">Rates</div><div class="num">${s.rates}</div><div class="small mute">for ${s.models} model${s.models===1?'':'s'}</div></div>
+  <div><div class="lbl mute">Cheapest on</div><div class="num">${s.cheapest}</div><div class="small mute">models today</div></div>
+  <div><div class="lbl mute">Price change</div><div class="num" style="color:${(s.change||0)>0?'var(--red-d)':'var(--ok-d)'}">${s.change==null?'—':(s.change>0?'+':'')+s.change+'%'}</div><div class="small mute">same models, last 12 months</div></div>
+  <div><div class="lbl mute">Bought</div><div class="num">${s.bills}</div><div class="small mute">bill lines in Stock Live${s.billValue?' · '+rs(s.billValue):''}</div></div></div>
+  ${s.recent&&s.recent.length?`<h3>Latest rates</h3>${s.recent.map(r=>`<div class="line"><span>${esc(r.date)} · ${r.key?`<a href="#price" onclick="openPrice('${esc(r.key)}');return false">${esc(r.model)}</a>`:esc(r.model)}</span><b>${money(r.rate,r.currency)}</b></div>`).join('')}`:''}
+  <p class="small mute">Delivery on time and quality complaints are not recorded yet.</p></div>`:''}`}
+async function saveSupplier(){const s={...S.sup};const old=s._old||'';delete s._old;delete s._new;['recent'].forEach(k=>delete s[k]);
+  try{const j=await api('pbSaveSupplier',{supplier:s,oldName:old},true);toast('Saved · '+j.res.code);S.sup=null;S.rates=null;S.list=null;loadSuppliers()}catch(e){toast(e.message)}}
+async function delSupplier(){if(!confirm('Delete '+S.sup.name+' from suppliers? Their rates stay.'))return;try{await api('pbDeleteSupplier',{name:S.sup._old},true);toast('Deleted');S.sup=null;loadSuppliers()}catch(e){toast(e.message)}}
+async function fxRefresh(){try{const j=await api('pbFx',{force:'1'});S.settings.fx=j.data;render();toast('Exchange rates updated')}catch(e){toast(e.message)}}
+function emailView(){const E=S.email;if(!E)return '<div class="card">Loading…</div>';if(E.err)return `<div class="err">${esc(E.err)}</div>`;
+  return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Email inbox</h2>${E.on?'<span class="pill p-fresh">On</span>':'<span class="pill p-none">Off</span>'}</div>
+  <p>Send or forward supplier emails to</p><div class="row wrap"><code style="font-size:16px;background:var(--bg);padding:8px 12px;border-radius:8px">${esc(E.address)}</code><button class="btn sm" onclick="navigator.clipboard.writeText('${esc(E.address)}');toast('Copied')">Copy</button></div>
+  <ul class="mute" style="line-height:1.7;padding-left:18px"><li>It lands in your own Gmail like any email; the "+rates" part only tags it.</li><li>Every 15 minutes the Price Book reads new ones: the email text, PDF quotations and pictures attached.</li><li>Each rate it finds waits in <b>Approvals</b> with the email kept as proof. Nothing goes live without you.</li><li>You can also give any email the Gmail label <b>Price Book</b> instead of forwarding it.</li></ul>
+  ${E.last?`<p class="small mute">Last checked ${new Date(E.last).toLocaleString('en-IN')} · ${E.lastFound} rate${E.lastFound===1?'':'s'} found${E.lastError?' · last problem: '+esc(E.lastError):''}</p>`:''}
+  <div class="row wrap">${E.on?`<button class="btn" onclick="emailOn(false)">Turn off</button>`:`<button class="btn pri" onclick="emailOn(true)">Turn on</button>`}<button class="btn" onclick="emailCheck()">Check email now</button></div>
+  ${!E.on?'<p class="small mute">The first time, Google asks you to allow Gmail access in Apps Script (run <b>setupPriceBookEmail</b> once).</p>':''}</div>`}
+async function emailOn(on){try{const j=await api('pbEmailSetup',{on},true);S.email=j.res;render();toast(on?'Email inbox is on':'Email inbox is off')}catch(e){toast(e.message)}}
+async function emailCheck(){toast('Checking email…');try{const j=await api('pbEmailCheck',{},true);toast(j.res.rates+' rate'+(j.res.rates===1?'':'s')+' found in '+j.res.threads+' email'+(j.res.threads===1?'':'s'));loadEmail();loadApprove()}catch(e){toast(e.message)}}
+async function saveSettings(){try{await api('pbSaveSettings',{settings:{rules:S.settings.rules,duty:S.settings.duty,freight:S.settings.freight,general:S.settings.general}},true);toast('Saved');S.list=null;S.rates=null;loadSettings()}catch(e){toast(e.message)}}
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the Excel reader'));document.head.appendChild(s)})}
 async function tallyFile(f){if(!f)return;try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];
   const grid=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
@@ -344,23 +538,22 @@ async function tallyFile(f){if(!f)return;try{await loadXLSX();const wb=XLSX.read
   if(S.tally.cols.name<0)S.tally.cols.name=S.tally.cols.supplier;render()}catch(e){toast(e.message)}}
 function tallyView(){const T=S.tally;
   if(T.step==='cols'){const sel=k=>`<select onchange="S.tally.cols.${k}=+this.value" aria-label="${k}"><option value="-1">—</option>${T.head.map((h,i)=>`<option value="${i}" ${T.cols[k]===i?'selected':''}>${esc(h||'Column '+(i+1))}</option>`).join('')}</select>`;
-    return `<h2>Tally import · ${esc(T.file)}</h2><div class="card"><p class="small mute">${T.body.length} rows read. Check which column is which.</p><div class="two">
+    return `<div class="card"><h2>Tally import · ${esc(T.file)}</h2><p class="small mute">${T.body.length} rows read. Check which column is which.</p><div class="form">
     <label class="f">Date${sel('date')}</label><label class="f">Supplier (party)${sel('supplier')}</label><label class="f">Item name${sel('name')}</label><label class="f">Quantity${sel('qty')}</label>
     <label class="f">Rate${sel('rate')}</label><label class="f">Amount / value${sel('amount')}</label><label class="f">Voucher no.${sel('invoice')}</label>
     <label class="f">Delivered to<select onchange="S.tally.deliveredTo=this.value">${[...new Set(S.locations.map(l=>l.city))].map(c=>`<option ${c===T.deliveredTo?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
     <p class="small mute">Empty dates and supplier names are filled from the row above, as Tally lists items under each voucher.</p>
-    <div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn blue grow" onclick="tallyRows()">Next: match names</button></div></div>`}
+    <div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><span class="grow"></span><button class="btn pri" onclick="tallyRows()">Next: match names</button></div></div>`}
   const N=T.names,todo=N.filter(n=>!n.key).length,match=T.mode==='match';
-  if(match&&!N.length)return `<h2>Match Stock Live names</h2><div class="card">Every bill and price-list name is already matched. 👍</div><button class="btn wide" onclick="S.tally=null;render()">Back to settings</button>`;
-  return `<h2>${match?'Match Stock Live names':'Match Tally names'}</h2><div class="two" style="margin-bottom:10px"><div class="card" style="margin:0;padding:12px"><div class="lbl mute">${match?'LINES WAITING':'BILL LINES'}</div><div class="num">${match?N.reduce((a,n)=>a+n.count,0):T.rows.length}</div></div>
-  <div class="card" style="margin:0;padding:12px"><div class="lbl" style="color:${todo?'var(--red2)':'#16603a'}">NAMES TO CHECK</div><div class="num">${todo} of ${N.length}</div></div></div>
+  if(match&&!N.length)return `<div class="card">Every bill and price-list name is already matched. 👍</div>`;
+  return `<div class="grid" style="margin-bottom:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"><div class="card" style="margin:0"><div class="lbl mute">${match?'Lines waiting':'Bill lines'}</div><div class="num">${match?N.reduce((a,n)=>a+n.count,0):T.rows.length}</div></div>
+  <div class="card" style="margin:0"><div class="lbl" style="color:${todo?'var(--red-d)':'var(--ok-d)'}">Names to check</div><div class="num">${todo} of ${N.length}</div></div></div>
   <p class="small mute">Pick the model for each name once; next time it matches by itself. "Skip" for blades, spares and freight.</p>
-  ${N.some(n=>!n.key&&n.sug.length)?`<button class="btn wide" style="margin-bottom:12px" onclick="S.tally.names.forEach(n=>{if(!n.key&&n.sug.length){n.key=n.sug[0].key;n.sure='likely'}});render()">Use the first suggestion for all (${N.filter(n=>!n.key&&n.sug.length).length}), then check</button>`:''}
-  ${N.map((n,i)=>`<div class="card" style="padding:12px"><div class="row"><div class="grow"><b>${esc(n.name)}</b>${n.alt?`<div class="small mute">${esc(n.alt)}</div>`:''}<div class="small mute">${n.source?esc(n.source)+' · ':''}${n.supplier?esc(n.supplier)+' · ':''}${n.count} line${n.count>1?'s':''} · last ${rs(n.last)}</div></div></div>
-    <div style="margin-top:8px">${n.key==='skip'?`<div class="row"><span class="grow mute">Skipped</span><button class="btn sm" onclick="S.tally.names[${i}].key='';render()">Undo</button></div>`:modelPicker('tally',i,n.key,catName(n.key),n.sure,n.sug)}</div>
-    ${!n.key?`<button class="btn sm" style="margin-top:6px" onclick="S.tally.names[${i}].key='skip';render()">Skip</button>`:''}</div>`).join('')}
-  ${match?`<div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn main grow" onclick="saveMatches()">Save ${N.filter(n=>n.key).length} match${N.filter(n=>n.key).length===1?'':'es'}</button></div>`:''}
-  <div class="row" style="${match?'display:none':''}"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn main grow" onclick="tallyImport()">Import ${T.rows.filter(r=>{const n=N.find(x=>x.name===r.name);return n&&n.key&&n.key!=='skip'}).length} lines</button></div>`}
+  ${N.some(n=>!n.key&&n.sug.length)?`<button class="btn" style="margin-bottom:12px" onclick="S.tally.names.forEach(n=>{if(!n.key&&n.sug.length){n.key=n.sug[0].key;n.sure='likely'}});render()">Use the first suggestion for all (${N.filter(n=>!n.key&&n.sug.length).length}), then check</button>`:''}
+  <div class="tbl">${N.map((n,i)=>`<div style="padding:12px 14px;border-bottom:1px solid #EEF0F3"><div class="row wrap"><div class="grow" style="min-width:220px"><b>${esc(n.name)}</b>${n.alt?`<div class="small mute">${esc(n.alt)}</div>`:''}<div class="small mute">${n.source?esc(n.source)+' · ':''}${n.supplier?esc(n.supplier)+' · ':''}${n.count} line${n.count>1?'s':''} · last ${rs(n.last)}</div></div>
+    <div style="flex:1 1 300px">${n.key==='skip'?`<div class="row"><span class="grow mute">Skipped</span><button class="btn sm" onclick="S.tally.names[${i}].key='';render()">Undo</button></div>`:modelPicker('tally',i,n.key,catName(n.key),n.sure,n.sug)}${!n.key?`<button class="btn sm" style="margin-top:6px" onclick="S.tally.names[${i}].key='skip';render()">Skip</button>`:''}</div></div></div>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="S.tally=null;render()">Cancel</button><span class="grow"></span>
+  ${match?`<button class="btn ok" onclick="saveMatches()">Save ${N.filter(n=>n.key).length} match${N.filter(n=>n.key).length===1?'':'es'}</button>`:`<button class="btn ok" onclick="tallyImport()">Import ${T.rows.filter(r=>{const n=N.find(x=>x.name===r.name);return n&&n.key&&n.key!=='skip'}).length} lines</button>`}</div>`}
 function tallyRows(){const T=S.tally,c=T.cols,v=(r,k)=>c[k]>=0?r[c[k]]:'';let lastD='',lastS='',lastI='';const rows=[];
   T.body.forEach(r=>{let d=v(r,'date'),s=v(r,'supplier'),inv=v(r,'invoice');const nm=String(v(r,'name')||'').trim();
     const qty=parseFloat(String(v(r,'qty')).replace(/[^\d.]/g,''))||0,rate=parseFloat(String(v(r,'rate')).replace(/[^\d.]/g,''))||0,amt=parseFloat(String(v(r,'amount')).replace(/[^\d.]/g,''))||0;
@@ -380,7 +573,7 @@ async function saveMatches(){const maps=S.tally.names.filter(n=>n.key).map(n=>({
   try{await api('pbSaveMap',{maps},true);toast(maps.filter(m=>m.key).length+' matched. Their bills now count as rates.');S.tally=null;S.list=null;loadSettings()}catch(e){toast(e.message)}}
 async function tallyImport(){const T=S.tally,map={};T.names.forEach(n=>map[n.name]=n.key);
   const rows=T.rows.map(r=>({...r,key:map[r.name]||''}));try{let done=0;for(let i=0;i<rows.length;i+=800){const j=await api('pbImport',{rows:rows.slice(i,i+800),deliveredTo:T.deliveredTo,source:'Tally'},true);done+=j.res.imported}
-  toast(done+' purchase lines imported');S.tally=null;S.list=null;loadSettings()}catch(e){toast(e.message)}}
+  toast(done+' purchase lines imported');S.tally=null;S.list=null;S.rates=null;loadSettings()}catch(e){toast(e.message)}}
 
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==S.view)go(v)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
