@@ -775,6 +775,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <!-- Left Column: Specs List -->
                     <div class="space-y-3">
+                        <div id="tlp-pb-card"></div>
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <h4 class="font-bold text-xs text-slate-400 uppercase tracking-wider">Technical Specifications</h4>
                             </div>
@@ -2304,6 +2305,7 @@
             document.getElementById('calc-discount').value = 0;
             
             calculateCustomQuote();
+            if (typeof tlpPriceCard === 'function') tlpPriceCard(p);
 
             // Specs table injection
             const specsContainer = document.getElementById('modal-specs-list');
@@ -7459,6 +7461,7 @@ function tlpModulesHTML() {
             ${tile('P', '#714b67', 'Pipeline', 'Move a deal from stage to stage', '', "showTab('leads');tlpGoWork('pipeline')")}
             ${tile('₹', '#d7262e', 'Price list', 'Selling price, cost, suggested range', '', "showTab('prices')")}
             ${tile('S', '#16a34a', 'Stock', 'What is on the floor, branch by branch', toConfirm || '', "window.open('./stock/','_blank')")}
+            ${tile('P', '#1d4f9c', 'Price Book', 'Quote at and lowest price, from every supplier rate', '', "window.open('./prices/','_blank')")}
             ${tile('Q', '#0b1f3a', 'Quotations', 'Make, send and track quotations', '', "showTab('finder')")}
             ${tile('R', '#475569', 'Reports', 'Won, lost, why, and by whom', '', "showTab('leads');tlpGoWork('reports')")}
         </div>
@@ -8622,6 +8625,49 @@ async function tlpStockGet(action, extra) {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'Stock app did not answer');
     return j.data;
+}
+
+// ---------- Price Book card (buying rates → Quote at / Lowest) ----------
+// Read from the stock app's Price Book. The server sends buying rates only to admins and
+// "Purchase rates" users; everyone else gets just the two prices, freshness and stock.
+const TLP_PB_URL = 'https://pathakh8.github.io/tlp-sales-app/prices/';
+async function tlpPriceCard(p) {
+    const box = document.getElementById('tlp-pb-card'); if (!box) return;
+    box.innerHTML = '';
+    if (!localStorage.getItem('tlp_session_token') || !p) return;
+    const key = tlpProductKey(p), city = (selectedShowroom && selectedShowroom.city) || 'Howrah';
+    const rs = n => n ? '₹' + Math.round(+n).toLocaleString('en-IN') : '—', e = v => tlpE(String(v == null ? '' : v));
+    box.dataset.key = key;
+    box.innerHTML = '<div class="text-[11px] text-slate-500 border border-slate-200 rounded-xl p-3">Price Book: working out the price for ' + e(city) + '…</div>';
+    let d;
+    try { d = await tlpStockGet('pbPrice', { key: key, city: city }); } catch (err) { box.innerHTML = ''; return; }
+    if (box.dataset.key !== key) return;
+    const tone = { fresh: 'bg-emerald-100 text-emerald-800', check: 'bg-amber-100 text-amber-800', old: 'bg-red-100 text-red-800', none: 'bg-slate-200 text-slate-700' }[d.status] || '';
+    let h = `<div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
+        <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-widest text-slate-500">PRICE BOOK · FOR ${e(String(city).toUpperCase())}</span><span class="text-[10px] font-black rounded-full px-2 py-0.5 ${tone}">${e(d.statusText)}</span></div>`;
+    if (d.status !== 'none') h += `<div class="grid grid-cols-2 gap-2 ${d.status === 'old' ? 'opacity-60' : ''}">
+            <div class="rounded-lg bg-blue-800 text-white p-2.5"><div class="text-[10px] font-black">QUOTE AT</div><div class="text-lg font-extrabold">${rs(d.quote)}</div><div class="text-[10px]">+ GST</div></div>
+            <div class="rounded-lg border-2 border-red-600 p-2"><div class="text-[10px] font-black text-red-700">LOWEST</div><div class="text-lg font-extrabold text-slate-900">${rs(d.lowest)}</div><div class="text-[10px] text-slate-500">below needs approval</div></div></div>`;
+    h += `<p class="text-[11px] text-slate-600 leading-snug">${e(d.reason)}</p>
+        <div class="flex justify-between text-[11px]"><span class="text-slate-500">Stock</span><span class="font-semibold text-slate-800">${d.stock.total ? (d.stock.here ? d.stock.here + ' in ' + e(city) : 'None in ' + e(city)) + (d.stock.total > d.stock.here ? ' · ' + e(d.stock.text) : '') : 'Not in stock'}</span></div>`;
+    if (d.status !== 'fresh') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Ask for a fresh rate</button>`;
+    if (d.suppliers && d.status !== 'none') {
+        const best = d.suppliers[0] || {};
+        h += `<div class="border-t border-slate-100 pt-2 space-y-1"><div class="text-[10px] font-black tracking-widest text-red-700">BUYING DETAILS · ONLY YOU SEE THIS</div>
+            ${d.unit ? `<div class="flex justify-between text-[11px]"><span class="text-slate-500">This unit (${e(d.unit.location)}, ${d.unit.days} days)</span><b>${rs(d.unit.cost)}</b></div>` : ''}
+            <div class="flex justify-between text-[11px]"><span class="text-slate-500">Best rate · ${e(best.supplier)}</span><b>${rs(d.cost)} landed</b></div>
+            ${d.margin ? `<div class="flex justify-between text-[11px] bg-emerald-50 rounded px-2 py-1"><span class="text-emerald-800 font-bold">Margin at quote price</span><b class="text-emerald-800">${rs(d.margin.amount)} · ${d.margin.pct}%</b></div>` : ''}
+            <a href="${TLP_PB_URL}" target="_blank" rel="noopener" data-c="${e(city)}" onclick="localStorage.setItem('pb_city',this.dataset.c)" class="block text-[11px] font-bold text-blue-700 pt-1">All ${d.suppliers.length} supplier${d.suppliers.length > 1 ? 's' : ''} and history ›</a></div>`;
+    } else if (d.status === 'none' && tlpCanCost()) h += `<a href="${TLP_PB_URL}#add" target="_blank" rel="noopener" class="block text-[11px] font-bold text-blue-700">Add a buying rate ›</a>`;
+    box.innerHTML = h + '</div>';
+}
+async function tlpAskRate(btn) {
+    const key = btn.dataset.k, model = btn.dataset.m, city = btn.dataset.c;
+    try {
+        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pbRequest', session: localStorage.getItem('tlp_session_token') || '', key: key, model: model, city: city }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error);
+        btn.textContent = 'Asked. The price updates once it is approved.'; btn.disabled = true;
+    } catch (err) { showNotification('Could not ask: ' + err.message, 'error'); }
 }
 
 // ---------- keeping the shared list fresh ----------
