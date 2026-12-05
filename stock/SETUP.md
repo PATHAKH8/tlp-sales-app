@@ -123,6 +123,6 @@ App: **https://pathakh8.github.io/tlp-sales-app/prices/** (same sign-in as the s
 - **Sales app:** the product window shows the same Price Book card for the showroom you quote from.
 - **Fresh / Check rate / Don't quote:** under 90 days = fresh; 90–180 days or past validity = check; over 180 days = don't quote.
 - **Landed cost** = rate without GST + freight to that city. If the supplier gave freight to another city, the **freight table** (Settings) is used; otherwise it is marked "approx."
-- **Purchase bills and price lists** already in the stock app count as rates once their names are matched to a model (Tally import matching, approving a rate, or a stock machine tied to the catalogue).
+- **Purchase bills and price lists** already in the stock app count as rates once their names are matched to a model: Settings → *Match Stock Live bills and price lists* (also Tally matching, approving a rate, or a stock machine tied to the catalogue).
 - **Settings:** markup and minimum margin per category, freight table, supplier WhatsApp numbers, Tally import.
 - **Tally import:** Purchase Register with item details → Export → Excel → Settings → Import. Match each Tally name once; it is remembered.

@@ -56,6 +56,7 @@ function pb_(a, p, me, isPost) {
       case 'pbPending': need('admin'); return { ok: true, data: pbPending_() };
       case 'pbSettings': need('admin'); return { ok: true, data: pbSettings_() };
       case 'pbMine': return { ok: true, data: pbMine_(by) };
+      case 'pbUnmatched': need('admin'); return { ok: true, data: pbUnmatched_() };
     }
     return { ok: false, error: 'Unknown action' };
   }
@@ -131,7 +132,7 @@ function pbAllRates_(onlyKey) {
   // Purchase bills: group or description mapped to a model. The stock items tied to a model also teach the group name.
   const groupKey = {};
   try { rows_(SH_ITEMS, ITEM_COLS).forEach(i => { if (i.catalogKey && i.group) groupKey[pbNorm_(i.group)] = String(i.catalogKey).toLowerCase(); }); } catch (e) {}
-  const keyOf = (...names) => { for (const n of names) { const x = pbNorm_(n); if (!x) continue; if (maps[x]) return maps[x].key; if (groupKey[x]) return groupKey[x]; } return ''; };
+  const keyOf = (...names) => { for (const n of names) { const x = pbNorm_(n); if (!x) continue; if (maps[x]) return maps[x].key === 'skip' ? '' : maps[x].key; if (groupKey[x]) return groupKey[x]; } return ''; };
   try {
     rows_(SH_PUR, PUR_COLS).forEach(r => {
       const k = keyOf(r.desc, r.group); if (!k || !want(k)) return;
@@ -231,7 +232,7 @@ function pbRead_(text, images) {
   const words = s => pbNorm_(s).split(' ').filter(w => w.length > 1 && !{ the: 1, and: 1, for: 1, with: 1, machine: 1, machines: 1, type: 1, model: 1, rate: 1 }[w]);
   const score = (ws, c) => { const hay = words(c.name + ' ' + c.category + ' ' + c.subcategory); if (!ws.length || !hay.length) return 0; let h = 0; ws.forEach(w => { if (hay.indexOf(w) >= 0) h += /^\d/.test(w) ? 2 : 1; }); return h / (ws.length + 1); };
   r.items = (r.items || []).slice(0, 200).map(it => {
-    const known = maps[pbNorm_(it.theirModel)] || maps[pbNorm_(it.machine)];
+    let known = maps[pbNorm_(it.theirModel)] || maps[pbNorm_(it.machine)]; if (known && known.key === 'skip') known = null;
     const ws = words(it.machine + ' ' + it.theirModel + ' ' + it.specs);
     const sug = cat.map(c => ({ key: c.key, name: c.name, category: c.category, score: score(ws, c) })).filter(x => x.score > 0.12).sort((a, b) => b.score - a.score).slice(0, 5);
     return Object.assign(it, { rate: n_(it.rate), gst: n_(it.gst) || 18, freight: n_(it.freight), gstMode: it.gstMode === 'incl' ? 'incl' : 'extra',
@@ -331,6 +332,22 @@ function pbSaveMap_(maps, by) {
   });
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, PB_MAP_COLS.length).setValues(add);
   return { saved: maps.length };
+}
+
+/* Stock Live bill lines and price-list lines whose name is not tied to a model yet. */
+function pbUnmatched_() {
+  const maps = pbMaps_(), groupKey = {}, out = {};
+  try { rows_(SH_ITEMS, ITEM_COLS).forEach(i => { if (i.catalogKey && i.group) groupKey[pbNorm_(i.group)] = 1; }); } catch (e) {}
+  const known = (...names) => names.some(n => { const x = pbNorm_(n); return x && (maps[x] || groupKey[x]); });
+  const add = (name, alt, source, supplier, rate, date) => {
+    const k = pbNorm_(name); if (!k || !rate) return;
+    const o = out[k] = out[k] || { name: String(name).slice(0, 160), alt: String(alt || '').slice(0, 120), source: source, supplier: '', count: 0, last: 0, lastDate: '' };
+    o.count++; if (date >= o.lastDate) { o.lastDate = date; o.last = Math.round(rate); o.supplier = String(supplier || ''); }
+  };
+  try { rows_(SH_PUR, PUR_COLS).forEach(r => { if (known(r.desc, r.group)) return; add(r.desc || r.group, r.desc ? r.group : '', 'Bill', r.supplier, n_(r.rate), pbDay_(r.date)); }); } catch (e) {}
+  try { rows_(SH_PLI, PLI_COLS).forEach(r => { if (String(r.type || '').toLowerCase().indexOf('spare') >= 0) return; if (known(r.model, r.desc, r.group)) return;
+    add(r.model || r.desc || r.group, [r.desc, r.group].filter(Boolean).join(' · '), 'Price list', r.manufacturer, n_(r.netPrice), pbDay_(r.validFrom)); }); } catch (e) {}
+  return Object.keys(out).map(k => out[k]).sort((a, b) => b.count - a.count).slice(0, 600);
 }
 
 /* ---------------- Tally purchase register import ---------------- */
