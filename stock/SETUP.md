@@ -126,3 +126,10 @@ App: **https://pathakh8.github.io/tlp-sales-app/prices/** (same sign-in as the s
 - **Purchase bills and price lists** already in the stock app count as rates once their names are matched to a model: Settings → *Match Stock Live bills and price lists* (also Tally matching, approving a rate, or a stock machine tied to the catalogue).
 - **Settings:** markup and minimum margin per category, freight table, supplier WhatsApp numbers, Tally import.
 - **Tally import:** Purchase Register with item details → Export → Excel → Settings → Import. Match each Tally name once; it is remembered.
+
+**Indian and imported suppliers (Configuration)**
+- **Suppliers:** every supplier has a record (code SUP-001…, Indian or Import, GSTIN and whether GST is claimable, currency, price terms, port, advance %, delivery days) and a scorecard.
+- **Import, duty and costs:** HS code and duty % per category, clearing charges, sea freight estimate, insurance, cost of money on advances, delivery days, and whether "Purchase rates" users see supplier names or codes. Exchange rates refresh daily (frankfurter.dev, free).
+- **Landed cost of an import** = price × exchange rate + sea freight + insurance (as the price terms need) + basic duty + AIDC + social welfare surcharge + clearing + freight from the port to the branch (+ cost of any advance). IGST at customs is claimable, so it is not counted.
+- **Quantity prices:** a rate can apply from a quantity (for example 5 units); the Prices screen has a quantity box.
+- **Email inbox (Configuration → Email inbox):** first run `setupPriceBookEmail` once in Apps Script to allow Gmail access.
