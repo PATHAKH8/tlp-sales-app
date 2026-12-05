@@ -725,7 +725,7 @@ function lows_(br) {
 }
 function alerts_() { try { return Object.assign({ emails: OWNER_EMAIL, low: true, monthly: true }, JSON.parse(P.getProperty('ALERTS') || '{}')); } catch (e) { return { emails: OWNER_EMAIL, low: true, monthly: true }; } }
 /* runs every morning (install once with installAutomations): backup, low-stock email, and on the 1st the monthly report */
-function dailyJob() { try { backupDaily_(false); } catch (e) {} sendReports_(false); try { pbDaily_(false); } catch (e) {} }
+function dailyJob() { try { backupDaily_(false); } catch (e) {} sendReports_(false); /* Price Book email switched off for now: add  try { pbDaily_(false); } catch (e) {}  here to turn it on */ }
 function installAutomations() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyJob').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyJob').timeBased().everyDays(1).atHour(9).inTimezone('Asia/Kolkata').create();

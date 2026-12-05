@@ -115,7 +115,6 @@ App: **https://pathakh8.github.io/tlp-sales-app/prices/** (same sign-in as the s
    (If the GitHub auto-deploy secrets are set, this happens by itself.)
 2. Run **setupPriceBook** once. It adds the tabs PB_Rates, PB_Map, PB_Rules, PB_Freight, PB_Suppliers and PB_Requests.
 3. **Deploy → Manage deployments → Edit → New version.** The URL stays the same.
-4. Run **installAutomations** again if you want the 9 am Price Book email with the stock email.
 
 **How it works**
 - **Add rate:** paste a WhatsApp message, email or quotation, or add screenshots. AI reads the rate, GST, freight, validity and matches the machine to your model. Staff rates wait for admin approval; admin rates are saved directly.
