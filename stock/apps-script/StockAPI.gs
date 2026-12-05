@@ -201,6 +201,7 @@ function handle_(p, isPost) {
         case 'deleteCat': if (!admin) throw new Error('Admins only'); res = deleteCat_(String(p.id || ''), by); break;
         case 'approveCat': if (!admin) throw new Error('Admins only'); res = approveCat_(String(p.id || ''), !!p.ok); break;
         case 'saveProduct': res = saveProduct_(p.prod || {}, by, me); break;
+        case 'editProduct': res = editProduct_(String(p.id || ''), p.patch || {}, by, me); break;
         case 'decideProduct': res = decideProduct_(String(p.id || ''), !!p.ok, p.patch || null, by, me); break;
         case 'bulkMatch': res = (p.ids || []).slice(0, 200).map(id => matchItem_(String(id), p.catalogKey || '', p.catalogName || '', by, me)).length; break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
@@ -258,7 +259,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -1314,8 +1315,8 @@ function crmCat_(top) {
 }
 function saveProduct_(x, by, me) {
   const name = String(x.name || '').trim().slice(0, 120); if (!name) throw new Error('Give the product a name');
-  const top = String(x.category || '').trim(); if (!top) throw new Error('Pick a category');
-  const category = crmCat_(top), key = catKey_(category, name);
+  const top = String(x.category || '').trim();
+  const category = top ? crmCat_(top) : UNCAT, key = catKey_(category, name);
   const cg = catalogue_().catalog, hit = cg.find(c => c.key === key);
   if (hit) return { exists: true, key: hit.key, name: hit.name };
   const pend = prods_().find(p => p.key === key); if (pend) throw new Error('"' + name + '" is already waiting for approval');
@@ -1358,4 +1359,34 @@ function demand_() {
   const res = { keys: out, at: now, quotes: rows.length };
   try { CC.put('DEMAND2', JSON.stringify(res).slice(0, 95000), 600); } catch (e) {}
   return res;
+}
+
+/* ---- moving / renaming a catalogue product added from Stock ----
+   Its key is "category|name", so a move gives it a new key: every machine tied to the old key is
+   re-tied to the new one (so "Ready stock" in the Quote Maker keeps working) and the old catalogue row goes. */
+const UNCAT = 'Uncategorised';
+function editProduct_(id, patch, by, me) {
+  const x = prods_().find(p => p.id === id); if (!x) throw new Error('That product is gone — refresh');
+  const admin = me.role === 'admin';
+  const name = patch.name !== undefined ? String(patch.name).trim().slice(0, 120) : x.name; if (!name) throw new Error('Give the product a name');
+  const category = patch.category !== undefined ? (String(patch.category).trim() ? crmCat_(String(patch.category).trim()) : UNCAT) : x.category;
+  const key = catKey_(category, name);
+  if (key !== x.key) {
+    if (catalogue_().catalog.some(c => c.key === key) || prods_().some(p => p.id !== id && p.key === key)) throw new Error('"' + name + '" is already in that category of the catalogue');
+  }
+  const o = { id: id, key: key, name: name, category: category };
+  if (patch.subcategory !== undefined) o.subcategory = String(patch.subcategory).slice(0, 80);
+  if (admin && patch.price !== undefined) o.price = Math.max(0, +patch.price || 0);
+  if (patch.specs !== undefined) { let sp = patch.specs; if (Array.isArray(sp)) { const t = {}; sp.forEach(s => { if (s && s.label && String(s.value || '').trim()) t[String(s.label).trim()] = String(s.value).trim(); }); sp = t; } o.specs = JSON.stringify(sp || {}).slice(0, 5000); }
+  o.note = ('moved/edited by ' + by + ' ' + new Date().toISOString().slice(0, 10)).slice(0, 300);
+  appUpsert_(PROD_TAB, PROD_COLS, o);
+  let moved = 0;
+  if (key !== x.key || name !== x.name) {
+    rows_(SH_ITEMS, ITEM_COLS).forEach(r => { const it = toItem_(r); if (it.catalogKey !== x.key) return;
+      it.catalogKey = key; it.catalogName = name; it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it); moved++; });
+    if (key !== x.key) { try { const sh = appSS_().getSheetByName('Catalog'); if (sh && sh.getLastRow() > 1) { const v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues(); for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]).toLowerCase() === x.key) sh.deleteRow(i + 2); } } catch (e) {} }
+    log_({ by: by, action: 'edit', itemId: '', itemName: name, qty: 0, note: 'Catalogue product ' + (x.category !== category ? 'moved ' + x.category + ' → ' + category : 'renamed from ' + x.name) + (moved ? ' · ' + moved + ' machine record(s) re-tied' : '') });
+    bump_();
+  }
+  return { key: key, retied: moved };
 }
