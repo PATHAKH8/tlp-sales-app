@@ -328,7 +328,9 @@ function settingsView(){const s=S.settings;if(!s)return '<div class="card">Loadi
   ${s.suppliers.map((r,i)=>`<div class="srow g4c">${inp('suppliers',i,'name','','Name')}${inp('suppliers',i,'city','','City')}${inp('suppliers',i,'phone','tel','WhatsApp')}<button class="btn sm warn" onclick="S.settings.suppliers.splice(${i},1);render()" aria-label="Remove">✕</button></div>`).join('')}
   <button class="btn sm" style="margin-top:8px" onclick="S.settings.suppliers.push({name:'',city:'',phone:''});render()">+ Supplier</button></div>
   <button class="btn main wide" onclick="saveSettings()">Save settings</button>
-  <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Import purchases from Tally</h3><p class="small mute">In Tally: Display More Reports → Account Books → Purchase Register → show item details → Export as Excel. Then choose the file here.</p>
+  <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Match Stock Live bills and price lists</h3><p class="small mute">Purchase bills and manufacturer price lists from the stock app count as rates once each name is tied to one of your models. Match once; new bills with the same name then flow in by themselves.</p>
+  <button class="btn blue" onclick="loadMatch()">Check names to match</button></div>
+  <div class="card"><h3 style="margin-top:0">Import purchases from Tally</h3><p class="small mute">In Tally: Display More Reports → Account Books → Purchase Register → show item details → Export as Excel. Then choose the file here.</p>
   <label class="btn blue">Choose Excel file<input type="file" class="sr" accept=".xlsx,.xls,.csv" onchange="tallyFile(this.files[0])"></label></div>`}
 async function saveSettings(){try{await api('pbSaveSettings',{settings:{rules:S.settings.rules,freight:S.settings.freight,suppliers:S.settings.suppliers}},true);toast('Saved');S.list=null;loadSettings()}catch(e){toast(e.message)}}
 
@@ -348,15 +350,17 @@ function tallyView(){const T=S.tally;
     <label class="f">Delivered to<select onchange="S.tally.deliveredTo=this.value">${[...new Set(S.locations.map(l=>l.city))].map(c=>`<option ${c===T.deliveredTo?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
     <p class="small mute">Empty dates and supplier names are filled from the row above, as Tally lists items under each voucher.</p>
     <div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn blue grow" onclick="tallyRows()">Next: match names</button></div></div>`}
-  const N=T.names,todo=N.filter(n=>!n.key).length;
-  return `<h2>Match Tally names</h2><div class="two" style="margin-bottom:10px"><div class="card" style="margin:0;padding:12px"><div class="lbl mute">BILL LINES</div><div class="num">${T.rows.length}</div></div>
+  const N=T.names,todo=N.filter(n=>!n.key).length,match=T.mode==='match';
+  if(match&&!N.length)return `<h2>Match Stock Live names</h2><div class="card">Every bill and price-list name is already matched. 👍</div><button class="btn wide" onclick="S.tally=null;render()">Back to settings</button>`;
+  return `<h2>${match?'Match Stock Live names':'Match Tally names'}</h2><div class="two" style="margin-bottom:10px"><div class="card" style="margin:0;padding:12px"><div class="lbl mute">${match?'LINES WAITING':'BILL LINES'}</div><div class="num">${match?N.reduce((a,n)=>a+n.count,0):T.rows.length}</div></div>
   <div class="card" style="margin:0;padding:12px"><div class="lbl" style="color:${todo?'var(--red2)':'#16603a'}">NAMES TO CHECK</div><div class="num">${todo} of ${N.length}</div></div></div>
   <p class="small mute">Pick the model for each name once; next time it matches by itself. "Skip" for blades, spares and freight.</p>
   ${N.some(n=>!n.key&&n.sug.length)?`<button class="btn wide" style="margin-bottom:12px" onclick="S.tally.names.forEach(n=>{if(!n.key&&n.sug.length){n.key=n.sug[0].key;n.sure='likely'}});render()">Use the first suggestion for all (${N.filter(n=>!n.key&&n.sug.length).length}), then check</button>`:''}
-  ${N.map((n,i)=>`<div class="card" style="padding:12px"><div class="row"><div class="grow"><b>${esc(n.name)}</b><div class="small mute">${n.count} line${n.count>1?'s':''} · last ${rs(n.last)}</div></div></div>
+  ${N.map((n,i)=>`<div class="card" style="padding:12px"><div class="row"><div class="grow"><b>${esc(n.name)}</b>${n.alt?`<div class="small mute">${esc(n.alt)}</div>`:''}<div class="small mute">${n.source?esc(n.source)+' · ':''}${n.supplier?esc(n.supplier)+' · ':''}${n.count} line${n.count>1?'s':''} · last ${rs(n.last)}</div></div></div>
     <div style="margin-top:8px">${n.key==='skip'?`<div class="row"><span class="grow mute">Skipped</span><button class="btn sm" onclick="S.tally.names[${i}].key='';render()">Undo</button></div>`:modelPicker('tally',i,n.key,catName(n.key),n.sure,n.sug)}</div>
     ${!n.key?`<button class="btn sm" style="margin-top:6px" onclick="S.tally.names[${i}].key='skip';render()">Skip</button>`:''}</div>`).join('')}
-  <div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn main grow" onclick="tallyImport()">Import ${T.rows.filter(r=>{const n=N.find(x=>x.name===r.name);return n&&n.key&&n.key!=='skip'}).length} lines</button></div>`}
+  ${match?`<div class="row"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn main grow" onclick="saveMatches()">Save ${N.filter(n=>n.key).length} match${N.filter(n=>n.key).length===1?'':'es'}</button></div>`:''}
+  <div class="row" style="${match?'display:none':''}"><button class="btn" onclick="S.tally=null;render()">Cancel</button><button class="btn main grow" onclick="tallyImport()">Import ${T.rows.filter(r=>{const n=N.find(x=>x.name===r.name);return n&&n.key&&n.key!=='skip'}).length} lines</button></div>`}
 function tallyRows(){const T=S.tally,c=T.cols,v=(r,k)=>c[k]>=0?r[c[k]]:'';let lastD='',lastS='',lastI='';const rows=[];
   T.body.forEach(r=>{let d=v(r,'date'),s=v(r,'supplier'),inv=v(r,'invoice');const nm=String(v(r,'name')||'').trim();
     const qty=parseFloat(String(v(r,'qty')).replace(/[^\d.]/g,''))||0,rate=parseFloat(String(v(r,'rate')).replace(/[^\d.]/g,''))||0,amt=parseFloat(String(v(r,'amount')).replace(/[^\d.]/g,''))||0;
@@ -370,6 +374,10 @@ function tallyRows(){const T=S.tally,c=T.cols,v=(r,k)=>c[k]>=0?r[c[k]]:'';let la
   rows.forEach(r=>{const k=norm(r.name);const n=by[k]=by[k]||{name:r.name,count:0,last:0,lastD:''};n.count++;if(r.date>=n.lastD){n.lastD=r.date;n.last=r.rate}});
   T.names=Object.values(by).map(n=>{const k=known[norm(n.name)];if(k)return {...n,key:k,sure:'mapped',sug:[]};const sug=findCat(n.name,3);return {...n,key:'',sure:'pick',sug}}).sort((a,b)=>(a.key?1:0)-(b.key?1:0)||b.count-a.count);
   T.rows=rows;T.step='names';render()}
+async function loadMatch(){try{toast('Checking names…');const j=await api('pbUnmatched');
+  S.tally={mode:'match',rows:[],names:j.data.map(n=>{const sug=findCat(n.name+' '+(n.alt||''),3);return {...n,key:'',sure:'pick',sug}})};render();window.scrollTo(0,0)}catch(e){toast(e.message)}}
+async function saveMatches(){const maps=S.tally.names.filter(n=>n.key).map(n=>({name:n.name,key:n.key==='skip'?'':n.key,model:n.key==='skip'?'':catName(n.key)}));if(!maps.length)return toast('Pick a model for at least one name');
+  try{await api('pbSaveMap',{maps},true);toast(maps.filter(m=>m.key).length+' matched. Their bills now count as rates.');S.tally=null;S.list=null;loadSettings()}catch(e){toast(e.message)}}
 async function tallyImport(){const T=S.tally,map={};T.names.forEach(n=>map[n.name]=n.key);
   const rows=T.rows.map(r=>({...r,key:map[r.name]||''}));try{let done=0;for(let i=0;i<rows.length;i+=800){const j=await api('pbImport',{rows:rows.slice(i,i+800),deliveredTo:T.deliveredTo,source:'Tally'},true);done+=j.res.imported}
   toast(done+' purchase lines imported');S.tally=null;S.list=null;loadSettings()}catch(e){toast(e.message)}}
