@@ -2991,7 +2991,7 @@ function openNewProduct(ids){const its=ids.map(id=>S.items.find(x=>x.id===id)).f
   openSheet(`<div class="sh-t">New catalogue product</div><div class="sh-s">${its.length>1?its.length+' machines will be tied to it':'From '+esc(i.name||groupOf(i))+' · '+esc(locNm(i.locationId))}. It shows in the Quote Maker too${CATM.canDecide||isAdmin()?'':' once your admin approves it'}.</div>
    ${ph?`<div class="th" style="${cssUrl(ph)};width:100%;height:150px;border-radius:12px;margin:8px 0"></div>`:''}
    <label class="fld"><span>Product name (as it should appear on quotes)</span><input class="inp" id="npN" value="${esc(i.name||groupOf(i))}"></label>
-   <div class="grid2"><label class="fld"><span>Category</span><select class="sel" id="npC">${topCats().map(c=>`<option ${c.name===(catRec(i.category)||{}).name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div id="npSubBox">${subSelect(i.category,i.subcategory||'','id="npS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="npS" placeholder="optional"></label>'}</div></div>
+   <div class="grid2"><label class="fld"><span>Category</span><select class="sel" id="npC"><option value="">Uncategorised — decide later</option>${topCats().filter(c=>c.name!=='Other').map(c=>`<option ${c.name===(catRec(i.category)||{}).name?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div id="npSubBox">${subSelect(i.category,i.subcategory||'','id="npS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="npS" placeholder="optional"></label>'}</div></div>
    ${isAdmin()?`<label class="fld"><span>Selling price for quotes ₹ (excl. GST, optional)</span><input class="inp" id="npP" inputmode="decimal"></label>`:''}
    <div class="fld"><span>Specifications</span><div id="npSp">${specs.map((s,ix)=>`<div class="spec"><input class="inp" data-npl="${ix}" value="${esc(s.label)}" placeholder="Label"><input class="inp" data-npv="${ix}" value="${esc(s.value)}" placeholder="Value"></div>`).join('')}</div></div>
    ${same.length?`<label class="row" style="gap:8px;margin:4px 0 10px;font-size:14px"><input type="checkbox" id="npSame" checked> Also tie the other ${same.length} waiting “${esc(groupOf(i))}”</label>`:''}
@@ -2999,7 +2999,7 @@ function openNewProduct(ids){const its=ids.map(id=>S.items.find(x=>x.id===id)).f
   $('#npC').onchange=e=>{$('#npSubBox').innerHTML=subSelect(e.target.value,'','id="npS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="npS" placeholder="optional"></label>'};
   $('#npGo').onclick=async()=>{const sp=[...document.querySelectorAll('[data-npl]')].map(n=>({label:n.value.trim(),value:(document.querySelector(`[data-npv="${n.dataset.npl}"]`).value||'').trim()})).filter(s=>s.label&&s.value);
     const all=ids.concat($('#npSame')&&$('#npSame').checked?same.map(x=>x.id):[]);
-    const prod={name:$('#npN').value.trim(),category:$('#npC').value,subcategory:($('#npS')&&$('#npS').value||'').trim(),price:$('#npP')?num($('#npP').value):0,specs:sp,photo:ph,itemIds:all};
+    const prod={name:$('#npN').value.trim(),category:$('#npC').value||'',subcategory:($('#npS')&&$('#npS').value||'').trim(),price:$('#npP')?num($('#npP').value):0,specs:sp,photo:ph,itemIds:all};
     if(!prod.name){toast('Give it a name');return}
     const b=$('#npGo');b.disabled=true;const r=await act('saveProduct',{prod},'');b.disabled=false;if(!r)return;const res=r.res||{};
     if(res.exists){toast('Already in the catalogue as “'+res.name+'” — tying to it');await act(all.length>1?'bulkMatch':'matchItem',all.length>1?{ids:all,catalogKey:res.key,catalogName:res.name}:{id:all[0],catalogKey:res.key,catalogName:res.name},'Confirmed: '+res.name)}
@@ -3011,6 +3011,61 @@ function catPromptExtra(){const tops=topCats();if(!tops.length)return '';const s
   return `10. subcategory = one of the list for the chosen category, or "" if none fits: ${JSON.stringify(sub)}
 11. For these categories put these spec labels first, exactly as written, when the photo shows them: ${JSON.stringify(tp)}
 `}
+
+/* ================= CATALOGUE PRODUCTS (added from Stock): move, rename, edit · Uncategorised ================= */
+const UNCAT='Uncategorised';
+const PM={tab:'uncat'};
+function prodTop(x){if(!x||x.category===UNCAT)return '';const t=catRec(x.category);return t?t.name:x.category}
+function uncatProds(){return CATM.products.filter(x=>x.status==='approved'&&x.category===UNCAT)}
+function tiedCount(x){return S.items.filter(i=>live(i)&&i.catalogKey===x.key).reduce((a,i)=>a+q(i),0)}
+function canProd(){return isAdmin()||can('confirm')}
+function openProdsMgr(tab){if(tab)PM.tab=tab;loadCats(true).then(()=>{if($('#pmRoot'))drawProds()});openSheet('<div id="pmRoot"></div>');drawProds()}
+function drawProds(){const root=$('#pmRoot');if(!root)return;const all=CATM.products.filter(x=>x.status==='approved'),un=uncatProds();
+  if(PM.tab==='uncat'&&!un.length)PM.tab='all';
+  const list=(PM.tab==='uncat'?un:all).slice().sort((a,b)=>(prodTop(a)||'~').localeCompare(prodTop(b)||'~')||a.name.localeCompare(b.name));
+  root.innerHTML=`<div class="sh-t">Catalogue products</div><div class="sh-s">Machines added to the catalogue from Stock. Moving or renaming one keeps its stock linked in both apps.</div>
+   <div class="row" style="gap:6px;margin:10px 0"><button class="btn ${PM.tab==='uncat'?'':'soft'}" data-pmtab="uncat" style="padding:6px 11px;font-size:13px">Needs a category (${un.length})</button><button class="btn ${PM.tab==='all'?'':'soft'}" data-pmtab="all" style="padding:6px 11px;font-size:13px">All (${all.length})</button></div>
+   ${list.map(x=>`<div class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:center">${x.photo?`<div class="th" style="${cssUrl(x.photo)};width:54px;height:46px;border-radius:8px;flex:none"></div>`:''}
+     <div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="muted" style="font-size:12.5px">${prodTop(x)?esc(prodTop(x))+(x.subcategory&&x.subcategory!=='General'?' › '+esc(x.subcategory):''):'<span style="color:var(--red);font-weight:600">Uncategorised</span>'}${tiedCount(x)?' · '+tiedCount(x)+' in stock':''}${x.price&&canCost()?' · '+inr(x.price):''}</div></div>
+     ${canProd()?`<button class="btn soft" data-pmed="${esc(x.id)}" style="padding:6px 11px">${prodTop(x)?'Edit':'Set category'}</button>`:''}</div>`).join('')||`<div class="empty">${PM.tab==='uncat'?'Every product has a category.':'Nothing added from Stock yet. Use ＋ New product on the Confirm screen.'}</div>`}
+   <button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">Close</button>`}
+function prodForm(x){const top=prodTop(x),sp=Object.entries(x.specs||{}).map(([label,value])=>({label,value}));specTpl(top).forEach(l=>{if(!sp.some(s=>catNorm(s.label)===catNorm(l)))sp.push({label:l,value:''})});
+  $('#pmRoot').innerHTML=`<div class="sh-t">${top?'Edit product':'Set a category'}</div><div class="sh-s">${tiedCount(x)?tiedCount(x)+' machine'+(tiedCount(x)>1?'s':'')+' in stock are tied to it and move with it.':'No machines in stock tied to it right now.'}</div>
+   <label class="fld"><span>Product name</span><input class="inp" id="pfN" value="${esc(x.name)}"></label>
+   <div class="grid2"><label class="fld"><span>Category</span><select class="sel" id="pfC"><option value="">Uncategorised — decide later</option>${topCats().filter(c=>c.name!=='Other').map(c=>`<option ${c.name===top?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div id="pfSubBox">${subSelect(top,x.subcategory&&x.subcategory!=='General'?x.subcategory:'','id="pfS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="pfS" placeholder="optional"></label>'}</div></div>
+   ${isAdmin()?`<label class="fld"><span>Selling price for quotes ₹ (excl. GST)</span><input class="inp" id="pfP" inputmode="decimal" value="${x.price||''}"></label>`:''}
+   <div class="fld"><span>Specifications</span>${sp.map((s,ix)=>`<div class="spec"><input class="inp" data-pfl="${ix}" value="${esc(s.label)}" placeholder="Label"><input class="inp" data-pfv="${ix}" value="${esc(s.value)}" placeholder="Value"></div>`).join('')}<button class="btn ghost" id="pfAdd" style="padding:5px 10px;font-size:13px">＋ Spec</button></div>
+   <button class="btn block" id="pfSave">Save</button><button class="btn soft block" style="margin-top:8px" data-pmback="1">← Back</button>`;
+  $('#pfC').onchange=e=>{$('#pfSubBox').innerHTML=subSelect(e.target.value,'','id="pfS"')||'<label class="fld"><span>Subcategory</span><input class="inp" id="pfS" placeholder="optional"></label>'};
+  $('#pfAdd').onclick=()=>{const n=document.querySelectorAll('[data-pfl]').length;$('#pfAdd').insertAdjacentHTML('beforebegin',`<div class="spec"><input class="inp" data-pfl="${n}" placeholder="Label"><input class="inp" data-pfv="${n}" placeholder="Value"></div>`)};
+  $('#pfSave').onclick=async()=>{const specs=[...document.querySelectorAll('[data-pfl]')].map(n=>({label:n.value.trim(),value:(document.querySelector(`[data-pfv="${n.dataset.pfl}"]`).value||'').trim()})).filter(s=>s.label&&s.value);
+    const patch={name:$('#pfN').value.trim(),category:$('#pfC').value,subcategory:($('#pfS')&&$('#pfS').value||'').trim(),specs};if($('#pfP'))patch.price=num($('#pfP').value);
+    if(!patch.name){toast('Give it a name');return}
+    const b=$('#pfSave');b.disabled=true;const r=await act('editProduct',{id:x.id,patch},'');b.disabled=false;if(!r)return;const n=(r.res||{}).retied||0;
+    toast('Saved ✓'+(n?' · '+n+' stock record'+(n>1?'s':'')+' moved with it':''));await Promise.all([loadCats(true),loadCatalogue(true)]);if(SB.refresh)SB.refresh(true);drawProds()}}
+document.addEventListener('click',e=>{const b=e.target.closest('#pmRoot button');if(!b)return;const d=b.dataset;
+  if(d.pmtab){PM.tab=d.pmtab;drawProds();return}if(d.pmback){drawProds();return}
+  if(d.pmed){const x=CATM.products.find(p=>p.id===d.pmed);if(x)prodForm(x)}});
+/* menus */
+try{const cfg=MENUS.find(m=>m[0]==='cfg');if(cfg&&!cfg[2].some(s=>s[0]==='pprods'))cfg[2].splice(2,0,['pprods','📦 Catalogue products'])}catch(e){}
+const _omActP=omAct;omAct=function(k){if(k==='pprods'){closeOM();openProdsMgr();return}return _omActP(k)};
+const _openMoreP=openMore;openMore=function(){_openMoreP();try{const g=document.querySelector('#sheetCard [data-om="pcats"]');if(g&&!document.querySelector('#sheetCard [data-om="pprods"]')){const n=g.cloneNode(true);n.dataset.om='pprods';n.innerHTML=n.innerHTML.replace('🗂','📦').replace(/Product categories/,'Catalogue products');g.parentNode.insertBefore(n,g.nextSibling)}}catch(e){}};
+setTimeout(()=>{try{buildOM()}catch(e){}},0);
+/* overview reminders */
+const _postP=catsPostRender;catsPostRender=function(){_postP();if(ui.view!=='home'||document.getElementById('uncatTodo'))return;
+  const un=canProd()?uncatProds().length:0,oth=S.items.filter(i=>live(i)&&(i.category||'Other')==='Other'&&(!myWriteBranch()||i.locationId===myWriteBranch())).length;if(!un&&!oth)return;
+  const btns=`<span id="uncatTodo"></span>${un?`<button data-om="pprods">🗂 ${un} product${un>1?'s need':' needs'} a category ›</button>`:''}${oth?`<button data-othgo="1">📦 ${oth} machine${oth>1?'s':''} in “Other” ›</button>`:''}`;
+  const t=document.querySelector('#view .todo');if(t)t.insertAdjacentHTML('beforeend',btns);else{const h=document.querySelector('#view .h');if(h)h.insertAdjacentHTML('beforebegin',`<div class="card" style="padding:12px 14px"><div style="font-weight:700;margin-bottom:8px">My to-do</div><div class="todo" style="margin:0">${btns}</div></div>`)}};
+document.addEventListener('click',e=>{if(e.target.closest('[data-othgo]')){ui.fCat='Other';ui.q='';go('stock')}});
+/* a machine moved to another category: offer to move its catalogue product too */
+const _actP=act;act=async function(a,p,m){const before=a==='updateItem'&&p&&p.patch&&p.patch.category!==undefined?S.items.find(i=>i.id===p.id):null;
+  const x=before&&before.catalogKey?CATM.products.find(y=>y.key===before.catalogKey&&y.status==='approved'):null;
+  const r=await _actP.apply(this,arguments);
+  if(r&&x&&canProd()&&before.category!==p.patch.category&&p.patch.category!=='Other'&&prodTop(x)!==p.patch.category){const to=p.patch.category,sub=p.patch.subcategory||'';
+    setTimeout(()=>{openSheet(`<div class="sh-t">Move the catalogue product too?</div><div class="sh-s">“${esc(x.name)}” is in ${prodTop(x)?esc(prodTop(x)):'Uncategorised'}. Move it to <b>${esc(to)}</b>${sub?' › '+esc(sub):''} so the Quote Maker shows it there as well?</div>
+      <button class="btn block" id="mvP" style="margin-top:12px">Yes, move it</button><button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">No, leave it</button>`);
+      $('#mvP').onclick=async()=>{if(await _actP('editProduct',{id:x.id,patch:{category:to,subcategory:sub}},'Moved ✓ — stock links kept')){closeSheet();await Promise.all([loadCats(true),loadCatalogue(true)])}}},700)}
+  return r};
 </script>
 </body>
 
