@@ -8832,6 +8832,21 @@ tlpInstallSalesUi = function () {
     tlpLoadSpecRuleRows();
     setTimeout(tlpCatPush, 4000);
 };
+// Send the catalog again whenever the product list changes (a sheet uploaded or synced later,
+// a product added or moved), so Stock Live's Confirm screen sees it within seconds.
+let tlpCatPushTimer = null, tlpCatPushSig = '';
+function tlpCatPushSoon() {
+    clearTimeout(tlpCatPushTimer);
+    tlpCatPushTimer = setTimeout(() => {
+        try {
+            if (!Array.isArray(products) || !products.length) return;
+            const sig = products.length + ':' + products.map(p => (p.category || '') + '|' + (p.name || '')).join('~').length;
+            if (sig === tlpCatPushSig) return;
+            tlpCatPushSig = sig;
+            tlpCatPush();
+        } catch (e) {}
+    }, 5000);
+}
 
 // The panel lives in Admin, under the product database, because it belongs to the catalog.
 function tlpSpecRulesPanel() {
@@ -10412,6 +10427,7 @@ function tlpMergeStockProducts() {
     renderCategoryChips = function () {
         try { tlpMergeStockProducts(); } catch (e) {}
         const r = _chips.apply(this, arguments);
+        try { tlpCatPushSoon(); } catch (e) {}
         try {
             const box = document.getElementById('main-category-chips');
             if (box && tlpShared.cats.length) {
