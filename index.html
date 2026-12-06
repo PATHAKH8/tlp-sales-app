@@ -4651,7 +4651,9 @@ async function clickSyncButton() {
     }
     function tlpFillDetailScreen(p) {
         const hero = document.getElementById('pd-hero'); if (!hero) return;
-        const specs = Object.entries(p.specs || {}).filter(([k, v]) => v && String(v).length < 60).slice(0, 6);
+        const specs = Object.entries(p.specs || {})
+            .map(([k, v]) => [k, (typeof tlpSpecText === 'function') ? tlpSpecText(v, p, k) : (v == null || typeof v === 'object' ? '' : String(v))])
+            .filter(([, v]) => v && v.length < 60).slice(0, 6);
         const media = tlpMediaButtons(p);
         const price = document.getElementById('modal-product-price').innerText;
         const ref = p.model || p.sku || p.code || '';
@@ -8131,11 +8133,11 @@ async function tlpOwnerSet(keys, email, name) {
                     <option value="name" ${v.sort === 'name' ? 'selected' : ''}>Name A to Z</option>
                 </select>
             </div>
-            <div class="grid grid-cols-2 gap-3 pb-4">${list.slice(0, 60).map(tlpPriceCard).join('') || '<p class="col-span-2 text-xs text-slate-500 py-8 text-center">No machine matches.</p>'}</div>
+            <div class="grid grid-cols-2 gap-3 pb-4">${list.slice(0, 60).map(tlpPriceGridCard).join('') || '<p class="col-span-2 text-xs text-slate-500 py-8 text-center">No machine matches.</p>'}</div>
             ${list.length > 60 ? `<p class="text-[11px] text-slate-500 text-center pb-4">Showing 60 of ${list.length}. Use the search to narrow it down.</p>` : ''}
         </div>`;
     }
-    function tlpPriceCard(p) {
+    function tlpPriceGridCard(p) {
         const e = tlpE, price = tlpPriceOf(p), cost = tlpCostOf(p), img = tlpPhotosOf(p)[0] || '';
         const series = String(p.name || '').split(/\s+/)[0];
         return `<button type="button" onclick="tlpPriceShow('${e(p.id)}')" class="${TLP_PR_CARD} text-left">
@@ -8152,6 +8154,23 @@ async function tlpOwnerSet(keys, email, name) {
                 ${price && cost ? `<p class="text-[9px] text-slate-400 mt-0.5">cost ${tlpRs(cost)} · ${Math.round((price - cost) / cost * 100)}%</p>` : ''}
             </div></button>`;
     }
+    // A spec value is only printable when it is text or a number. Anything else —
+    // an object, or a promise from a half-finished load — used to reach the screen
+    // as a stray object string. It is dropped, and named once in the console.
+    function tlpSpecText(v, p, k) {
+        if (v == null) return '';
+        const t = typeof v;
+        if (t === 'string' || t === 'number' || t === 'boolean') return String(v);
+        try {
+            tlpSpecText.warned = tlpSpecText.warned || {};
+            const id = (p && (p.name || p.id)) + '|' + k;
+            if (!tlpSpecText.warned[id]) {
+                tlpSpecText.warned[id] = 1;
+                console.warn('[TLP] spec value is not text:', { product: p && p.name, key: k, value: v });
+            }
+        } catch (e) {}
+        return '';
+    }
     function tlpSpecLine(p) {
         const s = p.specs || {};
         // When several machines share a name, lead with the spec that tells them apart.
@@ -8161,7 +8180,7 @@ async function tlpOwnerSet(keys, email, name) {
             if (extra && extra.length) keys = extra.concat(keys.filter(k => extra.indexOf(k) < 0));
         }
         keys = keys.slice(0, 2);
-        return keys.map(k => String(s[k] == null ? '' : s[k])).filter(Boolean).join(' · ').slice(0, 44) || String(p.category || '');
+        return keys.map(k => tlpSpecText(s[k], p, k)).filter(Boolean).join(' · ').slice(0, 44) || String(p.category || '');
     }
     function tlpPriceFilter() { const el = document.getElementById('price-q'); tlpPriceView.q = el ? el.value : ''; tlpRenderPrices(); const n = document.getElementById('price-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
     function tlpPriceCat(c) { tlpPriceView.cat = c; tlpPriceView.sub = ''; tlpRenderPrices(); }
@@ -8175,7 +8194,7 @@ async function tlpOwnerSet(keys, email, name) {
         const p = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === tlpPriceOpen);
         if (!p) { tlpPriceOpen = ''; return tlpRenderPrices(); }
         const price = tlpPriceOf(p), cost = tlpCostOf(p), pics = tlpPhotosOf(p), rng = tlpRange(p);
-        const specs = Object.entries(p.specs || {}).slice(0, 8);
+        const specs = Object.entries(p.specs || {}).map(([k, v]) => [k, tlpSpecText(v, p, k)]).filter(([, v]) => v).slice(0, 8);
         const stock = p.stock && /in stock/i.test(String(p.stock)) ? 'Yes' : '—';
         box.innerHTML = `
         <div class="relative h-[208px] bg-slate-100 shrink-0">
@@ -8627,53 +8646,6 @@ async function tlpStockGet(action, extra) {
     return j.data;
 }
 
-// ---------- Price Book card (buying rates → Quote at / Lowest) ----------
-// Read from the stock app's Price Book. The server sends buying rates only to admins and
-// "Purchase rates" users; everyone else gets just the two prices, freshness and stock.
-const TLP_PB_URL = 'https://pathakh8.github.io/tlp-sales-app/prices/';
-async function tlpPriceCard(p) {
-    const box = document.getElementById('tlp-pb-card'); if (!box) return;
-    box.innerHTML = '';
-    if (!localStorage.getItem('tlp_session_token') || !p) return;
-    const key = tlpProductKey(p), city = (selectedShowroom && selectedShowroom.city) || 'Howrah';
-    const rs = n => n ? '₹' + Math.round(+n).toLocaleString('en-IN') : '—', e = v => tlpE(String(v == null ? '' : v));
-    box.dataset.key = key;
-    box.innerHTML = '<div class="text-[11px] text-slate-500 border border-slate-200 rounded-xl p-3">Price Book: working out the price for ' + e(city) + '…</div>';
-    let d;
-    try { d = await tlpStockGet('pbPrice', { key: key, city: city }); } catch (err) { box.innerHTML = ''; return; }
-    if (box.dataset.key !== key) return;
-    const tone = { fresh: 'bg-emerald-100 text-emerald-800', check: 'bg-amber-100 text-amber-800', old: 'bg-red-100 text-red-800', none: 'bg-slate-200 text-slate-700' }[d.status] || '';
-    let h = `<div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
-        <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-widest text-slate-500">PRICE BOOK · FOR ${e(String(city).toUpperCase())}</span><span class="text-[10px] font-black rounded-full px-2 py-0.5 ${tone}">${e(d.statusText)}</span></div>`;
-    if (d.status !== 'none') h += `<div class="grid ${d.lowest ? 'grid-cols-2' : 'grid-cols-1'} gap-2 ${d.status === 'old' ? 'opacity-60' : ''}">
-            <div class="rounded-lg bg-blue-800 text-white p-2.5"><div class="text-[10px] font-black">QUOTE AT</div><div class="text-lg font-extrabold">${rs(d.quote)}</div><div class="text-[10px]">+ GST</div></div>
-            ${d.lowest ? `<div class="rounded-lg border-2 border-red-600 p-2"><div class="text-[10px] font-black text-red-700">LOWEST</div><div class="text-lg font-extrabold text-slate-900">${rs(d.lowest)}</div><div class="text-[10px] text-slate-500">below needs approval</div></div>` : ''}</div>`;
-    h += `<p class="text-[11px] text-slate-600 leading-snug">${e(d.reason)}</p>
-        ${d.delivery ? `<div class="flex justify-between text-[11px]"><span class="text-slate-500">Delivery</span><span class="font-semibold text-slate-800">${e(d.delivery)}</span></div>` : ''}
-        <div class="flex justify-between text-[11px]"><span class="text-slate-500">Stock</span><span class="font-semibold text-slate-800">${d.stock.total ? (d.stock.here ? d.stock.here + ' in ' + e(city) : 'None in ' + e(city)) + (d.stock.total > d.stock.here ? ' · ' + e(d.stock.text) : '') : 'Not in stock'}</span></div>`;
-    if (d.floorHidden && d.status !== 'none' && d.status !== 'old') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" data-kind="price" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Customer wants a lower price? Ask for approval</button>`;
-    if (d.status !== 'fresh') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Ask for a fresh rate</button>`;
-    if (d.suppliers && d.status !== 'none') {
-        const best = d.suppliers[0] || {};
-        h += `<div class="border-t border-slate-100 pt-2 space-y-1"><div class="text-[10px] font-black tracking-widest text-red-700">BUYING DETAILS · ONLY YOU SEE THIS</div>
-            ${d.unit ? `<div class="flex justify-between text-[11px]"><span class="text-slate-500">This unit (${e(d.unit.location)}, ${d.unit.days} days)</span><b>${rs(d.unit.cost)}</b></div>` : ''}
-            <div class="flex justify-between text-[11px]"><span class="text-slate-500">Best rate · ${e(best.supplier)}</span><b>${rs(d.cost)} landed</b></div>
-            ${d.margin ? `<div class="flex justify-between text-[11px] bg-emerald-50 rounded px-2 py-1"><span class="text-emerald-800 font-bold">Margin at quote price</span><b class="text-emerald-800">${rs(d.margin.amount)} · ${d.margin.pct}%</b></div>` : ''}
-            <a href="${TLP_PB_URL}" target="_blank" rel="noopener" data-c="${e(city)}" onclick="localStorage.setItem('pb_city',this.dataset.c)" class="block text-[11px] font-bold text-blue-700 pt-1">All ${d.suppliers.length} supplier${d.suppliers.length > 1 ? 's' : ''} and history ›</a></div>`;
-    } else if (d.status === 'none' && tlpCanCost()) h += `<a href="${TLP_PB_URL}#add" target="_blank" rel="noopener" class="block text-[11px] font-bold text-blue-700">Add a buying rate ›</a>`;
-    box.innerHTML = h + '</div>';
-}
-async function tlpAskRate(btn) {
-    const key = btn.dataset.k, model = btn.dataset.m, city = btn.dataset.c, kind = btn.dataset.kind || 'rate';
-    let note = '';
-    if (kind === 'price') { const v = prompt('What price does the customer want? (optional)', ''); if (v === null) return; note = v ? 'customer asks ₹' + v : ''; }
-    try {
-        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pbRequest', session: localStorage.getItem('tlp_session_token') || '', key: key, model: model, city: city, kind: kind, note: note }) });
-        const j = await r.json(); if (!j.ok) throw new Error(j.error);
-        btn.textContent = kind === 'price' ? 'Sent for approval.' : 'Asked. The price updates once it is approved.'; btn.disabled = true;
-    } catch (err) { showNotification('Could not ask: ' + err.message, 'error'); }
-}
-
 // ---------- keeping the shared list fresh ----------
 // Written whenever this app loads the catalog, so the people adding stock always
 // match against today's machines. Quiet: nobody is told, nothing is blocked.
@@ -8832,21 +8804,6 @@ tlpInstallSalesUi = function () {
     tlpLoadSpecRuleRows();
     setTimeout(tlpCatPush, 4000);
 };
-// Send the catalog again whenever the product list changes (a sheet uploaded or synced later,
-// a product added or moved), so Stock Live's Confirm screen sees it within seconds.
-let tlpCatPushTimer = null, tlpCatPushSig = '';
-function tlpCatPushSoon() {
-    clearTimeout(tlpCatPushTimer);
-    tlpCatPushTimer = setTimeout(() => {
-        try {
-            if (!Array.isArray(products) || !products.length) return;
-            const sig = products.length + ':' + products.map(p => (p.category || '') + '|' + (p.name || '')).join('~').length;
-            if (sig === tlpCatPushSig) return;
-            tlpCatPushSig = sig;
-            tlpCatPush();
-        } catch (e) {}
-    }, 5000);
-}
 
 // The panel lives in Admin, under the product database, because it belongs to the catalog.
 function tlpSpecRulesPanel() {
@@ -10381,6 +10338,69 @@ async function qpPreview() {
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal') && /^qp-(qty|rate|extras)$/.test(e.target.id || '')) qpUpdateTotals(); });
 
 
+// ---------- Price Book card (buying rates → Quote at / Lowest) ----------
+// Read from the stock app's Price Book. The server sends buying rates only to admins and
+// "Purchase rates" users; everyone else gets just the two prices, freshness and stock.
+const TLP_PB_URL = 'https://pathakh8.github.io/tlp-sales-app/prices/';
+async function tlpPriceCard(p) {
+    const box = document.getElementById('tlp-pb-card'); if (!box) return;
+    box.innerHTML = '';
+    if (!localStorage.getItem('tlp_session_token') || !p) return;
+    const key = tlpProductKey(p), city = (selectedShowroom && selectedShowroom.city) || 'Howrah';
+    const rs = n => n ? '₹' + Math.round(+n).toLocaleString('en-IN') : '—', e = v => tlpE(String(v == null ? '' : v));
+    box.dataset.key = key;
+    box.innerHTML = '<div class="text-[11px] text-slate-500 border border-slate-200 rounded-xl p-3">Price Book: working out the price for ' + e(city) + '…</div>';
+    let d;
+    try { d = await tlpStockGet('pbPrice', { key: key, city: city }); } catch (err) { box.innerHTML = ''; return; }
+    if (box.dataset.key !== key) return;
+    const tone = { fresh: 'bg-emerald-100 text-emerald-800', check: 'bg-amber-100 text-amber-800', old: 'bg-red-100 text-red-800', none: 'bg-slate-200 text-slate-700' }[d.status] || '';
+    let h = `<div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
+        <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-widest text-slate-500">PRICE BOOK · FOR ${e(String(city).toUpperCase())}</span><span class="text-[10px] font-black rounded-full px-2 py-0.5 ${tone}">${e(d.statusText)}</span></div>`;
+    if (d.status !== 'none') h += `<div class="grid ${d.lowest ? 'grid-cols-2' : 'grid-cols-1'} gap-2 ${d.status === 'old' ? 'opacity-60' : ''}">
+            <div class="rounded-lg bg-blue-800 text-white p-2.5"><div class="text-[10px] font-black">QUOTE AT</div><div class="text-lg font-extrabold">${rs(d.quote)}</div><div class="text-[10px]">+ GST</div></div>
+            ${d.lowest ? `<div class="rounded-lg border-2 border-red-600 p-2"><div class="text-[10px] font-black text-red-700">LOWEST</div><div class="text-lg font-extrabold text-slate-900">${rs(d.lowest)}</div><div class="text-[10px] text-slate-500">below needs approval</div></div>` : ''}</div>`;
+    h += `<p class="text-[11px] text-slate-600 leading-snug">${e(d.reason)}</p>
+        ${d.delivery ? `<div class="flex justify-between text-[11px]"><span class="text-slate-500">Delivery</span><span class="font-semibold text-slate-800">${e(d.delivery)}</span></div>` : ''}
+        <div class="flex justify-between text-[11px]"><span class="text-slate-500">Stock</span><span class="font-semibold text-slate-800">${d.stock.total ? (d.stock.here ? d.stock.here + ' in ' + e(city) : 'None in ' + e(city)) + (d.stock.total > d.stock.here ? ' · ' + e(d.stock.text) : '') : 'Not in stock'}</span></div>`;
+    if (d.floorHidden && d.status !== 'none' && d.status !== 'old') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" data-kind="price" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Customer wants a lower price? Ask for approval</button>`;
+    if (d.status !== 'fresh') h += `<button type="button" data-k="${e(key)}" data-m="${e(d.model)}" data-c="${e(city)}" onclick="tlpAskRate(this)" class="w-full border border-slate-300 rounded-lg py-2 text-[11px] font-bold text-slate-700 min-h-[40px]">Ask for a fresh rate</button>`;
+    if (d.suppliers && d.status !== 'none') {
+        const best = d.suppliers[0] || {};
+        h += `<div class="border-t border-slate-100 pt-2 space-y-1"><div class="text-[10px] font-black tracking-widest text-red-700">BUYING DETAILS · ONLY YOU SEE THIS</div>
+            ${d.unit ? `<div class="flex justify-between text-[11px]"><span class="text-slate-500">This unit (${e(d.unit.location)}, ${d.unit.days} days)</span><b>${rs(d.unit.cost)}</b></div>` : ''}
+            <div class="flex justify-between text-[11px]"><span class="text-slate-500">Best rate · ${e(best.supplier)}</span><b>${rs(d.cost)} landed</b></div>
+            ${d.margin ? `<div class="flex justify-between text-[11px] bg-emerald-50 rounded px-2 py-1"><span class="text-emerald-800 font-bold">Margin at quote price</span><b class="text-emerald-800">${rs(d.margin.amount)} · ${d.margin.pct}%</b></div>` : ''}
+            <a href="${TLP_PB_URL}" target="_blank" rel="noopener" data-c="${e(city)}" onclick="localStorage.setItem('pb_city',this.dataset.c)" class="block text-[11px] font-bold text-blue-700 pt-1">All ${d.suppliers.length} supplier${d.suppliers.length > 1 ? 's' : ''} and history ›</a></div>`;
+    } else if (d.status === 'none' && tlpCanCost()) h += `<a href="${TLP_PB_URL}#add" target="_blank" rel="noopener" class="block text-[11px] font-bold text-blue-700">Add a buying rate ›</a>`;
+    box.innerHTML = h + '</div>';
+}
+async function tlpAskRate(btn) {
+    const key = btn.dataset.k, model = btn.dataset.m, city = btn.dataset.c, kind = btn.dataset.kind || 'rate';
+    let note = '';
+    if (kind === 'price') { const v = prompt('What price does the customer want? (optional)', ''); if (v === null) return; note = v ? 'customer asks ₹' + v : ''; }
+    try {
+        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pbRequest', session: localStorage.getItem('tlp_session_token') || '', key: key, model: model, city: city, kind: kind, note: note }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error);
+        btn.textContent = kind === 'price' ? 'Sent for approval.' : 'Asked. The price updates once it is approved.'; btn.disabled = true;
+    } catch (err) { showNotification('Could not ask: ' + err.message, 'error'); }
+}
+
+// Send the catalog again whenever the product list changes (a sheet uploaded or synced later,
+// a product added or moved), so Stock Live's Confirm screen sees it within seconds.
+let tlpCatPushTimer = null, tlpCatPushSig = '';
+function tlpCatPushSoon() {
+    clearTimeout(tlpCatPushTimer);
+    tlpCatPushTimer = setTimeout(() => {
+        try {
+            if (!Array.isArray(products) || !products.length) return;
+            const sig = products.length + ':' + products.map(p => (p.category || '') + '|' + (p.name || '')).join('~').length;
+            if (sig === tlpCatPushSig) return;
+            tlpCatPushSig = sig;
+            tlpCatPush();
+        } catch (e) {}
+    }, 5000);
+}
+
 
 // ================= SHARED PRODUCT CATEGORIES (kept by the Stock app) =================
 // Admins manage the category list in Stock Live → Configuration → Product categories. This app
@@ -10427,7 +10447,6 @@ function tlpMergeStockProducts() {
     renderCategoryChips = function () {
         try { tlpMergeStockProducts(); } catch (e) {}
         const r = _chips.apply(this, arguments);
-        try { tlpCatPushSoon(); } catch (e) {}
         try {
             const box = document.getElementById('main-category-chips');
             if (box && tlpShared.cats.length) {
