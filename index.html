@@ -8663,9 +8663,31 @@ async function tlpCatPush() {
         let hash = 0;
         for (let i = 0; i < stamp.length; i++) { hash = ((hash << 5) - hash + stamp.charCodeAt(i)) | 0; }
         const mark = String(hash) + ':' + Math.floor(Date.now() / 86400000);
+        tlpMediaPush();
         if (localStorage.getItem('tlp_catalog_pushed') === mark) return;
         const r = await tlpApi({ action: 'catalog_snapshot', items: items });
         if (!r.error) localStorage.setItem('tlp_catalog_pushed', mark);
+    } catch (e) {}
+}
+
+// Pictures, catalogue PDFs and videos go to Stock Live too, so the Confirm screen can show the
+// catalogue machine next to the real one.
+async function tlpMediaPush() {
+    try {
+        if (!Array.isArray(products) || !products.length) return;
+        const items = products.map(p => {
+            const l = p.links || {};
+            let img = ''; try { img = (getProductImageCandidates(p, 900) || [])[0] || ''; } catch (e) {}
+            if (/^data:/.test(img)) img = '';
+            return { key: tlpProductKey(p), image: img, pdf: l.catalogPdf || '', video: l.video || l.describedVideo || '' };
+        }).filter(x => x.key && (x.image || x.pdf || x.video));
+        if (!items.length) return;
+        const sig = items.length + ':' + items.map(x => x.key + x.image).join('').length;
+        if (localStorage.getItem('tlp_media_pushed') === sig + ':' + Math.floor(Date.now() / 86400000)) return;
+        const r = await fetch(TLP_STOCK_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'catMedia', session: localStorage.getItem('tlp_session_token') || '', items }) });
+        const j = await r.json();
+        if (j.ok) localStorage.setItem('tlp_media_pushed', sig + ':' + Math.floor(Date.now() / 86400000));
     } catch (e) {}
 }
 

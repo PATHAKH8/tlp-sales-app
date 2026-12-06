@@ -3066,6 +3066,86 @@ const _actP=act;act=async function(a,p,m){const before=a==='updateItem'&&p&&p.pa
       <button class="btn block" id="mvP" style="margin-top:12px">Yes, move it</button><button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">No, leave it</button>`);
       $('#mvP').onclick=async()=>{if(await _actP('editProduct',{id:x.id,patch:{category:to,subcategory:sub}},'Moved ✓ — stock links kept')){closeSheet();await Promise.all([loadCats(true),loadCatalogue(true)])}}},700)}
   return r};
+
+/* ================= LINKING, UPGRADED: compare side by side · full-screen photos · AI check · learning ================= */
+/* 1. Learning: a machine group confirmed before is suggested first next time. */
+const _catSuggestL=catSuggest;
+catSuggest=function(f,limit){const r=_catSuggestL(f,limit);const g=String(f.group||'').toLowerCase();if(!g)return r;
+  const prev=S.items.filter(x=>x.catalogKey&&x.matchStatus==='ok'&&groupOf(x).toLowerCase()===g).sort((a,b)=>(b.matchedAt||0)-(a.matchedAt||0))[0];
+  const e=prev&&catByKey(prev.catalogKey);if(!e)return r;const out=[{c:e,score:9,learned:true}].concat(r.filter(x=>x.c.key!==e.key));return out.slice(0,limit||3)};
+/* 2. How alike are the specs? */
+const numsOf=v=>(String(v||'').replace(/,/g,'').match(/\d+(\.\d+)?/g)||[]).map(Number);
+function specSame(a,b){if(!a||!b)return null;if(catNorm(a)===catNorm(b))return true;const x=numsOf(a),y=numsOf(b);if(x.length&&y.length)return x.length===y.length?x.every((n,i)=>Math.abs(n-y[i])<=Math.max(0.01,Math.abs(n)*0.02)):x[0]===y[0];
+  const wa=catWords(a),wb=catWords(b);return wa.length&&wb.length&&wa.filter(w=>wb.includes(w)).length>=Math.min(wa.length,wb.length)*0.7}
+function specTable(i,e){const mine={},theirs={},label={};(i.specs||[]).forEach(s=>{if(s&&s.label&&String(s.value||'').trim()){const k=catNorm(s.label);mine[k]=String(s.value).trim();label[k]=label[k]||s.label}});
+  Object.keys(e.specs||{}).forEach(k0=>{const k=catNorm(k0),v=String(e.specs[k0]||'').trim();if(v){theirs[k]=v;label[k]=label[k]||k0}});
+  // loose label match: "Motor" vs "Motor power"
+  Object.keys(mine).forEach(k=>{if(theirs[k]!==undefined)return;const t=Object.keys(theirs).find(t=>mine[t]===undefined&&(t.includes(k)||k.includes(t))&&Math.min(t.length,k.length)>=4);if(t){theirs[k]=theirs[t];delete theirs[t]}});
+  const deciding=catDeciding(e.category).map(catNorm);const keys=[...new Set(deciding.filter(k=>mine[k]!==undefined||theirs[k]!==undefined).concat(Object.keys(theirs),Object.keys(mine)))];
+  const rows=keys.map(k=>({k,label:label[k]||k,a:mine[k]||'',b:theirs[k]||'',same:specSame(mine[k],theirs[k]),key:deciding.includes(k)}));
+  const both=rows.filter(r=>r.same!==null);return {rows,both:both.length,match:both.filter(r=>r.same).length}}
+/* 3. Full-screen photo viewer: swipe/arrow through, tap or pinch to zoom */
+function openLB(urls,ix){urls=(urls||[]).filter(Boolean);if(!urls.length)return;let k=Math.max(0,Math.min(ix||0,urls.length-1)),z=false;
+  let lb=document.getElementById('lbox');if(!lb){lb=document.createElement('div');lb.id='lbox';document.body.appendChild(lb)}
+  lb.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(8,12,20,.96);display:flex;flex-direction:column;touch-action:pinch-zoom';
+  const draw=()=>{lb.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff"><b style="flex:1">${k+1} / ${urls.length}</b><a href="${esc(fullUrl(urls[k]))}" target="_blank" rel="noopener" style="color:#cfe0ff;font-size:13px">Open original ↗</a><button id="lbX" style="color:#fff;font-size:26px;line-height:1;padding:2px 8px">×</button></div>
+    <div id="lbS" style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center"><img id="lbI" src="${esc(fullUrl(urls[k]))}" style="${z?'width:220%;max-width:none':'max-width:100%;max-height:100%;object-fit:contain'};cursor:${z?'zoom-out':'zoom-in'}"></div>
+    ${urls.length>1?`<div style="display:flex;gap:10px;justify-content:center;padding:10px"><button id="lbP" class="btn soft">‹ Prev</button><button id="lbN" class="btn soft">Next ›</button></div>`:''}`;
+    lb.querySelector('#lbX').onclick=()=>lb.remove();lb.querySelector('#lbI').onclick=()=>{z=!z;draw()};
+    if(urls.length>1){lb.querySelector('#lbP').onclick=()=>{k=(k-1+urls.length)%urls.length;z=false;draw()};lb.querySelector('#lbN').onclick=()=>{k=(k+1)%urls.length;z=false;draw()}}
+    let sx=null;const s=lb.querySelector('#lbS');s.addEventListener('touchstart',e=>{if(e.touches.length===1&&!z)sx=e.touches[0].clientX},{passive:true});
+    s.addEventListener('touchend',e=>{if(sx===null||urls.length<2)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60){k=(k+(dx<0?1:-1)+urls.length)%urls.length;draw()}},{passive:true})};
+  draw();lb.tabIndex=-1;lb.focus();lb.onkeydown=e=>{if(e.key==='Escape')lb.remove();if(e.key==='ArrowRight'&&urls.length>1){k=(k+1)%urls.length;draw()}if(e.key==='ArrowLeft'&&urls.length>1){k=(k-1+urls.length)%urls.length;draw()}}}
+/* 4. Compare sheet */
+const CMP={itemId:'',keys:[],ix:0,ai:{}};
+function cmpKeysFor(i){return catSuggest({name:i.name,group:groupOf(i),type:i.type,size:i.size,brand:i.brand,model:i.model},5).map(h=>h.c.key)}
+function openCompare(itemId,key){const i=S.items.find(x=>x.id===itemId);if(!i)return;let keys=cmpKeysFor(i);if(key&&!keys.includes(key))keys.unshift(key);
+  Object.assign(CMP,{itemId,keys,ix:Math.max(0,keys.indexOf(key))});openSheet('<div id="cmpRoot"></div>');drawCompare()}
+function drawCompare(){const root=$('#cmpRoot');if(!root)return;const i=S.items.find(x=>x.id===CMP.itemId),e=catByKey(CMP.keys[CMP.ix]);if(!i)return;
+  if(!e){root.innerHTML='<div class="empty">No catalogue suggestion. Search the catalogue or add a new product.</div>';return}
+  const T=specTable(i,e),pct=T.both?Math.round(T.match*100/T.both):null,ai=CMP.ai[i.id+'|'+e.key],learned=(catSuggest({name:i.name,group:groupOf(i)},1)[0]||{}).learned&&CMP.ix===0;
+  const ph=(i.photos||[]).filter(okUrl);const col=(t,img,all,name,sub,ex)=>`<div style="min-width:0"><div class="muted" style="font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:5px">${t}</div>
+    ${img?`<button data-lbset="${esc(JSON.stringify(all))}" style="display:block;width:100%;aspect-ratio:4/3;border-radius:12px;background:#f1f4f8 center/contain no-repeat;background-image:url('${esc(fixImg(img,700))}');border:1px solid var(--line);position:relative"><span style="position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 7px;border-radius:9px">⤢ ${all.length>1?all.length+' photos':'open'}</span></button>`:`<div style="aspect-ratio:4/3;border-radius:12px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;color:var(--ink2);padding:8px">No picture in the catalogue yet</div>`}
+    ${all.length>1?`<div style="display:flex;gap:5px;margin-top:5px;overflow:auto">${all.slice(0,6).map((u,n)=>`<button data-lbset="${esc(JSON.stringify(all))}" data-lbix="${n}" style="flex:none;width:44px;height:36px;border-radius:7px;background:#eee center/cover;background-image:url('${esc(fixImg(u,120))}')"></button>`).join('')}</div>`:''}
+    <div style="font-weight:700;margin-top:7px;font-size:14px;line-height:1.25">${esc(name)}</div><div class="muted" style="font-size:12px">${sub}</div>${ex||''}</div>`;
+  root.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div class="sh-t" style="margin:0">Same machine?</div>${CMP.keys.length>1?`<div class="row" style="gap:6px"><button class="btn soft" data-cmpgo="-1" style="padding:5px 10px" ${CMP.ix?'':'disabled'}>‹</button><span class="muted" style="font-size:12.5px">Suggestion ${CMP.ix+1} of ${CMP.keys.length}</span><button class="btn soft" data-cmpgo="1" style="padding:5px 10px" ${CMP.ix<CMP.keys.length-1?'':'disabled'}>›</button></div>`:''}</div>
+   ${learned?`<div class="muted" style="font-size:12.5px;margin-top:4px">💡 Machines in this group were tied to this catalogue machine before.</div>`:''}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
+    ${col('In stock · real photo',ph[0],ph,i.name||groupOf(i),esc(locNm(i.locationId))+' · '+q(i)+' nos'+(i.brand?' · '+esc(i.brand):'')+(i.model?' · '+esc(i.model):''))}
+    ${col('Catalogue',e.image,e.image?[e.image]:[],e.name,esc(e.category)+(e.subcategory?' · '+esc(e.subcategory):''),(e.pdf||e.video)?`<div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap">${e.pdf?`<a class="btn ghost" href="${esc(e.pdf)}" target="_blank" rel="noopener" style="padding:4px 9px;font-size:12px">📄 Catalogue PDF</a>`:''}${e.video?`<a class="btn ghost" href="${esc(e.video)}" target="_blank" rel="noopener" style="padding:4px 9px;font-size:12px">▶ Video</a>`:''}</div>`:'')}
+   </div>
+   <div class="card" style="margin-top:12px;padding:0;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:${pct===null?'#f4f6f9':pct>=80?'#e8f6ee':pct>=50?'#fff6e0':'#fdeceb'}"><b style="flex:1">Specifications</b>${pct===null?'<span class="muted" style="font-size:12.5px">nothing to compare — check the photos</span>':`<b style="color:${pct>=80?'var(--ok)':pct>=50?'#a36b00':'var(--red)'}">${T.match} of ${T.both} match</b>`}</div>
+    ${T.rows.length?`<table class="otbl" style="margin:0"><tr><th>Spec</th><th>In stock</th><th>Catalogue</th><th></th></tr>${T.rows.map(r=>`<tr><td>${esc(r.label)}${r.key?' <span title="decides the variant" style="color:var(--blue)">●</span>':''}</td><td>${esc(r.a)||'<span class="muted">—</span>'}</td><td>${esc(r.b)||'<span class="muted">—</span>'}</td><td style="font-weight:800;color:${r.same===true?'var(--ok)':r.same===false?'var(--red)':'var(--ink3)'}">${r.same===true?'✓':r.same===false?'✗':''}</td></tr>`).join('')}</table>`:'<div class="muted" style="padding:10px 12px;font-size:13px">Neither side has specs written down.</div>'}</div>
+   <div id="cmpAI" style="margin-top:10px">${ai?aiBox(ai):`<button class="btn soft block" data-cmpai="1">🤖 Ask AI to compare the photos and specs</button>`}</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+    ${catCanConfirm()?`<button class="btn" data-cmpok="1" style="grid-column:1/-1">✓ Same machine — confirm</button>`:''}
+    <button class="btn soft" data-cmpno="1">✗ Not this one</button><button class="btn soft" data-cfsearch="${esc(i.id)}">🔍 Search catalogue</button>
+    ${can('add')||catCanConfirm()?`<button class="btn ghost" data-cfnew="${esc(i.id)}" style="grid-column:1/-1">＋ Not in catalogue — new product</button>`:''}
+   </div>`}
+function aiBox(a){if(a.loading)return `<div class="card" style="padding:12px;text-align:center"><span class="spin"></span> AI is looking at both machines…</div>`;if(a.err)return `<div class="card" style="padding:11px 12px;color:var(--red);font-size:13.5px">${esc(a.err)}</div>`;
+  const c={same:['#e8f6ee','var(--ok)','Looks like the same machine'],variant:['#fff6e0','#a36b00','Same design, different size / variant'],different:['#fdeceb','var(--red)','Looks like a different machine'],unsure:['#f4f6f9','var(--ink2)','Not sure — check yourself']}[a.verdict]||['#f4f6f9','var(--ink2)','Not sure'];
+  return `<div class="card" style="padding:11px 13px;background:${c[0]}"><div style="font-weight:800;color:${c[1]}">🤖 ${c[2]} · ${a.confidence}%</div>${a.why?`<div style="font-size:13.5px;margin-top:3px">${esc(a.why)}</div>`:''}${(a.differences||[]).length?`<ul style="margin:6px 0 0 18px;padding:0;font-size:13px">${a.differences.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}${a.variant?`<div class="muted" style="font-size:12.5px;margin-top:5px">Variant: ${esc(a.variant.label)} ${esc(a.variant.value)}</div>`:''}${a.pics&&!a.pics.theirs?'<div class="muted" style="font-size:12px;margin-top:4px">No catalogue picture — AI used the specs and our photo only.</div>':''}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.lbset){e.preventDefault();openLB(JSON.parse(d.lbset),+(d.lbix||0));return}
+  if(d.cmp){const [id,key]=d.cmp.split('||');openCompare(id,key);return}
+  if(!b.closest('#cmpRoot'))return;
+  if(d.cmpgo){CMP.ix=Math.max(0,Math.min(CMP.keys.length-1,CMP.ix+(+d.cmpgo)));drawCompare();return}
+  if(d.cmpno){if(CMP.ix<CMP.keys.length-1){CMP.ix++;drawCompare()}else{toast('No more suggestions — search the catalogue or add a new product')}return}
+  if(d.cmpok){const k=CMP.keys[CMP.ix];closeSheet();await catPick(k,CMP.itemId);return}
+  if(d.cmpai){const k=CMP.itemId+'|'+CMP.keys[CMP.ix];CMP.ai[k]={loading:true};drawCompare();
+    try{const j=await SB.post({action:'aiCompare',itemId:CMP.itemId,key:CMP.keys[CMP.ix]});CMP.ai[k]=j.res||j.data&&j.data.res||j.result||{}}catch(x){CMP.ai[k]={err:x.message}}
+    if(!CMP.ai[k].verdict&&!CMP.ai[k].err)CMP.ai[k]={err:'AI did not answer — try again'};drawCompare();return}});
+/* 5. Confirm cards: catalogue thumbnails, ⇄ Compare on every suggestion, tap our photo to open it */
+const _postCmp=catsPostRender;catsPostRender=function(){_postCmp();if(ui.view!=='confirm')return;
+  document.querySelectorAll('#view [data-catfix][data-catkey]').forEach(btn=>{const row=btn.closest('.catrow');if(!row||row.dataset.cmpd)return;row.dataset.cmpd='1';
+    const e=catByKey(btn.dataset.catkey),i=S.items.find(x=>x.id===btn.dataset.catfix);if(!e||!i)return;
+    if(e.image)row.insertAdjacentHTML('afterbegin',`<button data-lbset="${esc(JSON.stringify([e.image]))}" title="Open catalogue picture" style="flex:none;width:54px;height:44px;border-radius:8px;margin-right:9px;background:#f1f4f8 center/cover;background-image:url('${esc(fixImg(e.image,160))}');border:1px solid var(--line)"></button>`);
+    const T=specTable(i,e);const tag=T.both?`<span style="font-size:11.5px;font-weight:700;color:${T.match===T.both?'var(--ok)':T.match*2>=T.both?'#a36b00':'var(--red)'}"> · specs ${T.match}/${T.both}</span>`:'';
+    const sub=row.querySelector('.muted');if(sub)sub.insertAdjacentHTML('beforeend',tag);
+    if((catSuggest({name:i.name,group:groupOf(i)},1)[0]||{}).learned&&(catSuggest({name:i.name,group:groupOf(i)},1)[0].c.key===e.key)&&sub)sub.insertAdjacentHTML('beforeend',' <span style="font-size:11.5px;color:var(--blue);font-weight:700">· tied like this before</span>');
+    btn.insertAdjacentHTML('beforebegin',`<button class="btn ghost" data-cmp="${esc(i.id+'||'+e.key)}" style="padding:7px 10px;font-size:13px;margin-right:6px">⇄ Compare</button>`)});
+  document.querySelectorAll('#view .card > .row > .th').forEach(th=>{if(th.dataset.lbd)return;const card=th.closest('.card');const id=(card.querySelector('[data-cfnew],[data-cfsearch]')||{}).dataset;const i=id&&S.items.find(x=>x.id===(id.cfnew||id.cfsearch));if(!i||!(i.photos||[]).length)return;
+    th.dataset.lbd='1';th.style.cursor='zoom-in';th.title='Open photos';th.onclick=()=>openLB(i.photos.filter(okUrl),0)})};
 </script>
 </body>
 
