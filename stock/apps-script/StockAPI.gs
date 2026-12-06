@@ -204,6 +204,8 @@ function handle_(p, isPost) {
         case 'approveCat': if (!admin) throw new Error('Admins only'); res = approveCat_(String(p.id || ''), !!p.ok); break;
         case 'saveProduct': res = saveProduct_(p.prod || {}, by, me); break;
         case 'editProduct': res = editProduct_(String(p.id || ''), p.patch || {}, by, me); break;
+        case 'catMedia': if (!admin) throw new Error('Admins only'); res = catMedia_(p.items || []); break;
+        case 'aiCompare': res = aiCompare_(String(p.itemId || ''), String(p.key || '').toLowerCase(), me); break;
         case 'decideProduct': res = decideProduct_(String(p.id || ''), !!p.ok, p.patch || null, by, me); break;
         case 'bulkMatch': res = (p.ids || []).slice(0, 200).map(id => matchItem_(String(id), p.catalogKey || '', p.catalogName || '', by, me)).length; break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
@@ -403,7 +405,9 @@ function catalogue_() {
     if (c) rules[c] = String(r.labels || '').split(',').map(x => x.trim()).filter(Boolean);
   });
   const have = {}; cat.forEach(c => have[c.key] = 1);
-  prods_().filter(x => x.status === 'approved' && x.key && !have[x.key]).forEach(x => cat.push({ key: x.key, name: x.name, category: x.category, subcategory: x.subcategory, specs: x.specs, fromStock: true }));
+  prods_().filter(x => x.status === 'approved' && x.key && !have[x.key]).forEach(x => cat.push({ key: x.key, name: x.name, category: x.category, subcategory: x.subcategory, specs: x.specs, fromStock: true, image: x.photo }));
+  const media = {}; appRows_(MEDIA_TAB).forEach(r => { const k = String(r.key || '').toLowerCase(); if (k) media[k] = r; });
+  cat.forEach(c => { const m = media[c.key]; if (!m) return; if (m.image && !c.image) c.image = String(m.image); if (m.pdf) c.pdf = String(m.pdf); if (m.video) c.video = String(m.video); });
   const at = cat.length ? String((appRows_('Catalog')[0] || {}).updated_at || '') : '';
   return { catalog: cat, variants: variants, rules: rules, at: at, linked: !!P.getProperty('APP_SHEET_ID') };
 }
@@ -1391,4 +1395,56 @@ function editProduct_(id, patch, by, me) {
     bump_();
   }
   return { key: key, retied: moved };
+}
+
+/* ---- catalogue pictures, PDFs and videos (sent by the Quote Maker, which keeps them) ---- */
+const MEDIA_TAB = 'Catalog_Media', MEDIA_COLS = ['key', 'image', 'pdf', 'video', 'updated_at'];
+function catMedia_(items) {
+  const now = new Date().toISOString();
+  const rows = items.slice(0, 5000).map(x => [String(x.key || '').toLowerCase().slice(0, 300), String(x.image || '').slice(0, 1000), String(x.pdf || '').slice(0, 1000), String(x.video || '').slice(0, 1000), now])
+    .filter(r => r[0] && (r[1] || r[2] || r[3]));
+  const sh = appTab_(MEDIA_TAB, MEDIA_COLS);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), MEDIA_COLS.length)).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, MEDIA_COLS.length).setValues(rows);
+  return { saved: rows.length };
+}
+
+/* ---- AI: is the machine on the floor the same as the catalogue machine? ---- */
+function imgData_(u) {
+  u = String(u || ''); if (!u) return '';
+  if (/^data:image\//.test(u)) return u;
+  const id = (u.match(/(?:[?&]id=|\/d\/|\/file\/d\/)([\w-]{20,})/) || [])[1];
+  const tries = [];
+  if (/lh3\.googleusercontent\.com\/d\//.test(u)) tries.push({ url: u.replace(/=[ws]\d+.*$/, '') + '=w900' });
+  if (id) tries.push({ url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w900', auth: true });
+  if (!/drive\.google\.com|lh3\.googleusercontent/.test(u)) tries.push({ url: u });
+  for (const t of tries) {
+    try {
+      const o = { muteHttpExceptions: true, followRedirects: true }; if (t.auth) o.headers = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+      const r = UrlFetchApp.fetch(t.url, o); if (r.getResponseCode() !== 200) continue;
+      const b = r.getBlob(), ct = String(b.getContentType() || '').split(';')[0], by = b.getBytes();
+      if (/^image\/(jpeg|png|webp)$/.test(ct) && by.length < 7e6) return 'data:' + ct + ';base64,' + Utilities.base64Encode(by);
+    } catch (e) {}
+  }
+  if (id) { try { const b = DriveApp.getFileById(id).getBlob(), ct = String(b.getContentType() || ''), by = b.getBytes(); if (/^image\//.test(ct) && by.length < 7e6) return 'data:' + ct + ';base64,' + Utilities.base64Encode(by); } catch (e) {} }
+  return '';
+}
+function aiCompare_(itemId, key, me) {
+  const it = toItem_(findItem_(itemId));
+  const c = catalogue_().catalog.find(x => x.key === key); if (!c) throw new Error('That machine is no longer in the catalogue');
+  const mine = (it.photos || []).slice(0, 2).map(imgData_).filter(Boolean);
+  const theirs = c.image ? [imgData_(c.image)].filter(Boolean) : [];
+  if (!mine.length && !theirs.length) throw new Error('No pictures to compare — the specs table is all we have');
+  const sp = o => Object.keys(o).map(k => k + ': ' + o[k]).join('; ');
+  const mySpecs = {}; (it.specs || []).forEach(s => { if (s && s.label) mySpecs[s.label] = s.value; });
+  const prompt = 'You check stock for an industrial machinery dealer. Decide if MACHINE A (photographed in our showroom) is the same product as CATALOGUE MACHINE B.\n' +
+    'Images: the first ' + mine.length + ' image(s) are machine A' + (theirs.length ? ', the last image is catalogue machine B' : ' (no catalogue picture available)') + '.\n' +
+    'A: ' + (it.name || '') + ' | brand ' + (it.brand || '-') + ' | model ' + (it.model || '-') + ' | specs: ' + (sp(mySpecs) || 'none') + '\n' +
+    'B: ' + c.name + ' | category ' + c.category + ' | specs: ' + (sp(c.specs || {}) || 'none') + '\n' +
+    'Same product means same machine type and design; colour, badge or photo angle do not matter. A different size or capacity of the same design is "variant".\n' +
+    'Reply with ONLY this JSON: {"verdict":"same|variant|different|unsure","confidence":0-100,"why":"one short sentence","differences":["short points"],"variant":{"label":"","value":""}}';
+  const o = vision_(prompt, mine.concat(theirs));
+  return { verdict: String(o.verdict || 'unsure'), confidence: Math.max(0, Math.min(100, +o.confidence || 0)), why: String(o.why || '').slice(0, 300),
+    differences: (o.differences || []).slice(0, 6).map(x => String(x).slice(0, 140)), variant: o.variant && o.variant.label ? { label: String(o.variant.label).slice(0, 40), value: String(o.variant.value || '').slice(0, 60) } : null,
+    pics: { mine: mine.length, theirs: theirs.length } };
 }
