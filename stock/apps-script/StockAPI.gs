@@ -89,7 +89,8 @@ function resetAdminPassword() {
   const tmp = upsertUser_({ email: OWNER_EMAIL, name: (findUser_(OWNER_EMAIL) || {}).name || 'Hitesh Pathak', role: 'admin', active: true }, true);
   Logger.log('New ONE-TIME password for ' + OWNER_EMAIL + ': ' + tmp);
 }
-function ss_() { const id = P.getProperty('SHEET_ID'); return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet(); }
+let SS_MEMO = null, APPSS_MEMO = null;
+function ss_() { if (SS_MEMO) return SS_MEMO; const id = P.getProperty('SHEET_ID'); return SS_MEMO = (id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet()); }
 function ensure_(ss, name, cols) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
@@ -134,7 +135,7 @@ function handle_(p, isPost) {
     const admin = me.role === 'admin', viewer = me.role === 'viewer', cost = admin || !!me.cost;
     const wbr = (admin || me.allBranches) ? '' : (me.location || '-none-');   // where they may CHANGE stock ('' = everywhere)
     const br = (admin || me.allBranches || me.manager) ? '' : wbr;           // what they SEE ('' = every branch) — managers see all, change own
-    if (a === 'myLocation') { if (!wbr && p.location) P.setProperty('LOC_' + me.email, String(p.location)); return out_({ ok: true, location: wbr || String(p.location || '') }, cb); }
+    if (a === 'myLocation') { if (!wbr && p.location) { P.setProperty('LOC_' + me.email, String(p.location)); P.setProperty('UVER', String(Date.now())); } return out_({ ok: true, location: wbr || String(p.location || '') }, cb); }
     if (a === 'users') { if (!admin) return out_({ ok: false, error: 'Admins only' }, cb); return out_({ ok: true, linked: linked_(), users: allUsers_().map(pub_) }, cb); }
     if (a === 'saveUser' || a === 'resetPassword') {
       if (!admin) return out_({ ok: false, error: 'Admins only' }, cb);
@@ -225,6 +226,8 @@ function handle_(p, isPost) {
       bump_();
       SpreadsheetApp.flush();
       if (cid) { try { CC.put(cid, JSON.stringify(res || {}), 21600); } catch (e) {} }
+      if (['saveProduct','decideProduct','editProduct','catMedia','saveVariant'].indexOf(a) >= 0) catalogueGone_();
+      if (['saveCat','deleteCat','approveCat'].indexOf(a) >= 0) catsGone_();
       return out_({ ok: true, res: res, data: state_(cost, br, me) });
     } finally { lock.releaseLock(); }
   } catch (err) {
@@ -273,7 +276,12 @@ function vis_(email, admin, cost) {
 }
 function canSee_(list, co) { return list.indexOf('*') >= 0 || (!!co && list.indexOf(co) >= 0); }
 function hdr_(name, cols) { const sh = ss_().getSheetByName(name), h = sh.getRange(1, 1, 1, cols.length).getValues()[0]; cols.forEach((c, i) => { if (h[i] !== c) sh.getRange(1, i + 1).setValue(c); }); }
+let ROWS_MEMO = null;   // on only while state_ runs (read-only), so one refresh reads each sheet once
 function rows_(name, cols) {
+  if (ROWS_MEMO && ROWS_MEMO[name + cols.length]) return ROWS_MEMO[name + cols.length].slice();
+  const r = rows0_(name, cols); if (ROWS_MEMO) ROWS_MEMO[name + cols.length] = r; return ROWS_MEMO ? r.slice() : r;
+}
+function rows0_(name, cols) {
   const sh = ss_().getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
   const v = sh.getRange(2, 1, sh.getLastRow() - 1, cols.length).getValues();
@@ -312,6 +320,10 @@ function log_(o) {
 /* what a login sees: branch (br) first, then bills —
    buy-price logins see every purchase bill, 'sales' logins every sales bill & client; others only the bills they entered */
 function state_(admin, br, me) {
+  ROWS_MEMO = {};
+  try { return state0_(admin, br, me); } finally { ROWS_MEMO = null; }
+}
+function state0_(admin, br, me) {
   const myBy = me ? String(me.name || me.email).slice(0, 40) : '', V = me ? (me.vis || vis_(me.email, me.role === 'admin', admin)) : { b: ['*'], s: ['*'] };
   const mine = x => !br || String(x.locationId || '') === br;
   const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
@@ -375,7 +387,7 @@ function migrate() {
   return add.length ? ('Added: ' + add.join(', ')) : 'Already up to date.';
 }
 
-function appSS_() { const id = P.getProperty('APP_SHEET_ID'); return id ? SpreadsheetApp.openById(id) : ss_(); }
+function appSS_() { if (APPSS_MEMO) return APPSS_MEMO; const id = P.getProperty('APP_SHEET_ID'); return APPSS_MEMO = (id ? SpreadsheetApp.openById(id) : ss_()); }
 // The Quote Maker sheet grows columns over time, so these tabs are read by heading, not by position.
 function appRows_(name) {
   let sh = null;
@@ -390,7 +402,16 @@ function catKey_(category, name) { return (String(category || '') + '|' + String
 function parseSpecs_(x) { try { const o = JSON.parse(x || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
 
 // Everything the app needs to say "this machine on the floor is that machine in the catalog".
+/* The catalogue (840+ machines from the Quote Maker) is kept ready for 3 minutes, in pieces: one cache entry holds up to ~100 KB. */
 function catalogue_() {
+  const C = CacheService.getScriptCache();
+  try { const n = +C.get('CATL_N') || 0; if (n) { const g = C.getAll(Array.from({ length: n }, (_, i) => 'CATL_' + i)); const parts = []; for (let i = 0; i < n; i++) { if (!g['CATL_' + i]) { parts.length = 0; break; } parts.push(g['CATL_' + i]); } if (parts.length === n) return JSON.parse(parts.join('')); } } catch (e) {}
+  const out = catalogue0_();
+  try { const s = JSON.stringify(out), o = {}, size = 90000, n = Math.ceil(s.length / size); if (n <= 40) { for (let i = 0; i < n; i++) o['CATL_' + i] = s.slice(i * size, (i + 1) * size); o.CATL_N = String(n); C.putAll(o, 180); } } catch (e) {}
+  return out;
+}
+function catalogueGone_() { try { CacheService.getScriptCache().remove('CATL_N'); } catch (e) {} }
+function catalogue0_() {
   const cat = appRows_('Catalog').map(r => ({
     key: String(r.key || ''), name: String(r.name || ''), category: String(r.category || ''),
     subcategory: String(r.subcategory || ''), specs: parseSpecs_(r.specs)
@@ -1012,7 +1033,7 @@ function norm_(e) { return String(e || '').trim().toLowerCase(); }
 function tru_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 function linked_() { return !!P.getProperty('APP_SHEET_ID'); }
 function appUsers_() {
-  const sh = SpreadsheetApp.openById(P.getProperty('APP_SHEET_ID')).getSheetByName('Users');
+  const sh = appSS_().getSheetByName('Users');
   if (!sh) throw new Error('Users tab not found in the dashboard sheet (APP_SHEET_ID)');
   const v = sh.getDataRange().getValues(), h = (v[0] || []).map(x => String(x).trim());
   const rows = [];
@@ -1055,6 +1076,7 @@ function setMustChange_(email, on) {
 }
 /* create or edit a user (admin). Returns a one-time password when one is issued. */
 function upsertUser_(u, newTempPassword) {
+  P.setProperty('UVER', String(Date.now()));
   const email = norm_(u.email);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email');
   const ex = findUser_(email), now = Date.now();
@@ -1136,7 +1158,9 @@ function session_(token) {
   if (linked_() && sec && parts.length === 3) {
     const payload = parts[0] + '.' + parts[1];
     if (toHex_(Utilities.computeHmacSha256Signature(payload, sec)) !== parts[2] || +parts[1] < Date.now()) return null;
-    const u = allUsers_().find(x => x.id === parts[0]);
+    const ck = 'U' + (P.getProperty('UVER') || '0') + '_' + parts[0], C = CacheService.getScriptCache();
+    let u = null; try { u = JSON.parse(C.get(ck) || 'null'); } catch (e) {}
+    if (!u) { u = allUsers_().find(x => x.id === parts[0]) || null; if (u) try { C.put(ck, JSON.stringify(u), 120); } catch (e) {} }
     return u && u.active ? u : null;
   }
   if (token.length < 40) return null;
@@ -1241,6 +1265,11 @@ function seedCats_() {
   sh.getRange(2, 1, rows.length, CAT_COLS.length).setValues(rows.map(r => CAT_COLS.map(c => c === 'aliases' ? r.aliases.join(' | ') : (r[c] === undefined ? '' : r[c]))));
 }
 function cats_() {
+  const C = CacheService.getScriptCache(); try { const h = C.get('CATS2'); if (h) return JSON.parse(h); } catch (e) {}
+  const out = cats0_(); try { C.put('CATS2', JSON.stringify(out), 300); } catch (e) {} return out;
+}
+function catsGone_() { try { CacheService.getScriptCache().remove('CATS2'); } catch (e) {} }
+function cats0_() {
   let rows = appRows_(CAT_TAB);
   if (!rows.length) { const lk = LockService.getScriptLock(); try { lk.waitLock(15000); if (!appRows_(CAT_TAB).length) seedCats_(); } finally { try { lk.releaseLock(); } catch (e) {} } rows = appRows_(CAT_TAB); }
   return rows.map(r => ({ id: String(r.id || ''), name: String(r.name || '').trim(), parent: String(r.parent || ''),
@@ -1267,6 +1296,7 @@ function catsPayload_(me, admin) {
     products: prods_().filter(x => x.status === 'approved' || conf || x.by === by), canEdit: !!admin, canDecide: conf };
 }
 function saveCat_(c, by, admin) {
+  catsGone_();
   const all = cats_(), name = String(c.name || '').trim().slice(0, 60);
   if (!name) throw new Error('Give the category a name');
   const old = c.id ? all.find(x => x.id === c.id) : null;
@@ -1302,11 +1332,13 @@ function catInUse_(c, all) {
   const pn = (all.find(x => x.id === c.parent) || {}).name; return items.some(i => i.category === pn && i.subcategory === c.name);
 }
 function deleteCat_(id, by) {
+  catsGone_();
   const all = cats_(), c = all.find(x => x.id === id); if (!c) return { gone: true };
   if (CATS.indexOf(c.name) >= 0 && !c.parent || catInUse_(c, all)) { appUpsert_(CAT_TAB, CAT_COLS, { id: id, active: false, updated_at: new Date().toISOString() }); return { hidden: true }; }
   appDel_(CAT_TAB, id); return { deleted: true };
 }
 function approveCat_(id, ok) {
+  catsGone_();
   if (ok) appUpsert_(CAT_TAB, CAT_COLS, { id: id, status: 'approved', updated_at: new Date().toISOString() }); else appDel_(CAT_TAB, id);
   return {};
 }
@@ -1320,6 +1352,7 @@ function crmCat_(top) {
   return c.name;
 }
 function saveProduct_(x, by, me) {
+  catalogueGone_();
   const name = String(x.name || '').trim().slice(0, 120); if (!name) throw new Error('Give the product a name');
   const top = String(x.category || '').trim();
   const category = top ? crmCat_(top) : UNCAT, key = catKey_(category, name);
@@ -1338,6 +1371,7 @@ function saveProduct_(x, by, me) {
   return { id: rec.id, key: key, status: rec.status };
 }
 function decideProduct_(id, ok, patch, by, me) {
+  catalogueGone_();
   const x = prods_().find(p => p.id === id); if (!x) throw new Error('Already decided — refresh');
   if (!ok) { appDel_(PROD_TAB, id); return { rejected: true }; }
   const o = { id: id, status: 'approved', approved_by: by, approved_at: new Date().toISOString() };
@@ -1372,6 +1406,7 @@ function demand_() {
    re-tied to the new one (so "Ready stock" in the Quote Maker keeps working) and the old catalogue row goes. */
 const UNCAT = 'Uncategorised';
 function editProduct_(id, patch, by, me) {
+  catalogueGone_();
   const x = prods_().find(p => p.id === id); if (!x) throw new Error('That product is gone — refresh');
   const admin = me.role === 'admin';
   const name = patch.name !== undefined ? String(patch.name).trim().slice(0, 120) : x.name; if (!name) throw new Error('Give the product a name');
@@ -1400,6 +1435,7 @@ function editProduct_(id, patch, by, me) {
 /* ---- catalogue pictures, PDFs and videos (sent by the Quote Maker, which keeps them) ---- */
 const MEDIA_TAB = 'Catalog_Media', MEDIA_COLS = ['key', 'image', 'pdf', 'video', 'updated_at'];
 function catMedia_(items) {
+  catalogueGone_();
   const now = new Date().toISOString();
   const rows = items.slice(0, 5000).map(x => [String(x.key || '').toLowerCase().slice(0, 300), String(x.image || '').slice(0, 1000), String(x.pdf || '').slice(0, 1000), String(x.video || '').slice(0, 1000), now])
     .filter(r => r[0] && (r[1] || r[2] || r[3]));

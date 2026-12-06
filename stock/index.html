@@ -470,7 +470,12 @@ const $=s=>document.querySelector(s);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function okUrl(u){return typeof u==='string'&&(/^data:image\//.test(u)||/^https:\/\//.test(u)||/^\/_blob\/[\w-]+$/.test(u))}
 // Drive "thumbnail" links only load when the phone is signed in to that Google account; this public image address loads everywhere
-function fixImg(u,w){if(typeof u!=='string')return u;const m=u.match(/drive\.google\.com\/(?:thumbnail\?id=|uc\?[^#]*?id=|file\/d\/)([\w-]{20,})(?:.*?sz=w(\d+))?/);return m?`https://lh3.googleusercontent.com/d/${m[1]}=w${w||m[2]||800}`:u}
+function fixImg(u,w){if(typeof u!=='string')return u;const m=u.match(/drive\.google\.com\/(?:thumbnail\?id=|uc\?[^#]*?id=|file\/d\/)([\w-]{20,})(?:.*?sz=w(\d+))?/);if(m)return `https://lh3.googleusercontent.com/d/${m[1]}=w${w||m[2]||800}`;
+  /* small sizes for small boxes: Google photo links and YouTube thumbnails both come in sizes */
+  if(w&&/lh3\.googleusercontent\.com\/d\/[\w-]+=[ws]\d+/.test(u))return u.replace(/=[ws]\d+[^\s]*$/,'=w'+w);
+  const y=u.match(/^(https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/)(?:maxresdefault|sddefault|hqdefault|mqdefault)\.jpg/);
+  if(y&&w)return y[1]+(w<=320?'mqdefault':w<=480?'hqdefault':w<=640?'sddefault':'maxresdefault')+'.jpg';
+  return u}
 function fullUrl(u){return fixImg(u,2000)}
 function cssUrl(u){u=fixImg(u);return okUrl(u)?`background-image:url('${u.replace(/['"\\()<>\s]/g,m=>encodeURIComponent(m))}')`:''}
 function locById(id){return S.locations.find(l=>l.id===id)}
