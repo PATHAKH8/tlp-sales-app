@@ -615,7 +615,7 @@ function pbOverview_(me, admin, cost, by) {
 }
 
 /* ---------------- email inbox: rates sent or forwarded to <you>+rates@gmail.com ---------------- */
-function pbEmailAddr_() { const e = String(Session.getEffectiveUser().getEmail() || OWNER_EMAIL); const i = e.indexOf('@'); return P.getProperty('PB_EMAIL_ADDR') || (e.slice(0, i) + '+rates' + e.slice(i)); }
+function pbEmailAddr_() { const e = OWNER_EMAIL; const i = e.indexOf('@'); return P.getProperty('PB_EMAIL_ADDR') || (e.slice(0, i) + '+rates' + e.slice(i)); }
 function pbEmailStatus_() {
   const on = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pbEmailJob');
   return { on: on, address: pbEmailAddr_(), last: +(P.getProperty('PB_EMAIL_LAST') || 0), lastFound: +(P.getProperty('PB_EMAIL_FOUND') || 0), lastError: P.getProperty('PB_EMAIL_ERR') || '' };
