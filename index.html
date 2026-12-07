@@ -5759,7 +5759,7 @@ async function clickSyncButton() {
     // Quote "made by", remembered settings, editing a saved quotation, clients screen, access to parts, text reader
     // =====================================================================================================
     let tlpProfile = null, tlpTeamList = [], tlpPrefs = {};
-    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients']];
+    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients'], ['stock', 'Stock Live']];   // 'stock' is read by Stock Live: without it there the person cannot sign in to the stock app
     // Which parts this login may open. A blank list means all of them; administrators always see everything.
     function tlpCan(part) {
         if (!currentUser) return false;
