@@ -624,7 +624,7 @@ const SB={
   async json(prompt){const j=await this.post({action:'json',prompt});return j.result},
   async text(prompt){const j=await this.post({action:'text',prompt});return j.answer}
 };
-function applyState(d){loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.writeBranch=d.writeBranch;S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.counts=d.counts||[];S.backup=d.backup||null;S.lows=d.lows||[];S.mins=d.mins||[];S.alerts=d.alerts||null;S.loaded=true;setLive('on');render()}
+function applyState(d){if(!d.__cached){try{lsSet('tlp_state',JSON.stringify({k:String(CFG.session||'').slice(-24),at:Date.now(),d}))}catch(e){}}loadCatalogue(false);S.items=d.items||[];S.locations=d.locations||[];S.log=d.log||[];if(d.purchases)S.purchases=d.purchases;if(d.sales)S.sales=d.sales;if(d.clients)S.clients=d.clients;if(d.priceLists)S.pricelists=d.priceLists;S.ver=d.ver||'';S.branch=d.branch||'';S.writeBranch=d.writeBranch;S.see=d.see||null;S.companies=d.companies||[];S.perms=d.perms||null;S.counts=d.counts||[];S.backup=d.backup||null;S.lows=d.lows||[];S.mins=d.mins||[];S.alerts=d.alerts||null;S.loaded=true;setLive('on');render()}
 const BE=()=>MODE==='claude'?CB:SB;
 
 let busyWrite=false;
@@ -1499,8 +1499,11 @@ function openPL(id){
 /* ================= sign-in & users (Google Sheet version) ================= */
 let USERS=[],USERS_LINKED=false;
 function authErr(e){if(e==='SIGNED_OUT'){signOut(true)}else if(e==='CHANGE_PASSWORD'){MODE='changepw';renderView()}}
-function signOut(expired){if(expired&&MODE==='login')return;if(!expired&&CFG.session&&lsGet('tlp_session_token')===CFG.session)lsSet('tlp_session_token','');CFG.session='';CFG.user=null;lsSet('tlp_sess','');lsSet('tlp_user','');S.loaded=false;MODE=CFG.api?'login':'none';closeSheet();setLive('setup');renderView();if(expired)toast('Please sign in again')}
-function startSheet(){MODE='sheet';S.loaded=false;renderView();if(!SB._started){SB._started=true;SB.init()}else SB.refresh(true)}
+function signOut(expired){try{lsSet('tlp_state','')}catch(e){}if(expired&&MODE==='login')return;if(!expired&&CFG.session&&lsGet('tlp_session_token')===CFG.session)lsSet('tlp_session_token','');CFG.session='';CFG.user=null;lsSet('tlp_sess','');lsSet('tlp_user','');S.loaded=false;MODE=CFG.api?'login':'none';closeSheet();setLive('setup');renderView();if(expired)toast('Please sign in again')}
+function startSheet(){MODE='sheet';S.loaded=false;
+  /* open instantly with the last data this phone saw (same sign-in, under 3 days old); the server's fresh copy replaces it a moment later */
+  try{const c=JSON.parse(lsGet('tlp_state')||'null');if(c&&c.d&&c.k===String(CFG.session||'').slice(-24)&&Date.now()-c.at<3*864e5){applyState(Object.assign({},c.d,{__cached:true}));setLive('off')}}catch(e){}
+  renderView();if(!SB._started){SB._started=true;SB.init()}else SB.refresh(true)}
 let authView='login';
 function loginHTML(){
   const head=`<div style="text-align:center"><img src="logo.png" alt="TL Pathak Group — Machines for Future" style="width:190px;max-width:70%;display:block;margin:4px auto 12px"><h2>${authView==='login'?'Sign in':'Register'}</h2><p>TL Pathak Stock Live${SB.linked?' · same login as the TL Pathak dashboard':''}</p></div>`;
