@@ -315,14 +315,15 @@ function settingsBody() {
     const rows = allApps(d).map(a => {
       const fixed = !a.custom && !a.needsUrl;
       return `<div class="row"><span class="mi" style="background:${esc(a.color)}">${svg(a.icon)}</span>
-        <div class="nm"><b>${esc(a.name)}</b><small>${esc(a.desc)}${a.adminOnly && !a.custom ? ' · admin only' : ''}</small></div>
+        <div class="nm"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>
         ${fixed ? `<span class="in url" style="display:flex;align-items:center;background:#F6F8FB;color:var(--mute)">Built in</span>` : `<input class="in url" type="url" inputmode="url" aria-label="Link for ${esc(a.name)}" placeholder="https://… paste the app's link" data-url="${esc(a.id)}" value="${esc(a.url)}">`}
         ${a.custom ? `<label class="chk"><input type="checkbox" data-adm="${esc(a.id)}"${a.adminOnly ? ' checked' : ''}>Admin only</label>` : ''}
+        ${a.id === 'leadhub' ? `<label class="chk" title="Lead Hub only accepts an admin login"><input type="checkbox" checked disabled>Admin only</label>` : ''}
         ${LOCK_REMOVES[a.id] ? `<label class="chk"><input type="checkbox" data-lock="${esc(a.id)}"${S.home.lock[a.id] || (a.id === 'prices' && S.home.lock.stock) ? ' checked' : ''}${a.id === 'prices' && S.home.lock.stock ? ' disabled' : ''}>Admin only</label>` : ''}
         <label class="chk"><input type="checkbox" data-on="${esc(a.id)}"${d.off[a.id] ? '' : ' checked'}>On home</label>
         ${a.custom ? `<button class="btn sm" data-act="rmapp" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>` : ''}</div>`;
     }).join('');
-    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access. “Admin only” on Sales, Stock or Price List locks that app for the whole team straight away and remembers who had it, so unticking gives it back to the same people. Price List runs on the Stock login, so it follows Stock.</p><div style="margin-top:14px">${rows}</div></div>
+    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access. “Admin only” on Sales, Stock or Price List locks that app for the whole team straight away and remembers who had it, so unticking gives it back to the same people. Price List runs on the Stock login, so it follows Stock. Lead Hub is always admin only, because the Lead Hub itself accepts only an admin login.</p><div style="margin-top:14px">${rows}</div></div>
       <div class="panel"><h2 class="sec">Add another app</h2><div class="pad"><div class="form">
         <label>Name<input class="in" id="na" maxlength="30" placeholder="e.g. Service tickets"></label>
         <label>Link<input class="in" id="nu" type="url" inputmode="url" placeholder="https://…"></label>
