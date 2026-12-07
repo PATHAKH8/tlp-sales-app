@@ -83,6 +83,7 @@ table{width:100%;min-width:900px;border-collapse:collapse;font-size:14.5px}
 td select.in{max-width:170px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--band);text-align:left;white-space:nowrap}
 thead th{background:var(--band);font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+thead th small{display:block;font-weight:600;text-transform:none;letter-spacing:0;color:#8A3B0A}
 tbody th{font-weight:600}tbody th small{display:block;font-weight:400;color:var(--mute);font-size:12.5px}
 .c{text-align:center}
 tr.wait{background:#FFF7ED}
@@ -114,6 +115,8 @@ tr.wait{background:#FFF7ED}
 const TOKEN_KEY = 'tlp_session_token';
 const PARTS = ['finder', 'quotes', 'prices', 'leads', 'clients', 'stock'];   // same list as the sales app
 const SALES_PARTS = ['finder', 'quotes', 'leads', 'clients'];
+const LOCK_REMOVES = { sales: SALES_PARTS, stock: ['stock', 'prices'], prices: ['prices'] };   // "Admin only" takes these away from the team (Price List runs on the Stock login)
+const clone = o => JSON.parse(JSON.stringify(o));
 const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
@@ -139,7 +142,7 @@ const BUILTIN = [
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
 ];
 function defaultHome() {
-  return { v: 1, off: {}, urls: {}, cards: true, hidden: {}, custom: [
+  return { v: 1, off: {}, urls: {}, cards: true, hidden: {}, lock: {}, custom: [
     { id: 'reviews', name: 'Reviews Centre', desc: 'Google, IndiaMART, YouTube', url: '', color: '#A16207', icon: 'star', adminOnly: true },
     { id: 'market', name: 'Market Intel', desc: 'Demand by region', url: '', color: '#0369A1', icon: 'chart', adminOnly: true },
     { id: 'gbp', name: 'Google Business', desc: 'Listings and posts', url: '', color: '#15803D', icon: 'pin', adminOnly: true },
@@ -151,7 +154,7 @@ function readHome(raw) {
   const d = defaultHome(); let p = null;
   try { p = typeof raw === 'string' && raw ? JSON.parse(raw) : null; } catch (e) {}
   if (!p || typeof p !== 'object') return d;
-  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [], hidden: {} };
+  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [], hidden: {}, lock: {} };
   Object.keys(p.off || {}).forEach(k => { if (p.off[k]) h.off[String(k)] = true; });
   Object.keys(p.urls || {}).forEach(k => { if (okUrl(p.urls[k])) h.urls[String(k)] = String(p.urls[k]).trim(); });
   (Array.isArray(p.custom) ? p.custom : d.custom).slice(0, 40).forEach((c, n) => {
@@ -160,6 +163,11 @@ function readHome(raw) {
       url: okUrl(c.url) ? String(c.url).trim() : '', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[n % COLORS.length], icon: IC[c.icon] ? c.icon : 'link', adminOnly: !!c.adminOnly });
   });
   Object.keys(p.hidden || {}).forEach(k => { if (Array.isArray(p.hidden[k]) && h.custom.some(c => c.id === k)) { const l = p.hidden[k].map(String).slice(0, 500); if (l.length) h.hidden[k] = l; } });
+  Object.keys(p.lock || {}).forEach(k => {
+    if (!LOCK_REMOVES[k] || !p.lock[k]) return; const had = {}, src = p.lock[k].had || {};
+    Object.keys(src).slice(0, 500).forEach(id => { if (Array.isArray(src[id])) had[String(id)] = src[id].filter(x => PARTS.indexOf(x) !== -1); });
+    h.lock[k] = { had };
+  });
   return h;
 }
 
@@ -224,6 +232,7 @@ async function boot() {
 }
 async function later() {
   const admin = isAdmin(S.me);
+  if (admin) enforceLocks();
   if (hasAny(S.me, ['quotes', 'clients'])) batch([{ action: 'db', table: 'quotes', op: 'select' }, { action: 'db', table: 'clients', op: 'select' }]).then(b => {
     if (b.error) return; S.quotes = Array.isArray(b.list[0].data) ? b.list[0].data : []; S.clients = Array.isArray(b.list[1].data) ? b.list[1].data : []; paint();
   });
@@ -309,10 +318,11 @@ function settingsBody() {
         <div class="nm"><b>${esc(a.name)}</b><small>${esc(a.desc)}${a.adminOnly && !a.custom ? ' · admin only' : ''}</small></div>
         ${fixed ? `<span class="in url" style="display:flex;align-items:center;background:#F6F8FB;color:var(--mute)">Built in</span>` : `<input class="in url" type="url" inputmode="url" aria-label="Link for ${esc(a.name)}" placeholder="https://… paste the app's link" data-url="${esc(a.id)}" value="${esc(a.url)}">`}
         ${a.custom ? `<label class="chk"><input type="checkbox" data-adm="${esc(a.id)}"${a.adminOnly ? ' checked' : ''}>Admin only</label>` : ''}
+        ${LOCK_REMOVES[a.id] ? `<label class="chk"><input type="checkbox" data-lock="${esc(a.id)}"${S.home.lock[a.id] || (a.id === 'prices' && S.home.lock.stock) ? ' checked' : ''}${a.id === 'prices' && S.home.lock.stock ? ' disabled' : ''}>Admin only</label>` : ''}
         <label class="chk"><input type="checkbox" data-on="${esc(a.id)}"${d.off[a.id] ? '' : ' checked'}>On home</label>
         ${a.custom ? `<button class="btn sm" data-act="rmapp" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>` : ''}</div>`;
     }).join('');
-    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access.</p><div style="margin-top:14px">${rows}</div></div>
+    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access. “Admin only” on Sales, Stock or Price List locks that app for the whole team straight away and remembers who had it, so unticking gives it back to the same people. Price List runs on the Stock login, so it follows Stock.</p><div style="margin-top:14px">${rows}</div></div>
       <div class="panel"><h2 class="sec">Add another app</h2><div class="pad"><div class="form">
         <label>Name<input class="in" id="na" maxlength="30" placeholder="e.g. Service tickets"></label>
         <label>Link<input class="in" id="nu" type="url" inputmode="url" placeholder="https://…"></label>
@@ -345,17 +355,18 @@ function usersBody() {
   const cos = S.companies, list = S.users.slice().sort((a, b) => (a.approved === true) - (b.approved === true) || String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)));
   const box = (u, key, on, off, label) => `<td class="c"><input type="checkbox" data-u="${esc(u.id)}" data-k="${key}" aria-label="${esc(label)}, ${esc(u.full_name || u.email)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}></td>`;
   const extra = S.home.custom.filter(c => c.url && !c.adminOnly && !S.home.off[c.id]);
+  const L = S.home.lock, lk = { sales: !!L.sales, stock: !!L.stock, prices: !!(L.prices || L.stock) }, tag = on => on ? '<small>admin only</small>' : '';
   const rows = list.map(u => {
     const adm = String(u.role || '').toLowerCase() === 'admin', self = String(u.id) === String(S.me.id), wait = u.approved !== true;
     return `<tr${wait ? ' class="wait"' : ''}><th scope="row">${esc(u.full_name || u.email)}${wait ? '<span class="pill">Waiting</span>' : ''}<small>${esc(u.email)}</small></th>
       ${box(u, 'approved', !wait, self, 'Active')}
       <td><select class="in" data-u="${esc(u.id)}" data-k="role" aria-label="Role, ${esc(u.full_name || u.email)}"${self ? ' disabled' : ''}><option value="sales"${adm ? '' : ' selected'}>Team member</option><option value="admin"${adm ? ' selected' : ''}>Admin</option></select></td>
       <td><select class="in" data-u="${esc(u.id)}" data-k="company_id" aria-label="Company, ${esc(u.full_name || u.email)}"><option value="">Not set</option>${cos.map(c => `<option value="${esc(c.id)}"${String(c.id) === String(u.company_id) ? ' selected' : ''}>${esc(c.name)}${c.branch ? ' — ' + esc(c.branch) : ''}</option>`).join('')}</select></td>
-      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm, 'Price List')}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
+      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm || lk.sales, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm || lk.stock, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm || lk.prices, 'Price List')}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
       ${box(u, 'can_view_cost', adm || u.can_view_cost === true, adm, 'Buying prices')}${box(u, 'can_see_all_quotes', adm || u.can_see_all_quotes === true, adm, 'Sees all quotes and leads')}</tr>`;
   }).join('');
   return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app, and one column for each app on the home screen: tick who sees it. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
-    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales</th><th scope="col" class="c">Stock</th><th scope="col" class="c">Price List</th>${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th>${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="hint" style="padding-bottom:16px">Lead Hub is admin-only; the team gets its leads inside Sales. Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
     <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
       <label>Full name<input class="in" name="name" required maxlength="60"></label>
@@ -399,7 +410,7 @@ async function putHome(obj) {
   return r;
 }
 async function saveHome() {
-  S.busy = true; paint();
+  S.busy = true; S.draft.lock = clone(S.home.lock); paint();
   const r = await putHome(S.draft);
   S.busy = false;
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
@@ -410,6 +421,7 @@ async function setUser(id, key, value) {
   const r = await api({ action: 'db', table: 'profiles', op: 'update', payload: { [key]: value, updated_at: new Date().toISOString() }, filters: [['id', id]] });
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
   u[key] = value; toast('Saved.'); paint();
+  if (key === 'role' || key === 'approved') enforceLocks();
 }
 async function setTile(uid, appId, on) {   // extra apps: who sees the tile (kept with the home-screen choices)
   const apply = h => { let l = (h.hidden[appId] || []).filter(x => x !== String(uid)); if (!on) l.push(String(uid)); if (l.length) h.hidden[appId] = l; else delete h.hidden[appId]; };
@@ -417,6 +429,68 @@ async function setTile(uid, appId, on) {   // extra apps: who sees the tile (kep
   const r = await putHome(next);
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
   S.home = next; if (S.draft) { if (!S.draft.hidden) S.draft.hidden = {}; apply(S.draft); } toast('Saved.'); paint();
+}
+const isAdminRole = u => String(u.role || '').toLowerCase() === 'admin';
+const partsOf = u => { const a = String(u.access || '').trim(); return !a ? PARTS.slice() : a.split(',').map(x => x.trim()).filter(x => PARTS.indexOf(x) !== -1); };
+const toAccess = list => { const l = PARTS.filter(p => list.indexOf(p) !== -1); return l.length === PARTS.length ? '' : (l.join(',') || 'none'); };
+async function writeAccess(changes) {   // [{id, access}], ten people per request
+  for (let i = 0; i < changes.length; i += 10) {
+    const part = changes.slice(i, i + 10), now = new Date().toISOString();
+    const b = await batch(part.map(c => ({ action: 'db', table: 'profiles', op: 'update', payload: { access: c.access, updated_at: now }, filters: [['id', c.id]] })));
+    if (b.error) return b.error.message;
+    for (let j = 0; j < part.length; j++) { if (b.list[j].error) return b.list[j].error.message; const u = S.users.find(x => String(x.id) === String(part[j].id)); if (u) u.access = part[j].access; }
+  }
+  return '';
+}
+function lockPlan(home) {   // anyone who is not an admin and can still open an admin-only app: what to take away, and a note of it
+  const next = clone(home), changes = [];
+  S.users.forEach(u => {
+    if (isAdminRole(u)) return;
+    let list = partsOf(u), touched = false;
+    Object.keys(next.lock).forEach(app => {
+      const gone = LOCK_REMOVES[app].filter(p => list.indexOf(p) !== -1); if (!gone.length) return;
+      list = list.filter(p => gone.indexOf(p) === -1); touched = true;
+      const had = next.lock[app].had; had[u.id] = (had[u.id] || []).concat(gone).filter((p, n, a) => a.indexOf(p) === n);
+    });
+    if (touched) changes.push({ id: u.id, access: toAccess(list) });
+  });
+  return { next, changes };
+}
+async function setLock(app, on) {
+  if (!LOCK_REMOVES[app]) return;
+  let next = clone(S.home), changes = [], err = '';
+  if (on) {
+    next.lock[app] = { had: {} }; const p = lockPlan(next); next = p.next; changes = p.changes;
+    const r = await putHome(next); if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }   // the note of who had it is saved first
+    err = await writeAccess(changes);
+  } else {
+    const had = (next.lock[app] || {}).had || {}; delete next.lock[app];
+    Object.keys(had).forEach(id => {
+      const u = S.users.find(x => String(x.id) === id); if (!u || isAdminRole(u)) return;
+      const list = partsOf(u), before = toAccess(list);
+      had[id].forEach(p => {
+        if (p === 'prices' && next.lock.prices) { next.lock.prices.had[id] = ['prices']; return; }   // still admin-only on its own
+        if (p === 'prices' && list.indexOf('stock') === -1 && had[id].indexOf('stock') === -1) return;   // Price List needs the Stock login
+        if (list.indexOf(p) === -1) list.push(p);
+      });
+      if (toAccess(list) !== before) changes.push({ id: u.id, access: toAccess(list) });
+    });
+    err = await writeAccess(changes);   // people get it back first; only then is the note dropped
+    if (!err) { const r = await putHome(next); if (r.error) err = r.error.message; }
+    if (err) { toast('Could not give it back to everyone: ' + err); return paint(); }
+  }
+  S.home = next; if (S.draft) S.draft.lock = clone(next.lock);
+  const nm = (BUILTIN.find(a => a.id === app) || {}).name || app, n = changes.length;
+  toast(err ? 'Saved, but some people could not be changed: ' + err : on ? nm + ' is now admin only. Locked for ' + n + (n === 1 ? ' person.' : ' people.') : nm + ' is open again for the ' + n + (n === 1 ? ' person' : ' people') + ' who had it.');
+  paint();
+}
+async function enforceLocks() {   // someone new, or changed in another app, must not slip past an admin-only app
+  if (!isAdmin(S.me) || !Object.keys(S.home.lock).length) return;
+  const p = lockPlan(S.home); if (!p.changes.length) return;
+  const r = await putHome(p.next); if (r.error) return;
+  S.home = p.next; if (S.draft) S.draft.lock = clone(p.next.lock);
+  const err = await writeAccess(p.changes), n = p.changes.length;
+  toast(err ? 'Could not lock an admin-only app: ' + err : 'Admin-only apps: locked for ' + n + (n === 1 ? ' more person.' : ' more people.')); paint();
 }
 function setApp(id, app, on) {   // writes the same "access" list the sales app and the stock app read
   const u = S.users.find(x => String(x.id) === String(id)); if (!u) return;
@@ -450,6 +524,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.lock) { t.disabled = true; return setLock(t.dataset.lock, t.checked); }
   if (t.dataset.on) { if (t.checked) delete S.draft.off[t.dataset.on]; else S.draft.off[t.dataset.on] = true; return paint(); }
   if (t.dataset.adm) { const c = S.draft.custom.find(x => x.id === t.dataset.adm); if (c) c.adminOnly = t.checked; return paint(); }
   if (t.dataset.url) {
@@ -479,7 +554,7 @@ document.addEventListener('submit', async e => {
     const r = await api({ action: 'user_create', name: v.name, email: v.email, password: v.password, role: v.role }); S.busy = false;
     if (r.error) { toast('Could not create: ' + r.error.message); btn.disabled = false; btn.textContent = 'Create user'; return; }
     const p = await api({ action: 'db', table: 'profiles', op: 'select' }); if (!p.error && Array.isArray(p.data)) S.users = p.data;
-    S.newUser = false; toast('User created. Tell them their email and first password.'); paint();
+    S.newUser = false; toast('User created. Tell them their email and first password.'); paint(); enforceLocks();
   }
 });
 boot();
