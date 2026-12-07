@@ -139,7 +139,7 @@ const BUILTIN = [
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
 ];
 function defaultHome() {
-  return { v: 1, off: {}, urls: {}, cards: true, custom: [
+  return { v: 1, off: {}, urls: {}, cards: true, hidden: {}, custom: [
     { id: 'reviews', name: 'Reviews Centre', desc: 'Google, IndiaMART, YouTube', url: '', color: '#A16207', icon: 'star', adminOnly: true },
     { id: 'market', name: 'Market Intel', desc: 'Demand by region', url: '', color: '#0369A1', icon: 'chart', adminOnly: true },
     { id: 'gbp', name: 'Google Business', desc: 'Listings and posts', url: '', color: '#15803D', icon: 'pin', adminOnly: true },
@@ -151,7 +151,7 @@ function readHome(raw) {
   const d = defaultHome(); let p = null;
   try { p = typeof raw === 'string' && raw ? JSON.parse(raw) : null; } catch (e) {}
   if (!p || typeof p !== 'object') return d;
-  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [] };
+  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [], hidden: {} };
   Object.keys(p.off || {}).forEach(k => { if (p.off[k]) h.off[String(k)] = true; });
   Object.keys(p.urls || {}).forEach(k => { if (okUrl(p.urls[k])) h.urls[String(k)] = String(p.urls[k]).trim(); });
   (Array.isArray(p.custom) ? p.custom : d.custom).slice(0, 40).forEach((c, n) => {
@@ -159,6 +159,7 @@ function readHome(raw) {
     h.custom.push({ id: String(c.id || 'app' + n).replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'app' + n, name: String(c.name).trim().slice(0, 30), desc: String(c.desc || '').slice(0, 60),
       url: okUrl(c.url) ? String(c.url).trim() : '', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[n % COLORS.length], icon: IC[c.icon] ? c.icon : 'link', adminOnly: !!c.adminOnly });
   });
+  Object.keys(p.hidden || {}).forEach(k => { if (Array.isArray(p.hidden[k]) && h.custom.some(c => c.id === k)) { const l = p.hidden[k].map(String).slice(0, 500); if (l.length) h.hidden[k] = l; } });
   return h;
 }
 
@@ -197,7 +198,7 @@ function allApps(home) {
 }
 function myApps() {
   const admin = isAdmin(S.me);
-  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)));
+  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)) && (admin || !a.custom || (S.home.hidden[a.id] || []).indexOf(String(S.me.id)) === -1));
 }
 
 /* ---------- start ---------- */
@@ -311,7 +312,7 @@ function settingsBody() {
         <label class="chk"><input type="checkbox" data-on="${esc(a.id)}"${d.off[a.id] ? '' : ' checked'}>On home</label>
         ${a.custom ? `<button class="btn sm" data-act="rmapp" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>` : ''}</div>`;
     }).join('');
-    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done.</p><div style="margin-top:14px">${rows}</div></div>
+    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access.</p><div style="margin-top:14px">${rows}</div></div>
       <div class="panel"><h2 class="sec">Add another app</h2><div class="pad"><div class="form">
         <label>Name<input class="in" id="na" maxlength="30" placeholder="e.g. Service tickets"></label>
         <label>Link<input class="in" id="nu" type="url" inputmode="url" placeholder="https://…"></label>
@@ -343,18 +344,19 @@ const saveBar = dirty => `<div style="display:flex;flex-wrap:wrap;gap:12px;align
 function usersBody() {
   const cos = S.companies, list = S.users.slice().sort((a, b) => (a.approved === true) - (b.approved === true) || String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)));
   const box = (u, key, on, off, label) => `<td class="c"><input type="checkbox" data-u="${esc(u.id)}" data-k="${key}" aria-label="${esc(label)}, ${esc(u.full_name || u.email)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}></td>`;
+  const extra = S.home.custom.filter(c => c.url && !c.adminOnly && !S.home.off[c.id]);
   const rows = list.map(u => {
     const adm = String(u.role || '').toLowerCase() === 'admin', self = String(u.id) === String(S.me.id), wait = u.approved !== true;
     return `<tr${wait ? ' class="wait"' : ''}><th scope="row">${esc(u.full_name || u.email)}${wait ? '<span class="pill">Waiting</span>' : ''}<small>${esc(u.email)}</small></th>
       ${box(u, 'approved', !wait, self, 'Active')}
       <td><select class="in" data-u="${esc(u.id)}" data-k="role" aria-label="Role, ${esc(u.full_name || u.email)}"${self ? ' disabled' : ''}><option value="sales"${adm ? '' : ' selected'}>Team member</option><option value="admin"${adm ? ' selected' : ''}>Admin</option></select></td>
       <td><select class="in" data-u="${esc(u.id)}" data-k="company_id" aria-label="Company, ${esc(u.full_name || u.email)}"><option value="">Not set</option>${cos.map(c => `<option value="${esc(c.id)}"${String(c.id) === String(u.company_id) ? ' selected' : ''}>${esc(c.name)}${c.branch ? ' — ' + esc(c.branch) : ''}</option>`).join('')}</select></td>
-      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm, 'Price List')}
+      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm, 'Price List')}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
       ${box(u, 'can_view_cost', adm || u.can_view_cost === true, adm, 'Buying prices')}${box(u, 'can_see_all_quotes', adm || u.can_see_all_quotes === true, adm, 'Sees all quotes and leads')}</tr>`;
   }).join('');
-  return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
-    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales</th><th scope="col" class="c">Stock</th><th scope="col" class="c">Price List</th><th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint" style="padding-bottom:16px">Lead Hub is admin-only; the team gets its leads inside Sales. Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app.</p></div>
+  return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app, and one column for each app on the home screen: tick who sees it. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
+    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales</th><th scope="col" class="c">Stock</th><th scope="col" class="c">Price List</th>${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="padding-bottom:16px">Lead Hub is admin-only; the team gets its leads inside Sales. Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
     <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
       <label>Full name<input class="in" name="name" required maxlength="60"></label>
       <label>Email<input class="in" name="email" type="email" required></label>
@@ -390,11 +392,15 @@ let toastT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
 
 /* ---------- saving ---------- */
-async function saveHome() {
-  S.busy = true; paint();
-  const payload = { home_json: JSON.stringify(S.draft), updated_at: new Date().toISOString() };
+async function putHome(obj) {
+  const payload = { home_json: JSON.stringify(obj), updated_at: new Date().toISOString() };
   let r = await api({ action: 'db', table: 'company_settings', op: 'update', payload, filters: [['id', 1]] });
   if (!r.error && Array.isArray(r.data) && !r.data.length) r = await api({ action: 'db', table: 'company_settings', op: 'insert', payload: Object.assign({ id: 1 }, payload) });
+  return r;
+}
+async function saveHome() {
+  S.busy = true; paint();
+  const r = await putHome(S.draft);
   S.busy = false;
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
   S.home = JSON.parse(JSON.stringify(S.draft)); toast('Saved for everyone.'); paint();
@@ -404,6 +410,13 @@ async function setUser(id, key, value) {
   const r = await api({ action: 'db', table: 'profiles', op: 'update', payload: { [key]: value, updated_at: new Date().toISOString() }, filters: [['id', id]] });
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
   u[key] = value; toast('Saved.'); paint();
+}
+async function setTile(uid, appId, on) {   // extra apps: who sees the tile (kept with the home-screen choices)
+  const apply = h => { let l = (h.hidden[appId] || []).filter(x => x !== String(uid)); if (!on) l.push(String(uid)); if (l.length) h.hidden[appId] = l; else delete h.hidden[appId]; };
+  const next = JSON.parse(JSON.stringify(S.home)); apply(next);
+  const r = await putHome(next);
+  if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
+  S.home = next; if (S.draft) { if (!S.draft.hidden) S.draft.hidden = {}; apply(S.draft); } toast('Saved.'); paint();
 }
 function setApp(id, app, on) {   // writes the same "access" list the sales app and the stock app read
   const u = S.users.find(x => String(x.id) === String(id)); if (!u) return;
@@ -426,7 +439,7 @@ document.addEventListener('click', e => {
   else if (act === 'save') saveHome();
   else if (act === 'discard') { S.draft = JSON.parse(JSON.stringify(S.home)); paint(); }
   else if (act === 'newuser') { S.newUser = true; paint(); }
-  else if (act === 'rmapp') { S.draft.custom = S.draft.custom.filter(c => c.id !== b.dataset.id); delete S.draft.off[b.dataset.id]; paint(); }
+  else if (act === 'rmapp') { S.draft.custom = S.draft.custom.filter(c => c.id !== b.dataset.id); delete S.draft.off[b.dataset.id]; if (S.draft.hidden) delete S.draft.hidden[b.dataset.id]; paint(); }
   else if (act === 'addapp') {
     const name = $('#na').value.trim(), url = $('#nu').value.trim(), desc = $('#nd').value.trim();
     if (!name) return toast('Type a name for the app.');
@@ -448,6 +461,7 @@ document.addEventListener('change', e => {
   if (t.dataset.u) {
     const k = t.dataset.k; t.disabled = true;
     if (k.indexOf('app:') === 0) return setApp(t.dataset.u, k.slice(4), t.checked);
+    if (k.indexOf('tile:') === 0) return setTile(t.dataset.u, k.slice(5), t.checked);
     return setUser(t.dataset.u, k, t.type === 'checkbox' ? t.checked : t.value);
   }
 });
