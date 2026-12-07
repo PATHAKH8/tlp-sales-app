@@ -138,7 +138,7 @@ const COLORS = ['#0369A1', '#15803D', '#A16207', '#BE123C', '#475569', '#6D28D9'
 const BUILTIN = [
   { id: 'sales', name: 'Sales', desc: 'Quotes and customers', url: '../', color: '#1B8ACE', icon: 'doc', parts: SALES_PARTS },
   { id: 'stock', name: 'Stock', desc: 'Every showroom, live', url: '../stock/', color: '#0F766E', icon: 'box', parts: ['stock'] },
-  { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '', color: '#C2410C', icon: 'funnel', adminOnly: true, needsUrl: true, ext: true },
+  { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '../leadhub/', color: '#C2410C', icon: 'funnel', adminOnly: true },
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
 ];
 function defaultHome() {
@@ -340,12 +340,12 @@ function settingsBody() {
       <div class="pad"><a class="btn" href="../">Open the Sales app</a></div></div>`;
   }
   if (S.tab === 'more') {
-    const hub = S.home.urls.leadhub;
+    const hub = '../leadhub/';
     return `<div class="panel"><h2 class="sec">Settings inside each app</h2><p class="hint">These rules live in the app they belong to. Open the app to change them.</p><div class="links">
       <a class="card" href="../"><strong>Sales</strong><span>Team, companies, quotation designs, catalogue sheets.</span></a>
       <a class="card" href="../stock/"><strong>Stock</strong><span>Branches, who can confirm machines, who sees which bills, alerts.</span></a>
       <a class="card" href="../prices/"><strong>Price List</strong><span>Markups, lowest price, freight table, suppliers, approvals.</span></a>
-      ${hub ? `<a class="card" href="${esc(hub)}" target="_blank" rel="noopener"><strong>Lead Hub</strong><span>Auto-assign rules, automations, IndiaMART accounts.</span></a>` : `<a class="card" href="#/settings/apps"><strong>Lead Hub</strong><span>Paste the Lead Hub link under Apps first.</span></a>`}
+      ${hub ? `<a class="card" href="${esc(hub)}"><strong>Lead Hub</strong><span>Auto-assign rules, automations, IndiaMART accounts.</span></a>` : `<a class="card" href="#/settings/apps"><strong>Lead Hub</strong><span>Paste the Lead Hub link under Apps first.</span></a>`}
     </div></div>`;
   }
   return usersBody();

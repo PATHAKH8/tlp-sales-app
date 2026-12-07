@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d91">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>TL Pathak · IndiaMART Lead Hub</title>
+<style>
+:root{--blue:#0b3d91;--blue2:#1456c8;--red:#d7262e;--bg:#f3f5f9;--card:#fff;--ink:#14213d;--mute:#667085;--line:#e4e7ec;--hot:#d7262e;--warm:#e8890c;--cold:#2f6fdf;--junk:#98a2b3;--ok:#12805c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
+header{background:var(--blue);color:#fff;padding:12px 14px 10px;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}.logo{background:#fff;color:var(--red);font-weight:900;border-radius:6px;padding:2px 7px;font-size:15px}
+.brand h1{font-size:16px;margin:0;font-weight:700}.brand small{opacity:.8;font-size:11px;display:block}
+.brand .sp{flex:1}button,.btn{font:inherit;border:0;border-radius:9px;padding:8px 12px;cursor:pointer;background:var(--blue2);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--line)}.btn.red{background:var(--red)}.btn.green{background:#1fa855}.btn.sm{padding:6px 9px;font-size:12.5px}
+header .btn{background:rgba(255,255,255,.15)}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:12px}
+.kpi{background:var(--card);border-radius:12px;padding:10px;border:1px solid var(--line);cursor:pointer}.kpi b{font-size:22px;display:block}.kpi span{font-size:11.5px;color:var(--mute)}
+.kpi.hot b{color:var(--hot)}
+main{padding:0 12px}.view{display:none}.view.on{display:block}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+.filters input,.filters select,input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink)}
+.filters input{min-width:170px;flex:1}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:20px;padding:6px 12px}.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:9px;position:relative}
+.card .top{display:flex;gap:8px;align-items:flex-start}.score{min-width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px}
+.Hot{background:var(--hot)}.Warm{background:var(--warm)}.Cold{background:var(--cold)}.Junk,.Skip{background:var(--junk)}.Maybe{background:var(--warm)}
+.card h3{margin:0;font-size:15px}.card .sub{color:var(--mute);font-size:12.5px}.msg{margin:8px 0;font-size:13px;color:#344054;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.src0{background:#e8effc;color:#0b3d91}.src1{background:#ede9fe;color:#5b21b6}.src2{background:#fff3e0;color:#9a5b00}.src3{background:#fef9c3;color:#854d0e}.src4{background:#e7f6ee;color:#12805c}.src5{background:#e0f2fe;color:#075985}.src6{background:#fce7f3;color:#9d174d}.tag.src{font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tag{font-size:11px;background:#eef2fb;color:var(--blue);border-radius:6px;padding:2px 6px}.tag.r{background:#fdecec;color:var(--red)}.tag.g{background:#e7f6ee;color:var(--ok)}.tag.o{background:#fff3e0;color:#a65c00}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mute);border-radius:0;flex-direction:column;padding:8px 2px;font-size:11px;gap:1px}nav button i{font-style:normal;font-size:19px}nav button.on{color:var(--blue);font-weight:700}
+.badge{background:var(--red);color:#fff;border-radius:10px;font-size:10px;padding:0 5px;margin-left:2px}
+.modal{position:fixed;inset:0;background:rgba(10,20,40,.45);display:none;z-index:9;align-items:flex-end;justify-content:center}.modal.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+.sheet h2{margin:0 0 4px;font-size:18px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid2 label,.fld{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+.fullmsg{white-space:pre-wrap;background:#f7f8fb;border-radius:9px;padding:10px;font-size:13px;margin:8px 0}
+.sec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}.sec h3{margin:0 0 8px;font-size:15px;color:var(--blue)}
+.sec p.h{margin:-4px 0 8px;color:var(--mute);font-size:12px}
+.rows .row{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;border-bottom:1px dashed var(--line);padding:8px 0}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#14213d;color:#fff;padding:9px 14px;border-radius:9px;display:none;z-index:20;max-width:90%}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.demo{background:#fff3e0;color:#7a4b00;font-size:12px;padding:7px 12px;text-align:center}
+.health{display:flex;align-items:center;gap:8px}.dot{width:10px;height:10px;border-radius:50%}
+.sw{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
+.rule{border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fff}.rh{display:flex;align-items:center;gap:6px;margin-bottom:6px}.rh select{padding:6px 8px}
+.sentence{background:#f6f7fb;border-radius:8px;padding:8px 10px;font-size:13.5px;margin-bottom:6px}.lbl{font-size:12px;color:var(--mute);font-weight:600;margin-top:4px}
+.pulse{display:inline-block;width:9px;height:9px;border-radius:50%;background:#12b76a;margin-right:6px;animation:pl 1.4s infinite}.pulse.off{background:#d92d20;animation:none}@keyframes pl{0%{box-shadow:0 0 0 0 rgba(18,183,106,.6)}70%{box-shadow:0 0 0 9px rgba(18,183,106,0)}100%{box-shadow:0 0 0 0 rgba(18,183,106,0)}}
+.lrow{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.lg{min-width:24px;height:24px;border-radius:7px;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.how{background:#eef2fb;border-radius:10px;padding:10px 12px;font-size:13px;margin:8px 0}.how ol{margin:6px 0 0 18px;padding:0}.how li{margin:2px 0}
+.kpis{grid-template-columns:repeat(3,1fr)}
+#filtBox{display:none}#filtBox.on{display:flex}
+.card .acts>*{flex:1;justify-content:center}
+.hrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.hrow .dot{min-width:11px;height:11px}.hrow b{display:block;font-size:14px}.hrow .r{margin-left:auto;text-align:right;font-size:12.5px;white-space:nowrap}
+h4.cap{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:14px 2px 8px;font-weight:700}
+.mi{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:8px;cursor:pointer}.mi i{font-style:normal;font-size:21px}.mi b{display:block;font-size:14.5px}.mi .ar{margin-left:auto;color:var(--mute);font-size:22px}
+.back{background:none;color:var(--blue);padding:6px 0 10px;font-weight:700;font-size:15px}
+.rule.fold>:not(.rh){display:none}.rule.fold{padding-bottom:4px}.rule.fold .rh{margin-bottom:4px}
+details.sec>summary{cursor:pointer;color:var(--blue);font-weight:600}
+#leadPane{display:none}
+.line{font-size:13px;margin-top:5px;line-height:1.6}.k{display:inline-block;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 5px;margin-right:4px}.k.if{background:#eef4ff;color:#1456c8}.k.th{background:#e7f6ee;color:#12805c}.pill{display:inline-block;background:#f2f4f7;border-radius:6px;padding:0 6px;font-size:12px;margin:1px 2px}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(3,1fr)}.kpis .kpi:nth-child(n+4){display:none}.grid2{grid-template-columns:1fr}}
+@media(min-width:900px){main{max-width:1180px;margin:0 auto}.kpis{max-width:1180px;margin:0 auto}#buyList{display:grid;grid-template-columns:1fr 1fr;gap:9px}#buyList .card{margin:0}
+ #v-inbox.view.on{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:14px;align-items:start}
+ #leadPane{display:block;position:sticky;top:70px;max-height:calc(100vh - 150px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+ #leadPane .acts button,#leadPane .acts .btn{flex:0 0 auto}}
+/* ===== Pipeline (Odoo-style) ===== */
+#kpis{display:none!important}#leadPane{display:none!important}
+.pl-today{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.pl-today div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.pl-today b{font-size:19px;color:var(--ink)}.pl-today .r b{color:#dc2626}.pl-today .o b{color:#d97706}.pl-today .g b{color:#15803d}.pl-today .on{outline:2px solid var(--blue);background:#eef2fb}
+.pl-cp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pl-search{flex:1;min-width:220px;display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:3px 6px}
+.pl-search input{border:0;flex:1;min-width:120px;padding:6px}.pl-facet{background:#eef2fb;color:var(--blue);border-radius:5px;padding:3px 7px;font-weight:700;font-size:12px;white-space:nowrap;cursor:pointer}
+.pl-views{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}.pl-views button{background:#fff;color:var(--ink);border-radius:0;padding:7px 11px;border-right:1px solid var(--line)}.pl-views button.on{background:#e0e7ff;color:var(--blue);font-weight:700}
+.pl-board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}.pl-col{flex:0 0 255px;min-height:200px;border-radius:10px;padding:2px}.pl-col.drop{background:#e0e7ff}
+.pl-ch{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:14px;padding:4px 2px}.pl-ch small{color:var(--mute);font-weight:600;font-size:11.5px}
+.pl-bar{height:5px;border-radius:4px;background:#e5e7eb;display:flex;overflow:hidden;margin:3px 0 7px}.pl-bar i{display:block}
+.pl-k{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:7px;cursor:pointer;box-shadow:0 1px 1px #0000000a}.pl-k:hover{border-color:#a5b4fc}
+.pl-k b{display:block;font-size:13.5px}.pl-k .s{color:var(--mute);font-size:12px}.pl-f{display:flex;align-items:center;gap:8px;margin-top:6px}.pl-f .v{font-weight:800;margin-left:auto}
+.pl-qc{border:1px dashed #cbd5e1;border-radius:8px;padding:7px;color:var(--mute);text-align:center;margin-bottom:7px;background:#fff;cursor:pointer;font-size:12.5px}
+.stars{color:#f59e0b;letter-spacing:-1px;font-size:13px}.av{width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px}.av.n{background:#cbd5e1}
+.adot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:0 0 12px}.adot.r{background:#ef4444}.adot.o{background:#f59e0b}.adot.g{background:#22c55e}.adot.n{border:2px solid #cbd5e1}
+.pl-tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pl-tbl th{text-align:left;font-size:12px;color:var(--mute);padding:8px;border-bottom:1px solid var(--line);background:#f9fafb}
+.pl-tbl td{padding:8px;border-bottom:1px solid #f1f2f5;font-size:13px;vertical-align:middle}.pl-tbl tr.g td{background:#f3f4f6;font-weight:800;cursor:pointer}.pl-tbl tr.r{cursor:pointer}.pl-tbl tr.r:hover td{background:#f8faff}
+.pl-bulk{background:var(--blue);color:#fff;border-radius:9px;padding:7px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pl-bulk select,.pl-bulk input{padding:5px 7px;font-size:12.5px}.pl-bulk button{background:#ffffff26;padding:5px 9px;font-size:12.5px}
+.pl-cal{display:grid;grid-template-columns:repeat(7,1fr);background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pl-cal>div{border-right:1px solid #f1f2f5;min-height:330px;padding:6px}.pl-cal h4{margin:0 0 6px;font-size:12px;color:var(--mute)}.pl-cal .t{background:#eef2ff}.pl-cal .drop{background:#e0e7ff}
+.pl-ev{border-left:3px solid var(--blue);background:#f8fafc;border-radius:5px;padding:4px 6px;margin-bottom:5px;font-size:12px;cursor:pointer}.pl-ev.r{border-color:#ef4444;background:#fef2f2}
+.pl-mchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.pl-mrow{background:#fff;border-bottom:1px solid var(--line);padding:10px;display:flex;gap:10px;cursor:pointer}.pl-mrow:first-child{border-radius:10px 10px 0 0}
+/* lead page */
+#v-lead{padding-bottom:20px}.ld-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.ld-top h2{margin:0;font-size:18px;flex:1;min-width:180px}
+.ld-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.ld-stage{display:flex;margin-bottom:10px;overflow-x:auto}.ld-stage button{background:#fff;color:var(--ink);border:1px solid #d1d5db;border-radius:0;margin-right:-1px;padding:7px 18px 7px 22px;font-weight:700;font-size:12.5px;clip-path:polygon(0 0,90% 0,100% 50%,90% 100%,0 100%,9% 50%)}.ld-stage button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.ld-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}.ld-smart{display:flex;justify-content:flex-end;margin:-14px -16px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}.ld-smart div{border-left:1px solid var(--line);padding:7px 14px;text-align:center;font-size:12px;color:var(--mute)}.ld-smart b{display:block;font-size:15px;color:var(--blue)}
+.ld-card h1{margin:0;font-size:22px;display:inline}.ld-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 26px;margin-top:10px}.ld-fl{display:flex;align-items:center;gap:8px;border-bottom:1px solid #f3f4f6;padding:6px 0;min-height:36px}.ld-fl>span:first-child{width:105px;color:var(--mute);font-weight:600;font-size:12.5px;flex:0 0 105px}
+.ld-fl input,.ld-fl select{padding:5px 7px;flex:1;min-width:0}.ld-tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin-top:12px;overflow-x:auto}.ld-tabs button{background:none;color:var(--mute);border-radius:0;padding:8px 0;font-weight:700}.ld-tabs button.on{color:var(--blue);border-bottom:2px solid var(--blue)}
+.ld-chat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}.ld-plan{border:1px solid #c7d2fe;background:#eef2ff;border-radius:8px;padding:10px;margin:10px 0}.ld-plan .row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.ld-plan .row button{background:#fff;color:var(--ink);border:1px solid var(--line);padding:5px 9px;font-size:12.5px}.ld-plan .row button.on{background:var(--blue);color:#fff}
+.ld-planned{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}.ld-msg{display:flex;gap:9px;margin:10px 0;font-size:13px}.ld-msg small{color:var(--mute)}
+.ld-lost{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:30;display:flex;align-items:center;justify-content:center}.ld-lost>div{background:#fff;border-radius:12px;width:min(420px,92vw);padding:16px}.ld-lost .o{border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:7px;cursor:pointer}.ld-lost .o:hover{border-color:var(--blue);background:#eef2ff}
+@media(max-width:899px){.ld-wrap{grid-template-columns:1fr}.ld-grid{grid-template-columns:1fr}.pl-today{grid-template-columns:repeat(3,1fr)}.pl-today div:nth-child(n+4){display:none}.ld-smart{justify-content:space-around;margin:-14px -16px 10px}.ld-smart div{flex:1;padding:6px 4px}}
+.lk .lk-share button{display:block;text-align:center;font-size:12px;font-weight:700}.lk .lk-share button b{display:block}
+@media(min-width:900px){nav{position:sticky;top:58px;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:flex-start;padding:0 20px;z-index:4}nav button{flex:0 0 auto;flex-direction:row;font-size:13.5px;padding:11px 14px;gap:6px}nav button i{font-size:15px}nav button.on{box-shadow:inset 0 -2px 0 var(--blue)}body{padding-bottom:20px}
+ main{max-width:1440px}#v-inbox.view.on{display:block}}
+
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo" style="display:none">Demo mode — sample data. Open Settings → Connect to link your Google Apps Script.</div>
+<header>
+  <div class="brand"><span class="logo">TL</span><div><h1>Lead Hub</h1><small id="lastSync">—</small></div><div class="sp"></div>
+  <a class="btn sm" href="../home/" title="All apps" style="text-decoration:none;margin-right:6px">🏠</a><button class="btn sm" onclick="syncNow()">⟳ Sync</button></div>
+</header>
+<div class="kpis" id="kpis">
+  <div class="kpi" onclick="go('inbox');setChip('All')"><b id="kToday">0</b><span>Today</span></div>
+  <div class="kpi hot" onclick="go('inbox');setChip('Hot')"><b id="kHot">0</b><span>Hot, not called</span></div>
+  <div class="kpi" onclick="go('inbox');setChip('Today')"><b id="kFu">0</b><span>Follow-ups due</span></div>
+  <span id="kBuy" hidden></span><span id="kDup" hidden></span>
+</div>
+<main>
+  <!-- LEADS -->
+  <section id="v-inbox" class="view on">
+    <div class="pl-today" id="plToday"></div>
+    <div class="pl-cp"><button class="btn" onclick="plNew('New')">＋ New</button>
+      <div class="pl-search"><span>🔍</span><span id="plFacets"></span><input id="q" placeholder="Search name, machine, city, mobile…" oninput="plRender()"><button class="btn ghost sm" onclick="$('filtBox').classList.toggle('on')">▾ Filters</button></div>
+      <div class="pl-views"><button data-pv="kanban" onclick="plSetView('kanban')">▦ Kanban</button><button data-pv="list" onclick="plSetView('list')">☰ List</button><button data-pv="cal" onclick="plSetView('cal')">📅 Calendar</button></div></div>
+    <div class="filters" id="srcChips" style="flex-wrap:nowrap;overflow-x:auto"></div>
+    <div class="filters" id="filtBox">
+      <select id="fAcc" onchange="plRender()"><option value="">All accounts</option></select>
+      <select id="fTier" onchange="plRender()"><option value="">Hot / Warm / Cold</option><option>Hot</option><option>Warm</option><option>Cold</option><option>Junk</option></select>
+      <select id="fStatus" onchange="plRender()"><option value="">Any status</option><option>New</option><option>Contacted</option><option>Quoted</option><option>Negotiation</option><option>Won</option><option>Lost</option></select>
+      <select id="fType" onchange="plRender()"><option value="">All types</option><option value="W">Direct enquiry</option><option value="B">BuyLead</option><option value="P">Phone call</option><option value="WA">WhatsApp</option><option value="BIZ">Catalog view</option></select>
+      <select id="fOwner" onchange="plRender()"><option value="">All owners</option></select>
+      <button class="chip" onclick="exportCsv()">⬇ CSV</button>
+    </div>
+    <div id="plBody"></div>
+    <div id="tierChips" hidden></div><div id="leadList" hidden></div><div id="fuList" hidden></div><div id="leadPane" hidden></div>
+  </section>
+  <section id="v-lead" class="view"></section>
+
+  <!-- BUYLEADS (needs OK + live) -->
+  <section id="v-buy" class="view">
+    <div class="filters" id="buyChips"></div>
+    <div id="buyList"></div>
+    <details class="sec" id="catWrap" open><summary>🎯 What to buy — set Auto-buy / Ask me / Never for each account</summary><div id="catBox" class="sub" style="margin-top:8px">Loading…</div></details>
+    <h4 class="cap">Live now · Recent + Relevant · <span id="liveHead" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h4>
+    <div id="liveList"></div>
+    <details class="sec" id="kwWrap"><summary>📈 Which keywords bring orders</summary><div id="kwRep" style="display:none"><p class="h" style="margin-top:8px">Based on your Buy/Skip answers and leads marked Won.</p><div id="kwRepBody"></div></div></details>
+    <details class="sec"><summary>+ Paste a BuyLead to check</summary>
+      <div class="grid2" style="margin-top:8px">
+        <label>Title / product<input id="bTitle" placeholder="e.g. Need 3 m hydraulic press brake"></label>
+        <label>City<input id="bCity"></label><label>State<input id="bState"></label><label>Qty / details<input id="bDet"></label>
+      </div><div class="acts"><button onclick="addBuy()">Check & add</button></div>
+    </details>
+  </section>
+
+  <!-- AUTOMATIONS -->
+  <section id="v-auto" class="view">
+    <h4 class="cap">Your rules — IF → THEN · checked top to bottom</h4><div id="ruleList"><div class="sub">Loading…</div></div><div id="ruleNew"></div>
+    <h4 class="cap">Morning list</h4><div id="mornBox"></div>
+    <h4 class="cap">Built-in automations · tap to change</h4><div id="builtIn"></div>
+    <h4 class="cap">Log — what the rules did</h4><div id="autoLog"></div>
+  </section>
+
+  <!-- HEALTH -->
+  <section id="v-acc" class="view">
+    <h4 class="cap">IndiaMART accounts</h4><div id="hSum"></div>
+    <h4 class="cap">Messages & team</h4><div id="hMsg"><div class="sub">Loading…</div></div>
+    <details class="sec" style="margin-top:12px"><summary>Account details, history import & extension versions</summary><div style="margin-top:10px"><div id="accList"></div><div id="extList"></div>
+      <div class="sec"><h3>Real-time (Push API) — optional</h3><p class="h">Paste this in IndiaMART → Lead Manager → ⋮ → Import/Export Leads → Push API, for each account. The 30-min pull keeps running as backup. (Open Settings once to fill this in.)</p><div id="pushUrls" style="font-size:12px;word-break:break-all"></div></div></div></details>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-set" class="view"><div id="setForm"></div></section>
+</main>
+
+<nav>
+  <button class="on" data-v="inbox" onclick="go('inbox')"><i>📥</i>Pipeline</button>
+  <button data-v="fu" onclick="go('inbox');plSetView('cal');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='fu'))"><i>⏰</i>Follow-ups<span id="nFu"></span></button>
+  <button data-v="buy" onclick="go('buy')"><i>🛒</i>BuyLeads<span id="nBuy"></span></button>
+  <button data-v="auto" onclick="go('auto')"><i>⚡</i>Automations</button>
+  <button data-v="acc" onclick="go('acc')"><i>🩺</i>Health</button>
+  <button data-v="set" onclick="go('set')"><i>⚙️</i>Settings</button>
+</nav>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeM()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== Simple lead sheet (shared by the Lead Hub and the TL Pathak sales app) =====
+   LK.open(lead, opts) draws into opts.el. opts.api = { kit(id,product), shared(id,kind,product), junk(id), update(id,fields), search(q) } → Promises.
+   opts: me, team[], canAssign, shareOnly (just history + share + quick replies + junk, for a page that has its own status buttons), onChange(lead), quote(lead), close(), toast(msg). No double slash in this file (the Lead Hub page forbids it). */
+var LK = (function () {
+  var S = {};
+  function e(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ph(m) { var d = String(m || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; if (d.length === 12 && d.indexOf('0') === 0) d = d.slice(1); return d; }
+  function wa(num, text) { return 'https:' + String.fromCharCode(47, 47) + 'wa.me/' + ph(num) + (text ? '?text=' + encodeURIComponent(text) : ''); }
+  function ist(days) { var d = new Date(Date.now() + 19800000 + days * 864e5); return d.toISOString().slice(0, 10); }
+  function ago(s) { s = String(s || ''); var t = new Date(s.replace(' ', 'T') + '+05:30').getTime(); if (!t) return s; var m = (Date.now() - t) / 60000;
+    return m < 60 ? Math.max(1, Math.round(m)) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : m < 2880 ? 'Yesterday' : s.slice(0, 10); }
+  function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  var ST = ['New', 'Contacted', 'Quoted', 'Negotiation', 'Won', 'Lost'];
+  var KIND = { catalogue: ['📖', 'Catalogue'], video: ['🎥', 'Video'], specs: ['📋', 'Specs'], photos: ['📸', 'Photos'] };
+  var CSS = '.lk{font-size:14px;color:#14213d}.lk *{box-sizing:border-box}.lk h2{margin:6px 0 2px;font-size:19px;line-height:1.25}.lk .lk-sub{color:#667085;font-size:12.5px}' +
+    '.lk .lk-chip{display:inline-block;border-radius:20px;padding:3px 9px;font-size:11.5px;font-weight:700;margin:0 4px 4px 0;background:#eef2fb;color:#0b3d91}.lk .lk-chip.r{background:#fdecec;color:#d7262e}.lk .lk-chip.o{background:#fff3e0;color:#9a5b00}.lk .lk-chip.g{background:#e7f6ee;color:#12805c}' +
+    '.lk .lk-msg{background:#f6f7fb;border-radius:12px;padding:9px 11px;font-size:13px;margin:10px 0;color:#344054;white-space:pre-wrap;cursor:pointer}' +
+    '.lk .lk-big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.lk .lk-big a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:13px;padding:13px 0;font-weight:800;font-size:15px;text-decoration:none;color:#fff}' +
+    '.lk .lk-call{background:#0b3d91}.lk .lk-wa{background:#1FA855}.lk .lk-l{font-size:11.5px;font-weight:800;color:#667085;letter-spacing:.4px;margin:14px 0 6px;text-transform:uppercase}' +
+    '.lk .lk-hist{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:9px 11px;font-size:12.5px;margin:8px 0;cursor:pointer}.lk .lk-hist div{margin-top:4px}' +
+    '.lk .lk-prod{display:flex;gap:9px;align-items:center;border:1px solid #e4e7ec;border-radius:12px;padding:8px;margin-bottom:7px}.lk .lk-im{width:48px;height:48px;border-radius:9px;background:#e8edf6 center/cover;flex:0 0 48px;display:flex;align-items:center;justify-content:center;font-size:22px}' +
+    '.lk .lk-pn{font-weight:700;font-size:13.5px}.lk .lk-ps{font-size:12px;font-weight:700;margin-top:2px}.lk .lk-ps.ok{color:#12805c}.lk .lk-ps.no{color:#98a2b3}.lk .lk-ch{font-size:12px;color:#0b3d91;font-weight:700;cursor:pointer;white-space:nowrap}' +
+    '.lk .lk-share{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.lk .lk-share button{background:#fff;border:1px solid #e4e7ec;border-radius:12px;text-align:center;padding:9px 2px;font:700 12px/1.3 inherit;color:#14213d;cursor:pointer}' +
+    '.lk .lk-share button b{display:block;font-size:21px;margin-bottom:2px}.lk .lk-share button:disabled{opacity:.35;cursor:default}' +
+    '.lk .lk-seg{display:flex;gap:6px;flex-wrap:wrap}.lk .lk-seg button{border:1px solid #d0d5dd;background:#fff;border-radius:20px;padding:6px 11px;font:600 12.5px inherit;color:#14213d;cursor:pointer}.lk .lk-seg button.on{background:#0b3d91;color:#fff;border-color:#0b3d91}' +
+    '.lk .lk-seg.q button{background:#f0faf3;border-color:#bfe5cb;color:#12805c}.lk .lk-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #eef0f4;padding:10px 0;font-size:13.5px}' +
+    '.lk .lk-row select,.lk .lk-row input{border:1px solid #d0d5dd;border-radius:8px;padding:6px 8px;font:inherit;max-width:60%}.lk textarea{width:100%;border:1px solid #d0d5dd;border-radius:10px;padding:8px;font:inherit;font-size:13px;min-height:54px}' +
+    '.lk .lk-more{color:#0b3d91;font-weight:700;font-size:13px;margin-top:10px;cursor:pointer}.lk .lk-det{font-size:12.5px;color:#475467;margin-top:6px}.lk .lk-det div{margin:3px 0}' +
+    '.lk .lk-junk{background:#fff;border:1px solid #f3c1c3;color:#d7262e;border-radius:10px;padding:9px 12px;font:700 13px inherit;cursor:pointer;width:100%;margin-top:10px}' +
+    '.lk .lk-x{float:right;background:#f2f4f7;border:0;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:#475467}.lk .lk-find{width:100%;border:1px solid #d0d5dd;border-radius:9px;padding:8px;font:inherit;margin:4px 0}' +
+    '.lk .lk-pick{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #eef0f4;padding:8px 4px;font:inherit;font-size:13px;color:#14213d;cursor:pointer}.lk .lk-wait{color:#98a2b3;font-size:12.5px;padding:8px 0}';
+  function css() { if (document.getElementById('lk-css')) return; var s = document.createElement('style'); s.id = 'lk-css'; s.textContent = CSS; document.head.appendChild(s); }
+
+  function open(lead, opts) {
+    css(); S = { l: lead, o: opts, kit: null, pick: '', moreOn: false, histOn: false, findOn: false, junkArm: false, msgOn: false };
+    draw(); load('');
+  }
+  function load(product) {
+    S.kit = null; draw();
+    S.o.api.kit(S.l.id, product).then(function (k) { S.kit = k && k.ok ? k : { ok: false, err: (k && (k.msg || k.error)) || 'Could not load' }; draw(); })
+      .catch(function () { S.kit = { ok: false, err: 'Could not reach the Lead Hub' }; draw(); });
+  }
+  function tierChip(l) { var t = l.tier || ''; return '<span class="lk-chip ' + (t === 'Hot' ? 'r' : t === 'Junk' ? '' : 'o') + '">' + (t === 'Hot' ? '🔥 ' : '') + e(t || 'Lead') + (l.score != null && l.score !== '' ? ' ' + e(l.score) : '') + '</span>'; }
+  function draw() {
+    var l = S.l, o = S.o, k = S.kit, h = '';
+    var place = [l.city, l.state].filter(Boolean).join(', '), so = !!o.shareOnly;
+    if (!so) {
+    h += '<button class="lk-x" data-lk="close" title="Close">✕</button>';
+    h += '<div>' + tierChip(l) + '<span class="lk-chip">' + e(l.status || 'New') + '</span><span class="lk-chip o">' + e(l.source || 'IndiaMART') + (l.account ? ' · ' + e(String(l.account).split(' ')[0]) : '') + '</span>' + (l.owner ? '<span class="lk-chip g">👤 ' + e(l.owner) + '</span>' : '<span class="lk-chip o">Pool</span>') + '</div>';
+    h += '<h2>' + e(l.product || 'Enquiry') + '</h2><div class="lk-sub">' + e([l.name, l.company, place].filter(Boolean).join(' · ')) + ' · ' + e(ago(l.time)) + '</div>';
+    var msg = String(l.message || '').trim();
+    if (msg) h += '<div class="lk-msg" data-lk="msg">“' + e(S.msgOn || msg.length < 170 ? msg : msg.slice(0, 160) + '…') + '”</div>';
+    var greet = 'Namaste ' + first(l.name) + ' ji 🙏 This is ' + (o.me || 'TL Pathak Group') + ' from TL Pathak Group, about your enquiry for ' + (l.product || 'machinery') + '.';
+    }
+    if (!so) h += '<div class="lk-big"><a class="lk-call" href="tel:' + e(l.mobile) + '" data-lk="call">📞 Call</a><a class="lk-wa" target="_blank" rel="noopener" href="' + e(wa(l.mobile, greet)) + '" data-lk="wa">💬 WhatsApp</a></div>';
+    if (k && k.ok && k.history && (k.history.earlier || k.history.quotes.length)) {
+      var hs = k.history; var top = hs.quotes.length ? 'Quoted ' + hs.quotes[0].machine + ' · ' + hs.quotes[0].date : hs.leads.length ? 'Asked for ' + hs.leads[0].product + ' · ' + hs.leads[0].time : '';
+      h += '<div class="lk-hist" data-lk="hist">🔁 <b>' + (hs.earlier ? 'Enquiry no. ' + (hs.earlier + 1) + ' from this buyer' : 'Known customer') + '</b>' + (top ? ' · ' + e(top) : '') + (S.histOn ? '' : ' ▸');
+      if (S.histOn) { hs.quotes.forEach(function (q) { h += '<div>🧾 ' + e(q.no) + ' · ' + e(q.machine) + ' · ' + e(q.date) + (q.total ? ' · ₹' + Number(q.total).toLocaleString('en-IN') : '') + (q.status ? ' · ' + e(q.status) : '') + (q.pdf ? ' · <a target="_blank" rel="noopener" href="' + e(q.pdf) + '">PDF</a>' : '') + '</div>'; });
+        hs.leads.forEach(function (x) { h += '<div>📩 ' + e(x.time) + ' · ' + e(x.product) + ' · ' + e(x.status) + (x.owner ? ' · ' + e(x.owner) : '') + '</div>'; }); }
+      h += '</div>';
+    }
+    h += '<div class="lk-l">Share with buyer (WhatsApp)</div>';
+    if (!k) h += '<div class="lk-wait">Finding the machine in your catalogue…</div>';
+    else if (!k.ok) h += '<div class="lk-wait">⚠ ' + e(k.err) + '</div>';
+    else {
+      var P = k.product, st = k.stock;
+      if (P) {
+        var stock = st && st.total ? '<div class="lk-ps ok">✅ In stock · ' + st.where.map(function (w) { return e(w.loc.replace(/ (showroom|warehouse|main warehouse)$/i, '')) + ' ' + w.qty; }).join(' · ') + (st.free < st.total ? ' (' + st.free + ' free)' : '') + '</div>' : '<div class="lk-ps no">Not in stock right now</div>';
+        var img = st && st.photo ? st.photo : '';
+        h += '<div class="lk-prod"><div class="lk-im" style="' + (img ? 'background-image:url(&quot;' + e(img) + '&quot;)' : '') + '">' + (img ? '' : '⚙️') + '</div><div style="flex:1;min-width:0"><div class="lk-pn">' + e(P.name) + '</div>' + stock + '</div><span class="lk-ch" data-lk="find">change</span></div>';
+      } else h += '<div class="lk-prod"><div class="lk-im">❓</div><div style="flex:1"><div class="lk-pn">No machine matched in the catalogue</div><div class="lk-ps no">Pick one to share its video, specs and photos</div></div><span class="lk-ch" data-lk="find">pick</span></div>';
+      if (S.findOn) {
+        h += '<input class="lk-find" id="lkFind" placeholder="Search the catalogue…" value="' + e(S.q || '') + '">';
+        var opts2 = (S.found || k.others || []); h += opts2.length ? opts2.map(function (n) { return '<button class="lk-pick" data-lkpick="' + e(n) + '">' + e(n) + '</button>'; }).join('') : '<div class="lk-wait">Type a machine name</div>';
+      }
+      h += '<div class="lk-share">' + Object.keys(KIND).map(function (kd) { return '<button data-lkshare="' + kd + '" ' + (k.msgs[kd] ? '' : 'disabled') + '><b>' + KIND[kd][0] + '</b>' + KIND[kd][1] + '</button>'; }).join('') + '</div>';
+      if (k.msgs.quick && k.msgs.quick.length) h += '<div class="lk-l">Quick reply</div><div class="lk-seg q">' + k.msgs.quick.map(function (q, i) { return '<button data-lkquick="' + i + '">' + e(q.label) + '</button>'; }).join('') + '</div>';
+    }
+    if (!so) {
+    h += '<div class="lk-l">Status</div><div class="lk-seg">' + ST.map(function (s) { return '<button data-lkst="' + s + '" class="' + (s === (l.status || 'New') ? 'on' : '') + '">' + s + '</button>'; }).join('') + '</div>';
+    var fu = String(l.followUp || '').slice(0, 10);
+    h += '<div class="lk-l">Follow up' + (fu ? ' · ' + e(fu) : '') + '</div><div class="lk-seg">' + [[1, 'Tomorrow'], [3, '3 days'], [7, '1 week']].map(function (d) { var v = ist(d[0]); return '<button data-lkfu="' + v + '" class="' + (fu === v ? 'on' : '') + '">' + d[1] + '</button>'; }).join('') +
+      '<input type="date" id="lkFu" value="' + e(fu) + '" style="border:1px solid #d0d5dd;border-radius:20px;padding:4px 9px;font:inherit;font-size:12.5px">' + (fu ? '<button data-lkfu="">Clear</button>' : '') + '</div>';
+    h += '<div class="lk-row" style="margin-top:12px"><span>Owner</span>' + (o.canAssign ? '<select id="lkOw"><option value="">Pool (anyone can take)</option>' + (o.team || []).concat(l.owner && (o.team || []).indexOf(l.owner) < 0 ? [l.owner] : []).map(function (n) { return '<option ' + (n === l.owner ? 'selected' : '') + '>' + e(n) + '</option>'; }).join('') + '</select>' : '<b>' + e(l.owner || 'Pool') + '</b>') + '</div>';
+    h += '<div class="lk-row" style="display:block"><div style="margin-bottom:6px">Note</div><textarea id="lkNote" placeholder="add a note… (saves by itself)">' + e(l.notes || '') + '</textarea></div>';
+    if (o.quote) h += '<div class="lk-row" data-lk="quote" style="cursor:pointer"><span>📄 Make quote</span><b>›</b></div>';
+    }
+    h += '<button class="lk-junk" data-lk="junk">' + (S.junkArm ? 'Tap again to mark as junk' : (l.tier === 'Junk' ? '🗑 Marked as junk' : '🗑 Not interested / Junk')) + '</button>';
+    if (!so) h += '<div class="lk-more" data-lk="more">' + (S.moreOn ? 'Less ▾' : 'More ▸ score, contact details, history') + '</div>';
+    if (S.moreOn && !so) {
+      h += '<div class="lk-det"><div>📞 ' + e(l.mobile || '—') + (l.email ? ' · ✉ <a href="mailto:' + e(l.email) + '">' + e(l.email) + '</a>' : '') + '</div>';
+      if (l.reason) h += '<div><b>Score ' + e(l.score) + ' (' + e(l.tier) + '):</b> ' + e(l.reason) + '</div>';
+      if (l.aiSummary) h += '<div>AI: ' + e(l.aiSummary) + '</div>';
+      h += '<div>Received ' + e(l.time) + (l.accountsSeen || l.account ? ' · via ' + e(l.accountsSeen || l.account) : '') + '</div>';
+      if (l.lastAction) h += '<div>Last: ' + e(l.lastAction) + '</div>';
+      var tr = (k && k.ok && k.trail) || [];
+      if (tr.length) h += '<div style="margin-top:6px"><b>History</b>' + tr.slice().reverse().map(function (x) { return '<div>' + e(String(x.at || '').slice(5, 16)) + ' · ' + e(x.action) + (x.what ? ' ' + e(x.what) : '') + (x.to ? ' → ' + e(x.to) : '') + (x.by ? ' · ' + e(x.by) : '') + '</div>'; }).join('') + '</div>';
+      h += '</div>';
+    }
+    o.el.innerHTML = '<div class="lk">' + h + '</div>'; bind();
+  }
+  function toast(m) { if (S.o.toast) S.o.toast(m); }
+  function upd(fields, msg) {
+    Object.assign(S.l, fields); draw(); if (S.o.onChange) S.o.onChange(S.l);
+    return S.o.api.update(S.l.id, fields).then(function (r) { toast(r && r.ok ? (msg || 'Saved ✓') : ((r && r.msg) || 'Not saved — check internet')); });
+  }
+  function logShare(kind) {
+    var P = S.kit && S.kit.product; S.o.api.shared(S.l.id, kind, P ? P.name : '').then(function (r) { if (r && r.status && r.status !== S.l.status) { S.l.status = r.status; draw(); if (S.o.onChange) S.o.onChange(S.l); } });
+    S.l.lastAction = kind + ' sent'; if (!S.l.status || S.l.status === 'New') { S.l.status = 'Contacted'; draw(); if (S.o.onChange) S.o.onChange(S.l); }
+  }
+  function bind() {
+    var root = S.o.el, l = S.l;
+    root.querySelectorAll('[data-lk]').forEach(function (b) { b.onclick = function (ev) {
+      var a = b.getAttribute('data-lk');
+      if (a === 'close') { if (S.o.close) S.o.close(); }
+      else if (a === 'msg') { S.msgOn = !S.msgOn; draw(); }
+      else if (a === 'hist') { S.histOn = !S.histOn; draw(); }
+      else if (a === 'more') { S.moreOn = !S.moreOn; draw(); }
+      else if (a === 'find') { S.findOn = !S.findOn; S.found = null; draw(); var f = document.getElementById('lkFind'); if (f) f.focus(); }
+      else if (a === 'call') { logShare('call'); }
+      else if (a === 'wa') { logShare('whatsapp'); }
+      else if (a === 'quote') { if (S.o.quote) S.o.quote(l); }
+      else if (a === 'junk') { if (!S.junkArm) { S.junkArm = true; draw(); setTimeout(function () { S.junkArm = false; draw(); }, 4000); return; }
+        S.junkArm = false; S.l.tier = 'Junk'; S.l.status = 'Lost'; draw(); if (S.o.onChange) S.o.onChange(S.l); S.o.api.junk(l.id).then(function (r) { toast(r && r.ok ? 'Marked as junk ✓' : 'Not saved'); }); }
+    }; });
+    root.querySelectorAll('[data-lkshare]').forEach(function (b) { b.onclick = function () { var kd = b.getAttribute('data-lkshare'), t = S.kit && S.kit.msgs[kd]; if (!t) return; window.open(wa(l.mobile, t), '_blank'); logShare(kd); toast(KIND[kd][1] + ' — opening WhatsApp'); }; });
+    root.querySelectorAll('[data-lkquick]').forEach(function (b) { b.onclick = function () { var q = S.kit.msgs.quick[+b.getAttribute('data-lkquick')]; window.open(wa(l.mobile, q.text), '_blank'); logShare('reply: ' + q.label); }; });
+    root.querySelectorAll('[data-lkst]').forEach(function (b) { b.onclick = function () { var s = b.getAttribute('data-lkst'); if (s !== l.status) upd({ status: s }, 'Status: ' + s + ' ✓'); }; });
+    root.querySelectorAll('[data-lkfu]').forEach(function (b) { b.onclick = function () { var v = b.getAttribute('data-lkfu'); upd({ followUp: v }, v ? 'Follow-up ' + v + ' ✓' : 'Follow-up cleared'); }; });
+    root.querySelectorAll('[data-lkpick]').forEach(function (b) { b.onclick = function () { S.findOn = false; load(b.getAttribute('data-lkpick')); }; });
+    var fu = document.getElementById('lkFu'); if (fu) fu.onchange = function () { upd({ followUp: fu.value }, 'Follow-up ' + fu.value + ' ✓'); };
+    var ow = document.getElementById('lkOw'); if (ow) ow.onchange = function () { upd({ owner: ow.value }, ow.value ? 'Given to ' + ow.value + ' ✓' : 'Back in the Pool'); };
+    var nt = document.getElementById('lkNote'); if (nt) nt.onblur = function () { if (nt.value !== String(l.notes || '')) upd({ notes: nt.value }, 'Note saved ✓'); };
+    var fd = document.getElementById('lkFind'); if (fd) { var tmr = 0; fd.oninput = function () { S.q = fd.value; clearTimeout(tmr); tmr = setTimeout(function () { if (!S.q.trim()) { S.found = null; draw(); return; }
+      S.o.api.search(S.q).then(function (r) { S.found = (r && r.items) || []; draw(); var f2 = document.getElementById('lkFind'); if (f2) { f2.focus(); f2.setSelectionRange(f2.value.length, f2.value.length); } }); }, 350); }; }
+  }
+  return { open: open };
+})();
+
+/* ---------- transport: Apps Script (google.script.run) | API URL (GitHub Pages) | demo ---------- */
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const LH_API='https:\/\/script.google.com/macros/s/AKfycbx0b0hQGUpDpiAg711Rt6_ipyiqegwQnpDBAdjmvYsN61khQgNoRITGIglfx9jnWQuSFQ/exec',SALES_API='https:\/\/script.google.com/macros/s/AKfycbxf5YdWra87oNY4qY_jvrtqRF6GKeLdU1CfwPqZVHJSQSIEJ7sAOCIpv4KEgcNA8suCNw/exec',TOK='tlp_session_token';
+const MODE=/github\.io$/.test(location.hostname)?'url':(window.google&&google.script&&google.script.run)?'gas':(LS.get('IMH_API')?'url':'demo');
+let PIN=LS.get('IMH_PIN')||'';
+let D={leads:[],buys:[],health:[],team:[],catalogues:[]};let tier='All',buyTier='Waiting';
+function call(action,data){const req=Object.assign({action,pin:PIN},data||{});if(MODE==='url'){req.token=LS.get(TOK)||'';delete req.pin}
+  if(MODE==='gas')return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(req));
+  if(MODE==='url')return fetch(LS.get('IMH_API')||LH_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(req)}).then(r=>r.json());
+  return Promise.resolve(demoApi(req));}
+async function load(){
+  if(MODE==='gas'&&!PIN){askPin();return}
+  if(MODE==='url'&&!LS.get(TOK)){askLogin();return}
+  const r=await call('dashboard').catch(e=>({ok:false,msg:String(e)}));
+  if(r.auth===false){if(MODE==='url')askLogin(r.msg);else askPin(true);return}
+  if(!r.ok){toast(r.msg||'Error');return}
+  D=r;fillSelects();render();renderBuy();renderFu();renderAcc();renderExt();loadKw();const bad=renderHealth();
+  document.getElementById('lastSync').textContent=(bad?'⚠ '+bad+' need attention':'● All working')+' · '+(r.lastSync?String(r.lastSync).slice(11,16):'never');
+}
+function askPin(wrong){let o=document.getElementById('pinBox');if(!o){o=document.createElement('div');o.id='pinBox';o.style.cssText='position:fixed;inset:0;background:#0b3d91;z-index:50;display:flex;align-items:center;justify-content:center';o.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px;width:290px;text-align:center"><div style="font-weight:900;color:#d7262e;font-size:22px">TL</div><h3 style="margin:6px 0 10px">IndiaMART Lead Hub</h3><div id="pinErr" style="color:#d7262e;font-size:12.5px;min-height:18px"></div><input id="pinIn" type="password" inputmode="numeric" placeholder="Enter PIN" style="width:100%;font-size:20px;text-align:center;margin:6px 0"><button style="width:100%;justify-content:center;margin-top:8px;font-size:16px" onclick="pinGo()">Open</button></div>';document.body.appendChild(o);document.getElementById('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')pinGo()})}o.style.display='flex';document.getElementById('pinErr').textContent=wrong?'Wrong PIN, try again':'';setTimeout(()=>document.getElementById('pinIn').focus(),50)}
+function askLogin(msg){let o=document.getElementById('lgBox');if(!o){o=document.createElement('div');o.id='lgBox';o.style.cssText='position:fixed;inset:0;background:#0b3d91;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML='<form onsubmit="lgGo(event)" style="background:#fff;border-radius:14px;padding:22px;width:320px;max-width:100%"><div style="text-align:center"><div style="font-weight:900;color:#d7262e;font-size:22px">TL</div><h3 style="margin:6px 0 2px">Lead Hub</h3><div style="color:#667085;font-size:12.5px;margin-bottom:10px">Admin only. Sign in with your TL Pathak Group sales app login.</div></div><div id="lgErr" style="color:#d7262e;font-size:12.5px;min-height:18px;text-align:center"></div><input id="lgEm" type="email" autocomplete="username" placeholder="Email" style="width:100%;margin:4px 0;font-size:15px"><input id="lgPw" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;margin:4px 0;font-size:15px"><button id="lgBtn" style="width:100%;justify-content:center;margin-top:10px;font-size:16px">Sign in</button></form>';
+  document.body.appendChild(o)}
+  o.style.display='flex';document.getElementById('lgErr').textContent=msg||'';setTimeout(()=>document.getElementById('lgEm').focus(),50)}
+async function lgGo(e){e.preventDefault();const em=document.getElementById('lgEm').value.trim(),pw=document.getElementById('lgPw').value,b=document.getElementById('lgBtn'),er=document.getElementById('lgErr');if(!em||!pw)return;
+  b.disabled=true;b.textContent='Signing in…';er.textContent='';
+  try{const r=await fetch(SALES_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',email:em,password:pw})}).then(x=>x.json());
+    if(r.error||!r.data||!r.data.token){er.textContent=(r.error&&r.error.message)||'Could not sign in';return}
+    LS.set(TOK,r.data.token);document.getElementById('lgBox').style.display='none';load()}
+  catch(x){er.textContent='No connection — try again'}finally{b.disabled=false;b.textContent='Sign in'}}
+function lhLogout(){if(MODE==='url'){if(!confirmSoft())return;try{localStorage.removeItem(TOK)}catch(e){}}LS.set('IMH_PIN','');location.reload()}
+function confirmSoft(){return true}
+function pinGo(){const p=document.getElementById('pinIn').value.trim();if(!p)return;PIN=p;LS.set('IMH_PIN',p);document.getElementById('pinBox').style.display='none';load()}
+window.addEventListener('error',e=>{try{toast('Error: '+e.message)}catch(x){}});
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TYPE={W:'Direct',B:'BuyLead',P:'Call',WA:'WhatsApp',BIZ:'Catalog view'};
+const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('kpis').style.display=v==='inbox'?'':'none';if(v==='set'){SETPAGE='';renderSettings()}if(v==='buy'){loadLive();loadCats()}if(v==='acc'){renderHealth();loadHealthMsg()}if(v==='auto')loadAuto();scrollTo(0,0)}
+let LIVE=null,liveAt=0;
+async function loadLive(){if(MODE==='gas'&&!PIN)return;if(MODE==='url'&&!LS.get(TOK))return;const r=await call('live').catch(e=>({ok:false}));if(!r.ok)return;LIVE=r.live||[];liveAt=Date.now();renderLive()}
+function ago(s){s=Math.max(0,Math.round(s));return s<60?s+' sec ago':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'}
+function renderLive(){if(!LIVE)return;const extra=(Date.now()-liveAt)/1000;
+  $('liveHead').innerHTML=LIVE.length?`${LIVE.filter(a=>a.secAgo+extra<600).length} of ${LIVE.length} auto-buyers searching now`:'No auto-buyer has reported yet. Open IndiaMART BuyLeads in a Chrome profile with the extension.';
+  $('liveList').innerHTML=LIVE.map(a=>{const s=a.secAgo+extra;const on=s<600&&!a.error;const nxt=Math.max(0,180-s);
+    const col={A:'#d7262e',B:'#e8890c',C:'#98a2b3'};const cnt=g=>a.items.filter(x=>x.g===g).length;
+    return `<div class="card"><div class="health"><span class="pulse ${on?'':'off'}"></span><b style="font-size:15px">${esc(a.account)}</b><span style="flex:1"></span><span class="tag ${on?'g':'r'}">${on?'searching':'stopped'}</span></div>
+    <div class="sub" style="margin-top:4px">Last check <b>${ago(s)}</b>${a.tab?' on the <b>'+a.tab+'</b> tab':''} · read ${a.n||a.cards||0} leads · ${on?(nxt?'next check in ~'+Math.ceil(nxt/60)+' min':'checking now…'):'not running — is Chrome open on IndiaMART BuyLeads?'}${a.version?' · v'+esc(a.version):''}${a.balance!=null?` · <b style="color:${a.balance<=5?'#d92d20':'#12805c'}">balance ${a.balance}</b>`:''}</div>
+    ${a.error?`<div class="tag r" style="margin-top:6px">${esc(a.error)}</div>`:''}
+    <div class="tags" style="margin:6px 0"><span class="tag r">🔴 Auto-buy ${cnt('A')}</span><span class="tag o">🟠 Ask me ${cnt('B')}</span><span class="tag">⚪ Skipped ${cnt('C')}</span></div>
+    ${a.items.map(x=>`<div class="lrow"><div class="lg" style="background:${col[x.g]||'#98a2b3'}">${x.g}</div><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(x.t)}</div><div class="sub">📍 ${esc(x.c)}${x.a&&x.a<9999?' · '+(x.a<60?x.a+' min':Math.round(x.a/60)+' h')+' old':''}${x.q!=null?' · buyer quality '+x.q:''}</div><div class="sub" style="color:${col[x.g]||'#667085'}">${esc(x.d)}</div></div>${liveBtn(a,x)}</div>`).join('')||'<div class="sub">No leads read yet.</div>'}</div>`}).join('')}
+function liveBtn(a,x){if(!x.i)return'';const k=LIVE.indexOf(a)+'_'+a.items.indexOf(x);
+  if(x.st==='Bought')return `<span class="tag g" style="white-space:nowrap">✓ Bought${x.by&&x.by!==a.account?' by '+esc(x.by):''}</span>`;
+  if(x.st==='Approved'||x.st==='Claimed')return `<span class="tag o" style="white-space:nowrap">⏳ Buying…</span>`;
+  const arm=window._arm===k;return `<button class="btn sm ${arm?'red':'ghost'}" style="white-space:nowrap" onclick="liveBuy('${k}')">${arm?'Tap again to buy':'🛒 Buy now'}</button>`}
+async function liveBuy(k){const p=k.split('_');const a=LIVE[+p[0]],x=a&&a.items[+p[1]];if(!x)return;
+  if(window._arm!==k){window._arm=k;renderLive();setTimeout(()=>{if(window._arm===k){window._arm=null;renderLive()}},6000);return}
+  window._arm=null;x.st='Approved';renderLive();
+  const r=await call('buyNow',{account:a.account,id:x.i,title:x.t,city:(x.c||'').split(',')[0].trim(),state:x.s||''}).catch(e=>({ok:false,msg:String(e)}));
+  if(r.ok)toast('Sent to '+a.account+' — it buys within ~30 sec');else{x.st='';renderLive();toast(r.msg||'Could not send')}}
+setInterval(()=>{const on=$('v-buy').classList.contains('on');if(!on)return;if(Date.now()-liveAt>15000)loadLive();else renderLive()},5000);
+let leadChip='New',leadSrc='';function setChip(c){leadChip=c;render()}
+/* where a lead came from, in plain words: "IndiaMART · hipat machine tools", "TradeIndia", "JustDial", "Email"… */
+function srcOf(l){const s=String(l.source||'').trim();const acc=String(l.account||'').trim();if(!s||/indiamart/i.test(s))return 'IndiaMART'+(acc?' · '+acc:'');return s.replace(/^\w/,c=>c.toUpperCase())}
+const SRC_SEEN={};function srcCls(k){if(SRC_SEEN[k]==null)SRC_SEEN[k]=Object.keys(SRC_SEEN).length%7;return 'src'+SRC_SEEN[k]}
+/* the same person (mobile or e-mail) asking from several places shows as one card: the newest, tagged with every source */
+function groupBuyers(ls){const by={},out=[];ls.forEach(l=>{const m=String(l.mobile||'').replace(/\D/g,'').slice(-10),k=m.length===10?m:String(l.email||'').toLowerCase().trim()||('id'+l.id);
+  if(!by[k]){by[k]=Object.assign(Object.create(Object.getPrototypeOf(l)),l,{_srcs:[srcOf(l)],_more:0});by[k]._orig=l;out.push(by[k])}else{const g=by[k];g._more++;const sk=srcOf(l);if(g._srcs.indexOf(sk)<0)g._srcs.push(sk)}});
+  return out}
+function setTier(t){$('fTier').value=t==='All'?'':t;render()}function setStatus(s){$('fStatus').value=s;render()}
+const isPool=l=>(!l.owner||l.owner==='Unassigned')&&!l.ownerEmail;
+function when(s){s=String(s||'');const d=s.slice(0,10),t=today();if(d===t)return s.slice(11,16);const y=new Date(Date.now()+19800000-864e5).toISOString().slice(0,10);if(d===y)return 'Yesterday';const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return +s.slice(8,10)+' '+(m[+s.slice(5,7)-1]||'')}
+function fmtM(m){m=Math.round(m);return m<60?m+' min':Math.round(m/60)+' h'}
+function fuLists(){const t=today();return{ls:D.leads.filter(l=>l.followUp&&String(l.followUp).slice(0,10)<=t&&!['Won','Lost'].includes(l.status)).sort((a,b)=>String(a.followUp).localeCompare(String(b.followUp))),
+  stale:D.leads.filter(l=>l.tier==='Hot'&&l.status==='New'&&!l.dupOf&&(Date.now()-new Date(String(l.time).replace(' ','T')+'+05:30'))>2*3600000)}}
+function phone(m){let d=String(m||'').replace(/\D/g,'');if(d.length===10)d='91'+d;return d}
+function waLink(l){const t=`Namaste ${l.name||''}, this is ${D.me||'TL Pathak Group'} regarding your IndiaMART enquiry for ${l.product||'machinery'}. Sharing details & best price shortly.`;return 'https:\/\/wa.me/'+phone(l.mobile)+'?text='+encodeURIComponent(t)}
+function fillSelects(){
+  const accs=[...new Set(D.health.map(h=>h.name).concat(D.leads.map(l=>l.account)))].filter(Boolean);
+  $('fAcc').innerHTML='<option value="">All accounts</option>'+accs.map(a=>`<option>${esc(a)}</option>`).join('');
+  $('fOwner').innerHTML='<option value="">All owners</option><option value="__pool">Pool (no owner)</option>'+[...new Set(D.team.concat(D.leads.map(l=>l.owner)))].filter(Boolean).map(a=>`<option>${esc(a)}</option>`).join('');
+}
+
+/* ===== Pipeline (Odoo-style): Kanban · List · Calendar + lead page ===== */
+if(innerWidth>=900){const _n=document.querySelector('nav');const _h=document.querySelector('header');if(_n&&_h)_h.after(_n)}
+const PL_ST=['New','Contacted','Quoted','Negotiation','Won'];const PL_CH={New:10,Contacted:20,Quoted:40,Negotiation:70,Won:100,Lost:0};
+let PLV=LS.get('IMH_PLV')||'kanban',PLQ='',PLSEL={},PLOPEN={New:1},PLWEEK=0,PLMST='New',PLGRP='status',PLIDS=[];
+function plExp(l){return Number(l.expected)||Number(l.orderValue)||0}
+function plStars(l){const s=Number(l.score)||0;const n=l.tier==='Junk'?0:s>=70?3:s>=45?2:1;return '★'.repeat(n)+'☆'.repeat(3-n)}
+function plDot(l){const f=String(l.followUp||'').slice(0,10),t=today();if(!f||['Won','Lost'].includes(l.status))return 'n';return f<t?'r':f===t?'o':'g'}
+function plIni(n){n=String(n||'').trim();if(!n||n==='Unassigned')return '';return n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+function plAv(n){const i=plIni(n);return `<span class="av ${i?'':'n'}" title="${esc(n||'Pool')}">${i||'—'}</span>`}
+function plRs(v){v=Number(v)||0;return !v?'':v>=1e7?'₹ '+(v/1e7).toFixed(1)+' Cr':v>=1e5?'₹ '+(v/1e5).toFixed(1)+' L':v>=1e3?'₹ '+Math.round(v/1e3)+' K':'₹ '+v}
+function plSrcTags(l){return (l._srcs||[srcOf(l)]).map(k=>`<span class="tag src ${srcCls(k)}">${esc(k)}</span>`).join('')}
+const PL_Q={over:['r','calls overdue',l=>plDot(l)==='r'],due:['o','follow-ups due today',l=>plDot(l)==='o'],hot:['r','🔥 hot, not called yet',l=>l.tier==='Hot'&&l.status==='New'&&!l.dupOf],quote:['o','quotes to send',l=>/quote/i.test(l.nextAction||'')&&['r','o'].includes(plDot(l))]};
+function plBase(){const q=$('q').value.toLowerCase(),acc=$('fAcc').value,st=$('fStatus').value,ty=$('fType').value,ow=$('fOwner').value,tr=$('fTier').value;
+  return D.leads.filter(l=>(!acc||String(l.accountsSeen||l.account).includes(acc))&&(!st||l.status===st)&&(!ty||l.type===ty)&&(!ow||(ow==='__pool'?isPool(l):l.owner===ow))&&(!tr||l.tier===tr)
+    &&(!leadSrc||srcOf(l)===leadSrc)&&(!PLQ||PL_Q[PLQ][2](l))&&(!q||[l.name,l.company,l.product,l.city,l.state,l.mobile,l.message].join(' ').toLowerCase().includes(q)))}
+function render(){if(!D)return;plRender()}
+function plSetView(v){PLV=v;LS.set('IMH_PLV',v);PLSEL={};plRender()}
+function plRender(){
+  const open=D.leads.filter(l=>!['Won','Lost'].includes(l.status)&&!l.dupOf&&l.tier!=='Junk');
+  $('plToday').innerHTML=Object.keys(PL_Q).map(k=>`<div class="${PL_Q[k][0]} ${PLQ===k?'on':''}" onclick="PLQ=PLQ==='${k}'?'':'${k}';plRender()"><b>${open.filter(PL_Q[k][2]).length}</b>${PL_Q[k][1]}</div>`).join('')+
+    `<div class="g" onclick="PLQ='';plRender()"><b>${plRs(open.reduce((a,l)=>a+plExp(l),0))||'₹ 0'}</b>open pipeline · ${open.length} leads</div>`;
+  const base=plBase();const srcs={};base.forEach(l=>{const k=srcOf(l);srcs[k]=(srcs[k]||0)+1});
+  $('plFacets').innerHTML=(leadSrc?`<span class="pl-facet" onclick="leadSrc='';plRender()">Source: ${esc(leadSrc)} ✕</span>`:'')+(PLQ?`<span class="pl-facet" onclick="PLQ='';plRender()">${PL_Q[PLQ][1]} ✕</span>`:'');
+  $('srcChips').innerHTML=`<button class="chip ${!leadSrc?'on':''}" onclick="leadSrc='';plRender()">All sources</button>`+Object.keys(srcs).sort((a,b)=>srcs[b]-srcs[a]).map(k=>`<button class="chip ${leadSrc===k?'on':''}" style="white-space:nowrap" onclick="leadSrc=this.dataset.k;plRender()" data-k="${esc(k)}"><span class="tag src ${srcCls(k)}" style="padding:0 5px">●</span> ${esc(k)} ${srcs[k]}</button>`).join('');
+  document.querySelectorAll('.pl-views button').forEach(b=>b.classList.toggle('on',b.dataset.pv===PLV));
+  const narrow=innerWidth<700;const B=$('plBody');
+  if(PLV==='list')B.innerHTML=plList(base);else if(PLV==='cal')B.innerHTML=plCal(base);else B.innerHTML=narrow?plMobile(base):plKanban(base);
+  plBind();
+  const t=today();$('kToday').textContent=D.leads.filter(l=>String(l.time).slice(0,10)===t).length;$('kHot').textContent=open.filter(PL_Q.hot[2]).length}
+function plCard(l){return `<div class="pl-k" draggable="true" data-id="${esc(l.id)}" onclick="plOpen('${esc(l.id)}')"><b>${esc(l.product||'Enquiry')}</b><div class="s">${esc([l.company||l.name,l.city].filter(Boolean).join(' · '))}</div>
+  <div>${plSrcTags(l)}${l._more?`<span class="tag r">🔁 ${l._more+1}</span>`:''}</div><div class="pl-f"><span class="stars">${plStars(l)}</span><span class="v">${plRs(plExp(l))}</span><span class="adot ${plDot(l)}" title="${esc(l.nextAction||'')} ${esc(l.followUp||'')}"></span>${plAv(l.owner)}</div></div>`}
+function plColStats(ls){const n=ls.length||1;const c={r:0,o:0,g:0};ls.forEach(l=>{const d=plDot(l);if(c[d]!=null)c[d]++});return `<div class="pl-bar"><i style="width:${c.g/n*100}%;background:#22c55e"></i><i style="width:${c.o/n*100}%;background:#f59e0b"></i><i style="width:${c.r/n*100}%;background:#ef4444"></i></div>`}
+function plKanban(base){const g=groupBuyers(base.filter(l=>!l.dupOf&&l.status!=='Lost'));PLIDS=[];
+  return '<div class="pl-board">'+PL_ST.map(s=>{const ls=g.filter(l=>(l.status||'New')===s);ls.forEach(l=>PLIDS.push(String(l.id)));
+    return `<div class="pl-col" data-st="${s}"><div class="pl-ch">${s}${s==='Won'?' 🏆':''} <small>${plRs(ls.reduce((a,l)=>a+plExp(l),0))} · ${ls.length}</small></div>${plColStats(ls)}
+    ${s!=='Won'?`<div class="pl-qc" onclick="plNew('${s}')">＋ Quick add lead</div>`:''}${ls.slice(0,60).map(plCard).join('')}${ls.length>60?`<div class="sub" style="text-align:center">+${ls.length-60} more — use List</div>`:''}</div>`}).join('')+'</div>'}
+function plMobile(base){const g=groupBuyers(base.filter(l=>!l.dupOf&&l.status!=='Lost'));const ls=g.filter(l=>(l.status||'New')===PLMST);PLIDS=ls.map(l=>String(l.id));
+  return `<div class="pl-mchips">${PL_ST.map(s=>`<button class="chip ${PLMST===s?'on':''}" onclick="PLMST='${s}';plRender()">${s} ${g.filter(l=>(l.status||'New')===s).length}</button>`).join('')}</div>`+
+  (ls.length?ls.slice(0,150).map(l=>`<div class="pl-mrow" onclick="plOpen('${esc(l.id)}')"><span class="adot ${plDot(l)}" style="margin-top:4px"></span><div style="flex:1;min-width:0"><b>${esc(l.product||'Enquiry')}</b><div class="sub">${esc([l.company||l.name,l.city].filter(Boolean).join(' · '))} · ${esc(when(l.time))}</div><div>${plSrcTags(l)}</div></div><div style="text-align:right"><div class="stars">${plStars(l)}</div><b style="font-size:12.5px">${plRs(plExp(l))}</b><div>${plAv(l.owner)}</div></div></div>`).join(''):'<div class="empty">Nothing here.</div>')+
+  `<button class="btn" style="position:fixed;right:16px;bottom:84px;border-radius:50%;width:54px;height:54px;justify-content:center;font-size:26px;box-shadow:0 4px 12px #0003" onclick="plNew('${PLMST}')">＋</button>`}
+function plList(base){const g=groupBuyers(base.filter(l=>!l.dupOf));const key=l=>PLGRP==='status'?(l.status||'New'):PLGRP==='source'?srcOf(l):PLGRP==='owner'?(l.owner&&l.owner!=='Unassigned'?l.owner:'Pool'):(l.state||'—');
+  const groups={};g.forEach(l=>{const k=key(l);(groups[k]=groups[k]||[]).push(l)});const order=PLGRP==='status'?PL_ST.concat(['Lost']).filter(k=>groups[k]):Object.keys(groups).sort((a,b)=>groups[b].length-groups[a].length);
+  const nSel=Object.keys(PLSEL).length;PLIDS=[];
+  let h=`<div class="pl-cp" style="margin:0 0 8px"><span class="sub">Group by</span><select onchange="PLGRP=this.value;plRender()">${[['status','Stage'],['source','Source'],['owner','Salesperson'],['state','State']].map(([v,t])=>`<option value="${v}" ${PLGRP===v?'selected':''}>${t}</option>`).join('')}</select></div>`;
+  if(nSel)h+=`<div class="pl-bulk"><b>☑ ${nSel} selected</b><select onchange="plBulk('owner',this.value)"><option value="">👤 Give to…</option><option value="__pool">Pool</option>${D.team.map(n=>`<option>${esc(n)}</option>`).join('')}</select>
+    <input type="date" onchange="plBulk('followUp',this.value)" title="Follow-up"><select onchange="plBulk('status',this.value)"><option value="">Stage…</option>${PL_ST.concat(['Lost']).map(s=>`<option>${s}</option>`).join('')}</select><button onclick="plBulk('junk')">🗑 Junk</button><button onclick="plCsv()">⬇ Excel</button><button onclick="PLSEL={};plRender()">✕</button></div>`;
+  h+='<table class="pl-tbl"><tr><th style="width:26px"></th><th>Lead</th><th>Buyer</th><th>Source</th><th>Place</th><th>★</th><th>Expected</th><th>Next step</th><th>Salesperson</th></tr>';
+  order.forEach(k=>{const ls=groups[k];const op=PLOPEN[k]||order.length===1;h+=`<tr class="g" onclick="PLOPEN['${esc(k).replace(/'/g,'')}']=${op?0:1};plRender()"><td colspan="9">${op?'▾':'▸'} ${esc(k)} (${ls.length}) · ${plRs(ls.reduce((a,l)=>a+plExp(l),0))||'₹ 0'}</td></tr>`;
+    if(op)ls.slice(0,200).forEach(l=>{PLIDS.push(String(l.id));h+=`<tr class="r" onclick="plOpen('${esc(l.id)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${PLSEL[l.id]?'checked':''} onchange="plSel('${esc(l.id)}',this.checked)"></td><td><b>${esc(l.product||'Enquiry')}</b></td><td>${esc(l.company||l.name||'')}</td><td>${plSrcTags(l)}</td><td>${esc(l.city||'')}</td><td class="stars">${plStars(l)}</td><td>${plRs(plExp(l))}</td><td><span class="adot ${plDot(l)}"></span> ${esc(l.nextAction||'')} ${esc(String(l.followUp||'').slice(0,10))}</td><td>${plAv(l.owner)} ${esc(l.owner&&l.owner!=='Unassigned'?l.owner:'Pool')}</td></tr>`})});
+  return h+'</table>'}
+function plSel(id,on){if(on)PLSEL[id]=1;else delete PLSEL[id];plRender()}
+async function plBulk(what,val){const ids=Object.keys(PLSEL);if(!ids.length||(what!=='junk'&&!val))return;
+  if(what==='status'&&val==='Lost'){plLost(ids);return}
+  let ok=0;for(const id of ids){const l=D.leads.find(x=>String(x.id)===id);if(!l)continue;let r;
+    if(what==='junk'){r=await call('leadJunk',{id});if(r.ok){l.tier='Junk';l.status='Lost'}}
+    else{const f={};f[what]=what==='owner'&&val==='__pool'?'':val;r=await call('updateLead',{id,fields:f});if(r.ok)Object.assign(l,f)}
+    if(r&&r.ok)ok++}
+  PLSEL={};toast(ok+' lead(s) updated ✓');plRender()}
+function plCsv(){const ids=Object.keys(PLSEL);const cols=['time','source','account','name','company','mobile','email','city','state','product','status','owner','followUp','nextAction','expected','score','notes'];
+  const ls=D.leads.filter(l=>PLSEL[l.id]);const rows=[cols.join(',')].concat(ls.map(l=>cols.map(c=>'"'+String(l[c]==null?'':l[c]).replace(/"/g,'""')+'"').join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='leads-'+today()+'.csv';a.click()}
+function plCal(base){const d0=new Date(Date.now()+19800000);const dow=(d0.getUTCDay()+6)%7;const mon=new Date(d0.getTime()-dow*864e5+PLWEEK*7*864e5);
+  const days=[...Array(7)].map((_,i)=>new Date(mon.getTime()+i*864e5).toISOString().slice(0,10));const t=today();const nm=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const ls=groupBuyers(base.filter(l=>l.followUp&&!['Won','Lost'].includes(l.status)&&!l.dupOf));const noDate=base.filter(l=>!l.followUp&&!['Won','Lost'].includes(l.status)&&!l.dupOf).length;
+  const missed=ls.filter(l=>String(l.followUp).slice(0,10)<days[0]);PLIDS=ls.map(l=>String(l.id));
+  const ev=l=>{const f=String(l.followUp).slice(0,10);const ic=/call/i.test(l.nextAction)?'📞':/whats/i.test(l.nextAction)?'💬':/quote/i.test(l.nextAction)?'🧾':/visit/i.test(l.nextAction)?'🏭':'⏰';
+    return `<div class="pl-ev ${f<t?'r':''}" draggable="true" data-id="${esc(l.id)}" onclick="plOpen('${esc(l.id)}')">${ic} <b>${esc(l.company||l.name||'')}</b><br>${esc(l.product||'')}${l.owner?' · '+esc(plIni(l.owner)):''}</div>`};
+  return `<div class="pl-cp"><button class="btn ghost sm" onclick="PLWEEK--;plRender()">◀</button><b>${days[0].slice(5)} – ${days[6].slice(5)}</b><button class="btn ghost sm" onclick="PLWEEK++;plRender()">▶</button><button class="btn ghost sm" onclick="PLWEEK=0;plRender()">This week</button>
+    <span class="sub">Drag a follow-up to another day to move it · red = missed${noDate?' · '+noDate+' open leads have no follow-up date':''}</span></div>
+    ${missed.length&&PLWEEK===0?`<div class="sec" style="border-color:#fecaca"><b style="color:#dc2626">Missed before this week: ${missed.length}</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:6px">${missed.slice(0,30).map(ev).join('')}</div></div>`:''}
+    <div style="overflow-x:auto"><div class="pl-cal" style="min-width:760px">${days.map((d,i)=>`<div class="${d===t?'t':''}" data-day="${d}"><h4>${nm[i]} ${+d.slice(8)}${d===t?' · today':''}</h4>${ls.filter(l=>String(l.followUp).slice(0,10)===d).map(ev).join('')}</div>`).join('')}</div></div>`}
+function plBind(){
+  document.querySelectorAll('.pl-k,.pl-ev').forEach(c=>c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',c.dataset.id)}));
+  document.querySelectorAll('.pl-col,.pl-cal>div').forEach(col=>{col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('drop')});col.addEventListener('dragleave',()=>col.classList.remove('drop'));
+    col.addEventListener('drop',async e=>{e.preventDefault();col.classList.remove('drop');const id=e.dataTransfer.getData('text/plain');const l=D.leads.find(x=>String(x.id)===String(id));if(!l)return;
+      if(col.dataset.st){const s=col.dataset.st;if(s===l.status)return;const old=l.status;l.status=s;plRender();const r=await call('updateLead',{id,fields:{status:s}});toast(r.ok?'Moved to '+s+' ✓':'Not saved');if(!r.ok){l.status=old;plRender()}}
+      else if(col.dataset.day){const d=col.dataset.day;l.followUp=d;plRender();const r=await call('updateLead',{id,fields:{followUp:d}});toast(r.ok?'Follow-up moved to '+d+' ✓':'Not saved')}})})}
+function plNew(st){const o=document.createElement('div');o.className='ld-lost';o.id='plNewBox';
+  o.innerHTML=`<div><b style="font-size:16px">New lead</b><div class="grid2" style="margin-top:8px">${[['name','Buyer name'],['mobile','Mobile'],['company','Company'],['city','City'],['product','Machine wanted'],['source','Source (e.g. TradeIndia, walk-in)']].map(([k,t])=>`<label>${t}<input id="nl_${k}"></label>`).join('')}</div>
+  <label class="fld" style="margin-top:8px">Message / notes<textarea id="nl_message" rows="2"></textarea></label><div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="$('plNewBox').remove()">Cancel</button><button class="btn" onclick="plNewSave('${st||'New'}')">Add lead</button></div></div>`;
+  o.onclick=e=>{if(e.target===o)o.remove()};document.body.appendChild(o);$('nl_name').focus()}
+async function plNewSave(st){const x={status:st==='New'?'':st};['name','mobile','company','city','product','source','message'].forEach(k=>x[k]=$('nl_'+k).value.trim());if(!x.name&&!x.mobile){toast('Add a name or mobile');return}
+  const r=await call('addLead',{lead:x});if(!r.ok){toast(r.msg||'Not added');return}$('plNewBox').remove();toast('Lead added ✓');load()}
+/* ---------- lead page ---------- */
+let PLL=null,PLK=null,PLKP=null,PLTAB='share',PLACT='Call';
+function plOpen(id){const l=D.leads.find(x=>String(x.id)===String(id));if(!l)return;PLL=l;PLK=null;PLTAB='share';
+  PLKP=call('leadKit',{id:l.id});PLKP.then(k=>{if(PLL!==l)return;PLK=k&&k.ok?k:null;
+    if(PLK&&PLK.product&&PLK.product.price&&!Number(l.expected)){const q=Math.max(1,parseInt(l.qty)||1);l.expected=PLK.product.price*q;l._autoExp=1;call('updateLead',{id:l.id,fields:{expected:l.expected}})}plDraw()});
+  go('lead');plDraw()}
+function plNav(d){const i=PLIDS.indexOf(String(PLL.id));const n=PLIDS[i+d];if(n)plOpen(n)}
+function plDraw(){const l=PLL;if(!l)return;const k=PLK;const st=l.status||'New';const i=PLIDS.indexOf(String(l.id));
+  const hs=k&&k.history;const place=[l.city,l.state].filter(Boolean).join(', ');
+  $('v-lead').innerHTML=`<div class="ld-top"><button class="back" onclick="go('inbox')">‹ Pipeline</button><h2>${esc(l.product||'Enquiry')}</h2>
+   <a class="btn ghost sm" href="tel:${esc(l.mobile)}" onclick="call('leadShared',{id:'${esc(l.id)}',kind:'call'})">📞 Call</a><a class="btn ghost sm" style="color:#15803d" target="_blank" href="${waLink(l)}" onclick="call('leadShared',{id:'${esc(l.id)}',kind:'whatsapp'})">💬 WhatsApp</a>
+   <button class="btn sm" onclick="makeQuote('${esc(l.id)}')">🧾 New quotation</button><button class="btn ghost sm" onclick="plStage('Won')">✓ Won</button><button class="btn ghost sm" onclick="plLost(['${esc(l.id)}'])">✕ Lost</button>
+   ${i>=0?`<span class="sub"><button class="btn ghost sm" onclick="plNav(-1)">◀</button> ${i+1} / ${PLIDS.length} <button class="btn ghost sm" onclick="plNav(1)">▶</button></span>`:''}</div>
+  <div class="ld-wrap"><div><div class="ld-stage">${PL_ST.map(s=>`<button class="${s===st?'on':''}" onclick="plStage('${s}')">${s}</button>`).join('')}${st==='Lost'?'<button class="on" style="background:#dc2626;border-color:#dc2626">Lost</button>':''}</div>
+   <div class="ld-card"><div class="ld-smart"><div><b>${hs?hs.earlier+1:'…'}</b>Enquiries</div><div><b>${hs?hs.quotes.length:'…'}</b>Quotation${hs&&hs.quotes.length===1?'':'s'}</div><div><b style="color:#15803d">${k?(k.stock&&k.stock.free?'✅ '+k.stock.free:'0'):'…'}</b>In stock</div><div><b>${plRs(plExp(l))||'—'}</b>Expected</div></div>
+    <h1>${esc(l.product||'Enquiry')}</h1> <span class="stars" style="font-size:18px">${plStars(l)}</span>
+    <div class="tags">${plSrcTags(l)}${l.tier?`<span class="tag ${l.tier==='Hot'?'r':'o'}">${l.tier==='Hot'?'🔥 ':''}${esc(l.tier)} ${esc(l.score)}</span>`:''}${st==='Lost'&&l.lostReason?`<span class="tag r">Lost: ${esc(l.lostReason)}</span>`:''}</div>
+    <div class="ld-grid"><div class="ld-fl"><span>Buyer</span>${esc(l.name||'—')}</div><div class="ld-fl"><span>Salesperson</span><select onchange="plField('owner',this.value)"><option value="">Pool (anyone can take)</option>${[...new Set(D.team.concat(l.owner&&l.owner!=='Unassigned'?[l.owner]:[]))].map(n=>`<option ${n===l.owner?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+     <div class="ld-fl"><span>Company</span>${esc(l.company||'—')}</div><div class="ld-fl"><span>Follow-up</span><input type="date" value="${esc(String(l.followUp||'').slice(0,10))}" onchange="plField('followUp',this.value)"></div>
+     <div class="ld-fl"><span>Mobile</span><a href="tel:${esc(l.mobile)}">${esc(l.mobile||'—')}</a></div><div class="ld-fl"><span>Expected ₹</span><input type="number" value="${plExp(l)||''}" onchange="plField('expected',this.value)">${l._autoExp?'<small class="sub">catalogue price</small>':''}</div>
+     <div class="ld-fl"><span>City</span>${esc(place||'—')}</div><div class="ld-fl"><span>Chance</span>${PL_CH[st]!=null?PL_CH[st]:10} % <small class="sub">&nbsp;set by stage</small></div>
+     <div class="ld-fl"><span>Email</span>${l.email?`<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>`:'—'}</div><div class="ld-fl"><span>Received</span>${esc(String(l.time).slice(0,16))}</div></div>
+    <div class="ld-tabs">${[['share','Share with buyer'],['msg',"Buyer's message"],['hist','Earlier enquiries'+(hs?' ('+(hs.leads.length+hs.quotes.length)+')':'')],['score','Score reason']].map(([t,n])=>`<button class="${PLTAB===t?'on':''}" onclick="PLTAB='${t}';plDraw()">${n}</button>`).join('')}</div>
+    <div id="ldTab" style="margin-top:10px"></div></div></div>
+   <div class="ld-chat"><div class="acts" style="margin-top:0"><textarea id="ldNote" rows="2" placeholder="Log a note… (call summary, price told, etc.)" style="width:100%"></textarea><button class="btn sm" onclick="plNote()">Log note</button></div>
+    <div class="ld-plan"><b>📅 Plan next step</b><div class="row">${['Call','WhatsApp','Send quote','Visit'].map(a=>`<button class="${PLACT===a?'on':''}" onclick="PLACT='${a}';plDraw()">${{Call:'📞',WhatsApp:'💬','Send quote':'🧾',Visit:'🏭'}[a]} ${a}</button>`).join('')}</div>
+     <div class="row">${[[1,'Tomorrow'],[3,'3 days'],[7,'1 week']].map(([d,t])=>`<button onclick="plPlan(${d})">${t}</button>`).join('')}<input type="date" onchange="plPlan(0,this.value)" style="padding:4px 6px"></div></div>
+    ${l.followUp&&!['Won','Lost'].includes(st)?`<div class="ld-planned"><b>Planned</b><br><span class="adot ${plDot(l)}"></span> ${esc(l.nextAction||'Follow up')} — ${esc(String(l.followUp).slice(0,10))}${l.owner&&l.owner!=='Unassigned'?' · '+esc(l.owner):''} <button class="btn ghost sm" style="float:right;padding:2px 7px" onclick="plDone()">✓ Done</button></div>`:''}
+    <div id="ldHist">${plHist(l,k)}</div></div></div>`;
+  const tb=$('ldTab');
+  if(PLTAB==='share'){LK.open(l,{el:tb,shareOnly:true,me:D.kitName||'Hitesh',toast,onChange:x=>{Object.assign(l,x);plRender()},
+    api:{kit:(i,p)=>p?call('leadKit',{id:i,product:p}):PLKP,shared:(i,kd,p)=>call('leadShared',{id:i,kind:kd,product:p||''}),junk:i=>call('leadJunk',{id:i}),update:(i,f)=>call('updateLead',{id:i,fields:f}),search:q=>call('prodSearch',{q})}})}
+  else if(PLTAB==='msg')tb.innerHTML=`<div class="fullmsg">${esc(l.message||'—')}</div>${l.aiSummary?'<div class="sub">AI: '+esc(l.aiSummary)+'</div>':''}`;
+  else if(PLTAB==='hist')tb.innerHTML=!hs?'<div class="sub">Loading…</div>':(hs.quotes.map(q=>`<div class="lrow">🧾 <b>${esc(q.no)}</b> · ${esc(q.machine)} · ${esc(q.date)}${q.total?' · '+plRs(q.total):''}${q.status?' · '+esc(q.status):''}${q.pdf?` · <a target="_blank" href="${esc(q.pdf)}">PDF</a>`:''}</div>`).join('')+hs.leads.map(x=>`<div class="lrow">📩 ${esc(x.time)} · ${esc(x.product)} · ${esc(x.status)}${x.owner?' · '+esc(x.owner):''}</div>`).join(''))||'<div class="sub">First enquiry from this buyer.</div>';
+  else tb.innerHTML=`<div><b>Score ${esc(l.score)} (${esc(l.tier)})</b></div><div class="sub" style="margin-top:4px">${esc(l.reason||'—')}</div><div class="sub" style="margin-top:6px">Received via ${esc(l.accountsSeen||l.account||srcOf(l))}</div>`}
+function plHist(l,k){const tr=((k&&k.trail)||[]).slice().reverse();const ic={note:'📝',shared:'📤',stage:'🔀',planned:'📅',assigned:'👤',pool:'🫙',junk:'🗑',claimed:'✋',declined:'↩'};
+  const items=tr.map(x=>`<div class="ld-msg"><span class="av" style="background:${x.by&&/hub|auto|rule/i.test(x.by)?'#6b7280':'var(--blue)'}">${ic[x.action]||plIni(x.by)||'•'}</span><div><b>${esc(x.by||'Lead Hub')}</b> <small>· ${esc(String(x.at||'').slice(5,16))}</small><br>${esc(x.action==='shared'?'Sent '+x.what+(x.product?' — '+x.product:''):x.action==='assigned'?'Given to '+(x.to||''):x.action==='pool'?'Put in the Pool':x.what||x.action)}${x.reason?' · '+esc(x.reason):''}</div></div>`);
+  items.push(`<div class="ld-msg"><span class="av" style="background:#0b3d91">📥</span><div><b>${esc(srcOf(l))}</b> <small>· ${esc(String(l.time).slice(5,16))}</small><br>“${esc(String(l.message||l.product||'').slice(0,140))}”</div></div>`);
+  return (k?'':'<div class="sub">Loading history…</div>')+items.join('')}
+async function plField(f,v){const l=PLL;const o={};o[f]=f==='expected'?Number(v)||0:v;Object.assign(l,o);if(f==='expected')delete l._autoExp;const r=await call('updateLead',{id:l.id,fields:o});toast(r.ok?'Saved ✓':'Not saved');plRender();plDraw()}
+async function plStage(s){const l=PLL;if(s===l.status)return;if(s==='Lost'){plLost([l.id]);return}l.status=s;plDraw();const r=await call('updateLead',{id:l.id,fields:{status:s}});toast(r.ok?(s==='Won'?'🏆 Won!':'Stage: '+s):'Not saved');plRender();plReloadKit()}
+function plReloadKit(){if(!PLL)return;const l=PLL;PLKP=call('leadKit',{id:l.id});PLKP.then(k=>{if(PLL===l&&k&&k.ok){PLK=k;$('ldHist')&&($('ldHist').innerHTML=plHist(l,k))}})}
+function plLost(ids){const o=document.createElement('div');o.className='ld-lost';o.id='plLostBox';
+  o.innerHTML=`<div><b style="font-size:16px">Mark as lost — why?</b>${['💰 Price too high','🏭 Bought from someone else','📵 Not reachable','❌ Not a real buyer / junk','⏸ Plan postponed','✏ Other'].map(r=>`<div class="o" onclick="plLostSave(this.textContent)">${r}</div>`).join('')}<div class="acts" style="justify-content:flex-end"><button class="btn ghost" onclick="$('plLostBox').remove()">Cancel</button></div></div>`;
+  o.dataset.ids=JSON.stringify(ids);o.onclick=e=>{if(e.target===o)o.remove()};document.body.appendChild(o)}
+async function plLostSave(reason){const box=$('plLostBox');const ids=JSON.parse(box.dataset.ids);box.remove();reason=reason.replace(/^\S+\s/,'');let ok=0;
+  for(const id of ids){const l=D.leads.find(x=>String(x.id)===String(id));const r=await call('updateLead',{id,fields:{status:'Lost',lostReason:reason}});if(r.ok){ok++;if(l){l.status='Lost';l.lostReason=reason}}}
+  PLSEL={};toast(ok+' marked lost ✓');plRender();if(PLL&&$('v-lead').classList.contains('on'))plDraw()}
+async function plNote(){const t=$('ldNote').value.trim();if(!t)return;const r=await call('leadNote',{id:PLL.id,text:t});if(r.ok){$('ldNote').value='';if(PLK)PLK.trail=r.trail;$('ldHist').innerHTML=plHist(PLL,PLK);toast('Note saved ✓')}else toast('Not saved')}
+async function plPlan(days,date){const d=date||new Date(Date.now()+19800000+days*864e5).toISOString().slice(0,10);const l=PLL;const f={nextAction:PLACT,followUp:d};Object.assign(l,f);plDraw();
+  const r=await call('updateLead',{id:l.id,fields:f});toast(r.ok?PLACT+' planned for '+d+' ✓':'Not saved');plRender();plReloadKit()}
+async function plDone(){const l=PLL;const was=l.nextAction||'Follow-up';const f={nextAction:'',followUp:''};Object.assign(l,f);plDraw();await call('leadNote',{id:l.id,text:'✓ Done: '+was});await call('updateLead',{id:l.id,fields:f});toast('Done ✓ — plan the next step');plRender();plReloadKit()}
+
+/* ---------- inbox (old, kept for reference) ---------- */
+function renderOld(){
+  const q=$('q').value.toLowerCase(),acc=$('fAcc').value,st=$('fStatus').value,ty=$('fType').value,ow=$('fOwner').value,tr=$('fTier').value;
+  const base=D.leads.filter(l=>(!acc||String(l.accountsSeen||l.account).includes(acc))&&(!st||l.status===st)&&(!ty||l.type===ty)&&(!ow||(ow==='__pool'?isPool(l):l.owner===ow))&&(!tr||l.tier===tr)&&(!q||[l.name,l.company,l.product,l.city,l.state,l.mobile,l.message].join(' ').toLowerCase().includes(q)));
+  const open=l=>!['Won','Lost'].includes(l.status)&&!l.dupOf;
+  const F={New:l=>l.status==='New'&&!l.dupOf,Hot:l=>l.tier==='Hot'&&l.status==='New'&&!l.dupOf,Pool:l=>isPool(l)&&open(l),All:()=>true};
+  const fu=fuLists();const nFu=fu.ls.length+fu.stale.length;
+  const extra=['Hot','Pool'].includes(leadChip)?[[leadChip,leadChip==='Hot'?'🔥 Hot':'Pool']]:[];
+  $('tierChips').innerHTML=[['New','New'],['Today','⏰ Follow-up today'],['All','All']].concat(extra).map(([k,lab])=>`<button class="chip ${leadChip===k?'on':''}" onclick="setChip('${k}')">${lab} ${k==='Today'?nFu:groupBuyers(base.filter(F[k])).length}</button>`).join('');
+  const srcs={};base.filter(F[leadChip]||F.All).forEach(l=>{const k=srcOf(l);srcs[k]=(srcs[k]||0)+1});
+  $('srcChips').innerHTML=`<button class="chip ${!leadSrc?'on':''}" onclick="leadSrc='';render()">All sources</button>`+Object.keys(srcs).sort((a,b)=>srcs[b]-srcs[a]).map(k=>`<button class="chip ${leadSrc===k?'on':''}" style="white-space:nowrap" onclick="leadSrc='${esc(k).replace(/'/g,'&#39;')}';render()"><span class="tag src ${srcCls(k)}" style="padding:0 5px">●</span> ${esc(k)} ${srcs[k]}</button>`).join('');
+  const isFu=leadChip==='Today';$('leadList').style.display=isFu?'none':'';$('fuList').style.display=isFu?'':'none';
+  if(!isFu){const ls=groupBuyers(base.filter(F[leadChip]).filter(l=>!leadSrc||srcOf(l)===leadSrc));$('leadList').innerHTML=ls.length?ls.slice(0,300).map(card).join(''):'<div class="empty">'+(leadChip==='New'?'No new leads — all caught up 👍':'No leads here.')+'</div>'}
+  const t=today();
+  $('kToday').textContent=D.leads.filter(l=>String(l.time).slice(0,10)===t).length;
+  $('kHot').textContent=D.leads.filter(l=>l.tier==='Hot'&&l.status==='New'&&!l.dupOf).length;
+  $('kDup').textContent=D.leads.filter(l=>l.dupOf).length;
+}
+function card(l){
+  const seen=String(l.accountsSeen||l.account).split(',').map(s=>s.trim()).filter(Boolean);const place=[l.city,l.state].filter(Boolean).join(', ');
+  return `<div class="card"><div class="top" style="cursor:pointer" onclick="openLead('${l.id}')"><div class="score ${l.tier}">${l.score}</div>
+  <div style="flex:1;min-width:0"><h3>${esc(l.product||'Enquiry')}</h3>
+  <div class="sub">${esc(l.name||'')}${place?' · '+esc(place):''}${l.country&&l.country!=='IN'?' 🌍 '+esc(l.country):''} · ${esc(when(l.time))}</div>
+  <div class="tags">${(l._srcs||[srcOf(l)]).map(k=>`<span class="tag src ${srcCls(k)}">${esc(k)}</span>`).join('')}<span class="tag">${TYPE[l.type]||esc(l.type||'')}</span>${l._more?`<span class="tag r">🔁 Same buyer · ${l._more+1} enquiries</span>`:''}${isPool(l)?'<span class="tag o">Pool — anyone can take</span>':`<span class="tag g">👤 ${esc(l.owner)}</span>`}${l.status!=='New'?`<span class="tag">${esc(l.status)}</span>`:''}${seen.length>1?'<span class="tag r">On '+seen.length+' accounts</span>':''}</div></div></div>
+  <div class="acts"><a class="btn sm" href="tel:${esc(l.mobile)}">📞 Call</a><a class="btn sm green" target="_blank" href="${waLink(l)}">WhatsApp</a><button class="btn sm ghost" onclick="makeQuote('${l.id}')">🧾 Quote</button></div></div>`}
+function fmtINR(v){v=Number(v);return v>=1e7?(v/1e7).toFixed(1)+' Cr':v>=1e5?(v/1e5).toFixed(1)+' L':v.toLocaleString('en-IN')}
+function openLead(id){plOpen(id)}
+function closeM(){$('modal').classList.remove('on');if(innerWidth>=900)$('leadPane').innerHTML='<div class="empty">Tap a lead to see its details here.</div>'}
+async function saveLead(id){const f={status:$('mSt').value,owner:$('mOw').value,followUp:$('mFu').value,notes:$('mNo').value,lastAction:'Updated '+new Date().toLocaleString('en-IN')};
+  const r=await call('updateLead',{id,fields:f});if(r.ok){Object.assign(D.leads.find(x=>String(x.id)===String(id)),f);render();renderFu();closeM();toast('Saved')}else toast(r.msg||'Failed')}
+async function sendCat(id,cat){const r=await call('sendCatalogue',{id,catalogue:cat||''});toast(r.ok?'Catalogue sent on WhatsApp ✓':(r.msg||'Failed'));if(r.ok){const l=D.leads.find(x=>String(x.id)===String(id));l.catalogueSent='now';render()}}
+function makeQuote(id){const l=D.leads.find(x=>String(x.id)===String(id));const base=D.quoteMakerUrl||LS.get('IMH_QM');
+  if(!base){toast('Add your Quote Maker URL in Settings');return}
+  const p=new URLSearchParams({src:'indiamart',leadId:l.id,name:l.name||'',company:l.company||'',mobile:l.mobile||'',email:l.email||'',city:l.city||'',state:l.state||'',product:l.product||'',requirement:(l.message||'').slice(0,400)});
+  window.open(base+(base.includes('?')?'&':'?')+p.toString(),'_blank');call('updateLead',{id,fields:{status:l.status==='New'?'Quoted':l.status,lastAction:'Quote opened'}})}
+function exportCsv(){const cols=['time','account','accountsSeen','type','tier','score','name','company','mobile','email','city','state','product','orderValue','status','owner','followUp','notes'];
+  const rows=[cols.join(',')].concat(D.leads.map(l=>cols.map(c=>'"'+String(l[c]==null?'':l[c]).replace(/"/g,'""')+'"').join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='indiamart-leads-'+today()+'.csv';a.click()}
+
+/* ---------- buy radar ---------- */
+function renderBuy(){const n=D.buys.filter(b=>b.status==='Waiting').length+D.buys.filter(b=>b.status==='New'&&b.tier==='Hot').length;$('kBuy').textContent=n;$('nBuy').innerHTML=n?`<span class="badge">${n}</span>`:'';
+  const cnt=t=>D.buys.filter(b=>b.status==='New'&&(t==='All'||b.tier===t)).length;
+  const nW=D.buys.filter(b=>b.status==='Waiting').length;
+  $('buyChips').innerHTML=`<button class="chip ${buyTier==='Waiting'?'on':''}" onclick="buyTier='Waiting';renderBuy()">🟠 Needs OK ${nW}</button>`+['Hot','Maybe','Skip','All'].map(t=>`<button class="chip ${buyTier===t?'on':''}" onclick="buyTier='${t}';renderBuy()">${t} ${cnt(t)}</button>`).join('')+`<button class="chip ${buyTier==='Done'?'on':''}" onclick="buyTier='Done';renderBuy()">Bought/Skipped</button>`;
+  const ls=D.buys.filter(b=>buyTier==='Waiting'?b.status==='Waiting':buyTier==='Done'?!['New','Waiting'].includes(b.status):(b.status==='New'&&(buyTier==='All'||b.tier===buyTier)));
+  $('buyList').innerHTML=ls.length?ls.map(b=>`<div class="card"><div class="top"><div class="score ${b.tier}">${b.score}</div><div style="flex:1"><h3>${esc(b.title)}</h3>
+  <div class="sub">${esc([b.city,b.state].filter(Boolean).join(', '))} ${b.qty?'· '+esc(b.qty):''} · ${esc(String(b.seenAt).slice(5,16))}</div>
+  <div class="tags">${b.grade?`<span class="tag ${b.grade==='A'?'r':'o'}">Grade ${esc(b.grade)}</span>`:''}<span class="tag g">Buy from: ${esc(b.recommendedAccount||'—')}</span>${b.matched?`<span class="tag">${esc(b.matched)}</span>`:''}${b.alreadyHave?'<span class="tag r">Similar lead already in inbox</span>':''}${b.status!=='New'?`<span class="tag o">${esc(b.status)} ${esc(b.boughtBy||'')}</span>`:''}</div></div></div>
+  ${b.details?`<div class="msg">${esc(b.details)}</div>`:''}
+  ${b.status==='Waiting'?`<div class="acts"><button class="btn sm red" onclick="markBuy('${esc(b.id)}','Approved')">✅ Approve – auto-buyer buys it</button><button class="btn sm ghost" onclick="markBuy('${esc(b.id)}','Skipped')">Skip</button></div>`:''}
+  ${b.status==='New'?`<div class="acts"><a class="btn sm red" target="_blank" href="${esc(b.url)}">Open on IndiaMART & buy</a><button class="btn sm ghost" onclick="markBuy('${esc(b.id)}','Bought')">✓ Bought</button><button class="btn sm ghost" onclick="markBuy('${esc(b.id)}','Skipped')">Skip</button></div>`:''}</div>`).join(''):'<div class="empty">Nothing here.</div>'}
+async function markBuy(id,s){const b=D.buys.find(x=>String(x.id)===String(id));const f=s==='Approved'||s==='Skipped'?{status:s}:{status:s,boughtBy:s==='Bought'?(b.recommendedAccount||''):''};const r=await call('updateBuy',{id,fields:f});if(r.ok){Object.assign(b,f);renderBuy();toast(s)}}
+async function addBuy(){const it={title:$('bTitle').value,city:$('bCity').value,state:$('bState').value,details:$('bDet').value,source:'manual'};if(!it.title)return toast('Enter a title');
+  const r=await call('ingestBuyLeads',{items:[it]});if(r.ok&&r.added.length){D.buys.unshift(r.added[0]);buyTier=r.added[0].tier;renderBuy();toast('Score '+r.added[0].score+' → buy from '+r.added[0].recommendedAccount);['bTitle','bCity','bState','bDet'].forEach(i=>$(i).value='')}else toast(r.msg||'Already added')}
+
+async function loadKw(){const r=await call('keywordReport');if(!r.ok||!r.report||!r.report.length)return;$('kwRep').style.display='block';
+  const lab={A:'🔴 A',B:'🟠 B',Never:'⛔',gradeB:'🟠 B',negative:'⛔ Never'};
+  $('kwRepBody').innerHTML='<div style="overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="text-align:left;color:#667085"><th>Keyword</th><th>Now</th><th>Ask</th><th>OK</th><th>Skip</th><th>Buy</th><th>Quo</th><th>Won</th><th></th></tr>'+
+  r.report.slice(0,25).map(k=>`<tr style="border-top:1px solid #eee"><td><b>${esc(k.kw)}</b></td><td>${lab[k.now]||k.now}</td><td>${k.asked}</td><td>${k.approved}</td><td>${k.skipped}</td><td>${k.bought}</td><td>${k.quoted}</td><td><b>${k.won}</b></td><td>${k.suggest?`<button class="btn sm ${k.suggest==='A'?'red':'ghost'}" style="padding:4px 7px" onclick="applyKw('${esc(k.kw)}','${k.suggest==='A'?'gradeA':k.suggest}')">→${lab[k.suggest]||k.suggest}</button>`:''}</td></tr>`).join('')+'</table></div>'}
+async function applyKw(w,to){const r=await call('moveKeyword',{word:w,to});toast(r.ok?'Moved "'+w+'"':'Failed');loadKw()}
+
+/* ---------- follow-ups ---------- */
+function renderFu(){const F0=fuLists();const ls=F0.ls;
+  const stale=F0.stale;
+  $('kFu').textContent=ls.length;$('nFu').innerHTML=(ls.length+stale.length)?`<span class="badge">${ls.length+stale.length}</span>`:'';
+  $('fuList').innerHTML=(stale.length?`<div class="sec" style="grid-column:1/-1"><h3 style="color:var(--red)">⚠ Hot leads not touched for 2+ hours: ${stale.length}</h3><p class="h">Buyers usually go with whoever calls first.</p></div>`+stale.map(card).join(''):'')+
+  (ls.length?`<div class="sec" style="grid-column:1/-1"><h3>Follow-ups due</h3></div>`+ls.map(card).join(''):(!stale.length?'<div class="empty">All caught up 👍</div>':''))}
+
+/* ---------- what to buy (categories learned from purchases) ---------- */
+let CATD=null,CATACC='';
+let PLANG=null;
+function planCard(r){const p=r.plan;if(!p)return '';if(!PLANG)PLANG=JSON.parse(JSON.stringify(p.accounts[r.account]||[]));const T=r.tiers||{};
+  const col={local:'#15803d',localonly:'#0e7490',everywhere:'#7c3aed',ask:'#b45309',never:'#6b7280'};
+  const ci=r.cities||{rows:[],missing:[]};
+  return `<div style="border:1px solid #86efac;background:#f0fdf4;border-radius:12px;padding:12px;margin:8px 0 12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px;color:var(--ink)">📍 Local first — ${esc(p.local||'Odisha')}</b><label class="sw"><input type="checkbox" ${p.on?'checked':''} onchange="planOn(this.checked)"> On</label></div>
+  <div class="grid2" style="margin-top:8px;gap:8px">
+   <div style="background:#dcfce7;border-radius:8px;padding:8px;color:var(--ink)"><b>🟢 Buyer in Odisha</b><br>Your groups below → bought automatically (as set). Anything else → Ask me.</div>
+   <div style="background:#fef3c7;border-radius:8px;padding:8px;color:var(--ink)"><b>🟡 Buyer outside Odisha</b><br>Main groups → Ask me (you tap Buy). "Odisha only" groups and anything else → not bought.</div></div>
+  ${PLANG.length?PLANG.map((g,i)=>`<div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px;margin-top:8px">
+   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input value="${esc(g.name)}" style="flex:1 1 180px;font-weight:700" onchange="PLANG[${i}].name=this.value">
+   <select style="border-color:${col[g.tier]||'#ccc'};color:${col[g.tier]||'inherit'};font-weight:700" onchange="PLANG[${i}].tier=this.value;drawCats()">${Object.keys(T).map(k=>`<option value="${k}" ${g.tier===k?'selected':''}>${esc(T[k])}</option>`).join('')}</select>
+   <button class="btn ghost sm" onclick="PLANG.splice(${i},1);drawCats()">✕</button></div>
+   <textarea rows="2" style="width:100%;margin-top:6px;font-size:12.5px" onchange="PLANG[${i}].words=this.value" placeholder="Words in the BuyLead title, separated by commas">${esc(g.words)}</textarea></div>`).join(''):'<div class="sub" style="margin-top:8px">No local-first groups for this account yet — it uses the learned list below.</div>'}
+  <div class="acts"><button class="btn sm ghost" onclick="PLANG.push({name:'New group',tier:'local',words:''});drawCats()">＋ Add group</button><button class="btn sm" onclick="planSave()">💾 Save groups</button></div>
+  <div class="sub" style="margin-top:6px">Checked in this order: Never → Ask me → Anywhere → Odisha only → Odisha auto. A weak buyer (score under 40) or low balance is always asked first. Auto-buys per day stay at the limit set below.</div>
+  <div style="margin-top:12px"><b style="color:var(--ink)">🗺 Odisha city check — last 30 days</b> <span class="sub">enquiries · BuyLeads bought</span>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:6px">${ci.rows.map(c=>`<div style="background:${c.bought?'#dcfce7':'#fff7ed'};border:1px solid ${c.bought?'#bbf7d0':'#fed7aa'};border-radius:7px;padding:5px 7px;font-size:12px;color:var(--ink)">${esc(c.city)}<br><span class="sub">${c.enq} · ${c.bought} bought</span></div>`).join('')||'<div class="sub">No Odisha leads in 30 days.</div>'}</div>
+   ${ci.missing.length?`<div class="sub" style="margin-top:6px;color:#b45309">Nothing at all from: ${ci.missing.map(esc).join(', ')}</div>`:''}</div>
+  <div class="sub" style="margin-top:8px">When Local first is on, the learned list below is used only for categories you set to Never (or set by hand).</div></div>`}
+async function planOn(v){const r=await call('planSave',{plan:{on:v}});toast(r.ok?(v?'Local first is on':'Local first is off — using the learned list'):'Failed');if(r.ok&&CATD)CATD.plan=r.plan;drawCats()}
+async function planSave(){const r=await call('planSave',{account:CATACC||CATD.account,groups:PLANG});toast(r.ok?'Saved — local-first groups for '+(CATACC||CATD.account):(r.msg||'Failed'));if(r.ok){CATD.plan=r.plan;PLANG=null;drawCats()}}
+
+async function loadCats(){const b=$('catBox');if(!b)return;const r=await call('catsView',{account:CATACC}).catch(()=>({ok:false}));if(r.ok)CATACC=r.account||'';if(!r.ok){b.textContent='—';return}CATD=r;PLANG=null;drawCats()}
+function drawCats(){const r=CATD,c=r.cfg,M={auto:['Auto-buy','#12805c'],ask:['Ask me','#b54708'],never:['Never','#98a2b3']};
+  const seg=x=>['auto','ask','never'].map(m=>`<button class="chip ${x.mode===m?'on':''}" style="padding:4px 9px" onclick="catSet('${esc(x.cat)}','${m}')">${M[m][0]}</button>`).join('');
+  const tg=(label,on,k)=>`<label class="sw"><input type="checkbox" ${on?'checked':''} onchange="catCfg('${k}',this.checked)"> ${label}</label>`;
+  const n=m=>r.rows.filter(x=>x.mode===m).length;
+  const accSel=(r.accounts||[]).length?`<label class="fld">IndiaMART account<select onchange="CATACC=this.value;loadCats()">${r.accounts.map(a=>`<option ${a===r.account?'selected':''}>${esc(a)}</option>`).join('')}</select></label>`:'';
+  $('catBox').innerHTML=accSel+planCard(r)+`<p class="h">Each IndiaMART account has its own list, learned from what that account bought. A new account starts from the group list (as "Ask me") until it has its own purchases. Every BuyLead you buy teaches this list: 3 buys in 90 days → <b>Auto-buy</b>, 1–2 → <b>Ask me</b>, skipped 3 times → one step down. Anything you set by hand stays as you set it. Your keyword rules still work too.</p>
+  <div class="acts" style="flex-wrap:wrap">${tg('Learn every day',c.learn,'learn')}${tg('Relevant-tab backup',c.fallback,'fallback')}</div>
+  <div class="grid2"><label class="fld">Auto-buys per day, per account<input type="number" value="${c.cap}" onchange="catCfg('cap',this.value)"></label><label class="fld">Stop auto-buy when balance is at or below<input type="number" value="${c.minBal}" onchange="catCfg('minBal',this.value)"></label>
+   <label class="fld">Backup: if nothing bought for (hours)<input type="number" value="${c.fbHours}" onchange="catCfg('fbHours',this.value)"></label><label class="fld">Backup: only leads fresher than (min)<input type="number" value="${c.fbMaxAge}" onchange="catCfg('fbMaxAge',this.value)"></label></div>
+  <div class="acts"><button class="btn sm" onclick="catLearn()">🔄 Learn now</button><button class="btn sm ghost" onclick="catImport()">⬇ Import 90 days of leads</button></div>
+  <div class="sub" style="margin:4px 0 8px">${c.lastLearn?'Last learned '+esc(String(c.lastLearn).slice(0,16)):'Not learned yet'} · <b>${n('auto')}</b> auto-buy · <b>${n('ask')}</b> ask me · <b>${n('never')}</b> never</div>
+  ${r.rows.length?r.rows.map(x=>`<div class="hrow" style="flex-wrap:wrap"><div style="min-width:0;flex:1 1 200px"><b>${esc(x.cat)}</b><div class="sub">${esc(x.states||'any state')} · bought ${x.bought}${x.skipped?' · skipped '+x.skipped:''}</div><div class="sub" style="color:${M[x.mode][1]}">${esc(x.note||'')}</div></div><div style="display:flex;gap:4px">${seg(x)}</div></div>`).join(''):'<div class="empty">No categories yet — tap Learn now.</div>'}
+  <div class="filters" style="margin-top:8px"><input id="catNew" placeholder="Add a category, e.g. cnc router machine"><button class="btn sm" onclick="const v=$('catNew').value;if(v)catSet(v,'auto')">+ Auto-buy</button><button class="btn sm ghost" onclick="const v=$('catNew').value;if(v)catSet(v,'ask')">+ Ask me</button><button class="btn sm ghost" onclick="const v=$('catNew').value;if(v)catSet(v,'never')">+ Never</button></div>`}
+async function catSet(cat,mode){const r=await call('catSet',{cat,mode,account:CATACC});toast(r.ok?'Saved — '+cat+' → '+({auto:'Auto-buy',ask:'Ask me',never:'Never'})[mode]:(r.msg||'Failed'));loadCats()}
+async function catCfg(k,v){const o={};o[k]=typeof v==='boolean'?v:+v;const r=await call('catCfg',{cfg:o});toast(r.ok?'Saved':'Failed');if(r.ok&&r.cfg)CATD.cfg=r.cfg}
+async function catLearn(){toast('Learning from your purchases…');const r=await call('catLearn');toast(r.ok?r.summary:(r.msg||'Failed'));loadCats()}
+async function catImport(){const r=await call('importHistory',{id:'all',days:90});toast(r.ok?'Importing 90 days for '+r.accounts+' account(s). Tap Learn now after a few minutes.':(r.msg||'Failed'))}
+/* ---------- automations ---------- */
+let AUTO=null,RE=null;const STS=['New','Contacted','Quoted','Negotiation','Won','Lost'];
+const F_IF={kw:['Machine / words contain','lathe, drilling'],notkw:["Words don't contain",'used, second hand'],source:['Source is','IndiaMART, JustDial, Facebook, Website'],account:['IndiaMART account is','hipat'],state:['State is','Karnataka, Kerala'],city:['City is','Pune, Surat'],scoreMin:['Score at least','70'],scoreMax:['Score below','30'],tier:['Hot / Warm / Cold is','Hot'],type:['Lead type is','Direct, Call, BuyLead, WhatsApp'],known:['Known customer (yes / no)','yes'],owner:['Owner is (name, email or pool)','pool'],status:['Status is','New'],hours:['Arrives between hours','20-9'],valueMin:['Order value at least (lakh)','5']};
+const F_THEN={assign:['Assign to','email, name, branch, next or pool'],waBuyer:['WhatsApp to buyer','Namaste {name}, thank you for your enquiry for {product}…'],emailBuyer:['Email to buyer','Dear {name}, …'],notify:['Alert','owner, manager, me, an email or a number'],status:['Set status','Contacted'],followUp:['Follow-up after (days)','2'],note:['Add a note','Auto: …'],junk:['Mark as junk',''],stop:['Stop — skip the rules below','']};
+const TPL={
+ junk:{name:'Junk filter',when:'new',if:[{f:'kw',v:'job, student, project report, internship, training'}],then:[{a:'junk'},{a:'waBuyer',v:'Namaste {name}, thank you for contacting TL Pathak Group. We sell industrial machines only, so we cannot help with this request.'},{a:'stop'}]},
+ machine:{name:'Forward by machine',when:'new',if:[{f:'kw',v:'forklift, stacker, pallet truck'}],then:[{a:'assign',v:''},{a:'notify',v:'me',s:'🔔 Material handling lead: {product} · {name} · {city} · {mobile}'}]},
+ place:{name:'Forward by place',when:'new',if:[{f:'state',v:'karnataka, kerala, andhra pradesh'}],then:[{a:'assign',v:'Bengaluru'}]},
+ idle:{name:'Not called in 30 min',when:'wait',waitStatus:'New',waitN:30,waitU:'min',if:[{f:'tier',v:'Hot, Warm'},{f:'hours',v:'10-19'}],then:[{a:'assign',v:'next'},{a:'notify',v:'manager',s:'⏰ Not called in 30 min, moved to {salesperson}: {product} · {name} · {city} · {mobile}'}]},
+ quote:{name:'Quote follow-up',when:'wait',waitStatus:'Quoted',waitN:2,waitU:'d',if:[],then:[{a:'waBuyer',v:'Namaste {name}, did you receive our quotation for {product}? Happy to answer any question. — {salesperson}, {salesPhone}'},{a:'notify',v:'owner',s:'🧾 2 days since the quote: call {name} ({mobile}) about {product}'}]},
+ night:{name:'Night lead reply',when:'new',if:[{f:'hours',v:'20-9'}],then:[{a:'waBuyer',v:'Namaste {name}, thank you for your enquiry for {product}. Our team will call you after 10 AM. — TL Pathak Group'}]},
+ big:{name:'Big order alert',when:'new',if:[{f:'valueMin',v:'5'}],then:[{a:'notify',v:'me, manager',s:'💰 Big enquiry: {product} · {name} · {city} · {mobile}'}]}};
+function nowIst(){return new Date(Date.now()+19800000).toISOString().replace('T',' ').slice(0,19)}
+async function loadAuto(){const r=await call('getSettings');if(r.auth===false){askPin(true);return}if(!r.ok){$('ruleList').innerHTML='<div class="empty">'+esc(r.msg||'Error')+'</div>';return}
+  CFG=r.cfg;AUTO=Object.assign({rules:[]},CFG.auto||{});AUTO.morning=Object.assign({on:false,hour:9,min:30},AUTO.morning||{});drawAuto();loadAutoLog()}
+function sumIf(r){const w=r.when==='wait'?`still <b>${esc(r.waitStatus||'New')}</b> after ${esc(r.waitN||30)} ${({min:'min',h:'hours',d:'days'})[r.waitU||'min']}`:'a new lead arrives';
+  const c=(r.if||[]).map(c=>`${esc((F_IF[c.f]||[c.f])[0])} <span class="pill">${esc(c.v)}</span>`).join(' and ');return `<span class="k if">WHEN</span>${w}${c?` · <span class="k if">IF</span>${c}`:''}`}
+function sumThen(r){return '<span class="k th">THEN</span>'+((r.then||[]).map(a=>esc((F_THEN[a.a]||[a.a])[0])+(a.v&&!['waBuyer','emailBuyer'].includes(a.a)?' <span class="pill">'+esc(a.v)+'</span>':'')).join(' · ')||'nothing yet')}
+function drawAuto(){const R=AUTO.rules;
+  $('ruleList').innerHTML=R.length?R.map((r,i)=>`<div class="rule"><div class="rh"><b style="flex:1">${esc(r.name||'Rule')}</b><label class="sw"><input type="checkbox" ${r.on?'checked':''} onchange="ruleToggle(${i},this.checked)"> On</label></div><div class="line">${sumIf(r)}</div><div class="line">${sumThen(r)}</div>
+   <div class="acts"><button class="btn sm ghost" onclick="ruleEdit(${i})">✏️ Edit</button>${i>0?`<button class="btn sm ghost" onclick="ruleMove(${i},-1)">↑ Up</button>`:''}<button class="btn sm ghost" onclick="ruleDel(${i})">🗑</button></div></div>`).join(''):'<div class="empty">No rules yet — start from a ready-made one below.</div>';
+  $('ruleNew').innerHTML='<div class="sub" style="margin:6px 0">Add a rule:</div><div class="filters" style="flex-wrap:wrap">'+Object.keys(TPL).map(k=>`<button class="chip" onclick="ruleFrom('${k}')">+ ${esc(TPL[k].name)}</button>`).join('')+`<button class="chip" onclick="ruleFrom('')">+ Blank rule</button></div>`;
+  drawBuiltIn();drawMorning()}
+function drawBuiltIn(){const c=CFG,ev=(c.msg||{}).ev||{},on=x=>x?'<span class="tag g">On</span>':'<span class="tag">Off</span>',fu=['f1','f2','f3'].filter(k=>ev[k]&&ev[k].on).length;
+  const row=(t,s,st,p)=>`<div class="hrow" style="cursor:pointer" onclick="openSet('${p}')"><div style="min-width:0;flex:1"><b>${t}</b><div class="sub">${s}</div></div><div class="r">${st} ›</div></div>`;
+  $('builtIn').innerHTML=row('🎯 Auto-assign','Known customer, branch, machine, Pool',on(c.assign&&c.assign.on),'team')+row('👋 Welcome message','WhatsApp + email to every new enquiry',on(ev.enquiry&&ev.enquiry.on),'msg')+
+   row('🔁 Follow-ups to the buyer','If he still has not answered',fu?`<span class="tag g">${fu} on</span>`:on(false),'msg')+row('🧑‍💼 New lead to the salesperson','WhatsApp ping with the lead',on(ev.team&&ev.team.on),'msg')+
+   row('🔥 Hot lead alert to you','WhatsApp / email',on((c.wa||{}).alertHot||(c.email||{}).alertHot),'msg')+row('🛒 BuyLead auto-buy','A = buy, B = ask you',on(true),'buy')+row('📊 Daily summary 9 AM','Leads, hot leads, sources',on(!c.alerts||c.alerts.daily!==false),'msg')}
+function openSet(p){go('set');SETPAGE=p}
+function drawMorning(){const M=AUTO.morning;$('mornBox').innerHTML=`<div class="rule"><div class="rh"><b style="flex:1">☀️ Morning WhatsApp to each salesperson</b><label class="sw"><input type="checkbox" ${M.on?'checked':''} onchange="AUTO.morning.on=this.checked;saveAuto()"> On</label></div>
+  <div class="sub">Their new leads, follow-ups due today and quotes waiting — once a day.</div><div class="grid2" style="margin-top:6px"><label class="fld">Send at (hour 0-23)<input type="number" min="0" max="23" value="${esc(M.hour)}" onchange="AUTO.morning.hour=+this.value;saveAuto()"></label><label class="fld">Minute<input type="number" min="0" max="59" value="${esc(M.min)}" onchange="AUTO.morning.min=+this.value;saveAuto()"></label></div></div>`}
+async function saveAuto(msg){const r=await call('saveAuto',{auto:AUTO});toast(r.ok?(msg||'Saved'):(r.msg||'Failed'));drawAuto();loadAutoLog()}
+function ruleToggle(i,v){const r=AUTO.rules[i];r.on=v;if(v)r.since=nowIst();saveAuto(v?'On — works on leads from now':'Off')}
+function ruleMove(i,d){const R=AUTO.rules;[R[i],R[i+d]]=[R[i+d],R[i]];saveAuto('Moved')}
+function ruleDel(i){if(window._del!==i){window._del=i;toast('Tap 🗑 again to delete');setTimeout(()=>window._del=null,4000);return}AUTO.rules.splice(i,1);window._del=null;saveAuto('Deleted')}
+function ruleFrom(k){RE=JSON.parse(JSON.stringify(k?TPL[k]:{name:'New rule',when:'new',if:[{f:'kw',v:''}],then:[{a:'assign',v:''}]}));RE.id='r'+Date.now().toString(36);RE.on=false;RE._i=-1;drawRE()}
+function ruleEdit(i){RE=JSON.parse(JSON.stringify(AUTO.rules[i]));RE._i=i;drawRE()}
+function drawRE(){const r=RE;const sel=(o,v,on)=>`<select onchange="${on}">${Object.keys(o).map(k=>`<option value="${k}" ${k===v?'selected':''}>${esc(o[k][0])}</option>`).join('')}</select>`;
+  $('sheet').innerHTML=`<h2>${r._i<0?'New rule':'Edit rule'}</h2>
+  <label class="fld">Rule name<input value="${esc(r.name||'')}" oninput="RE.name=this.value"></label>
+  <div class="lbl" style="margin-top:10px">WHEN</div>
+  <select onchange="RE.when=this.value;drawRE()"><option value="new" ${r.when!=='wait'?'selected':''}>A new lead arrives</option><option value="wait" ${r.when==='wait'?'selected':''}>A lead stays in a status for some time</option></select>
+  ${r.when==='wait'?`<div class="grid2" style="margin-top:6px"><label class="fld">Status<select onchange="RE.waitStatus=this.value">${STS.map(s=>`<option ${s===(r.waitStatus||'New')?'selected':''}>${s}</option>`).join('')}</select></label>
+   <label class="fld">For<span style="display:flex;gap:6px"><input type="number" min="1" style="width:80px" value="${esc(r.waitN||30)}" oninput="RE.waitN=+this.value"><select onchange="RE.waitU=this.value">${[['min','minutes'],['h','hours'],['d','days']].map(o=>`<option value="${o[0]}" ${o[0]===(r.waitU||'min')?'selected':''}>${o[1]}</option>`).join('')}</select></span></label></div>`:''}
+  <div class="lbl" style="margin-top:12px">IF — all must match (no condition = every lead)</div>
+  ${(r.if||[]).map((c,i)=>`<div style="display:flex;gap:6px;margin-top:6px">${sel(F_IF,c.f,`RE.if[${i}].f=this.value;drawRE()`)}<input style="flex:1;min-width:0" value="${esc(c.v||'')}" placeholder="${esc((F_IF[c.f]||['',''])[1])}" oninput="RE.if[${i}].v=this.value"><button class="btn sm ghost" onclick="RE.if.splice(${i},1);drawRE()">✕</button></div>`).join('')}
+  <button class="btn sm ghost" style="margin-top:6px" onclick="(RE.if=RE.if||[]).push({f:'kw',v:''});drawRE()">+ condition</button>
+  <div class="lbl" style="margin-top:12px">THEN — do all of these</div>
+  ${(r.then||[]).map((a,i)=>{const big=['waBuyer','emailBuyer'].includes(a.a),nov=['junk','stop'].includes(a.a);
+   return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px"><div style="display:flex;gap:6px">${sel(F_THEN,a.a,`RE.then[${i}].a=this.value;drawRE()`)}<span style="flex:1"></span><button class="btn sm ghost" onclick="RE.then.splice(${i},1);drawRE()">✕</button></div>
+   ${a.a==='emailBuyer'?`<input style="width:100%;margin-top:6px" placeholder="Subject, e.g. Your enquiry for {product}" value="${esc(a.s||'')}" oninput="RE.then[${i}].s=this.value">`:''}
+   ${nov?'':big?`<textarea rows="3" style="width:100%;margin-top:6px" placeholder="${esc(F_THEN[a.a][1])}" oninput="RE.then[${i}].v=this.value">${esc(a.v||'')}</textarea>`:a.a==='status'?`<select style="margin-top:6px" onchange="RE.then[${i}].v=this.value">${STS.map(s=>`<option ${s===a.v?'selected':''}>${s}</option>`).join('')}</select>`:`<input style="width:100%;margin-top:6px" value="${esc(a.v||'')}" placeholder="${esc(F_THEN[a.a][1])}" oninput="RE.then[${i}].v=this.value">`}
+   ${a.a==='notify'?`<textarea rows="2" style="width:100%;margin-top:6px" placeholder="Alert text, e.g. 🔔 {product} · {name} · {city} · {mobile}" oninput="RE.then[${i}].s=this.value">${esc(a.s||'')}</textarea>`:''}</div>`}).join('')}
+  <button class="btn sm ghost" style="margin-top:6px" onclick="(RE.then=RE.then||[]).push({a:'notify',v:'me'});drawRE()">+ action</button>
+  <p class="h" style="margin-top:8px">Words in { } are filled in for each lead: {name} {company} {product} {city} {state} {mobile} {salesperson} {salesPhone} {catalogueLink} {score} {brand}. Assign to "next" = another person in the same branch with the fewest open leads.</p>
+  <div id="reTest" class="sub"></div>
+  <div class="acts"><button class="btn ghost" onclick="ruleTest()">🧪 Test on last 20 leads</button><button class="btn green" onclick="ruleSave(true)">Save & switch on</button><button class="btn ghost" onclick="ruleSave(false)">Save (off)</button><button class="btn ghost" onclick="closeM()">Cancel</button></div>`;
+  $('modal').classList.add('on')}
+async function ruleTest(){const r=JSON.parse(JSON.stringify(RE));r.if=(r.if||[]).filter(c=>String(c.v||'').trim()!=='');$('reTest').textContent='Checking…';const x=await call('autoTest',{rule:r});
+  $('reTest').innerHTML=x.ok?`<b>Matches ${x.matched} of the last ${x.items.length} leads</b>`+x.items.map(i=>`<div>${i.match?'✅':'▫️'} ${esc(i.lead)}</div>`).join(''):esc(x.msg||'Failed')}
+async function ruleSave(on){const r=RE;r.if=(r.if||[]).filter(c=>String(c.v||'').trim()!=='');r.then=(r.then||[]).filter(a=>['junk','stop','notify'].includes(a.a)||String(a.v||'').trim()!=='');
+  if(!r.then.length){toast('Add at least one action');return}if(!String(r.name||'').trim())r.name='Rule';
+  r.then.forEach(a=>{if(a.a==='status'&&!STS.includes(a.v))a.v='Contacted'});
+  const i=r._i,wasOn=i>=0&&AUTO.rules[i].on;r.on=!!on;if(on&&(!wasOn||!r.since))r.since=nowIst();delete r._i;
+  if(i>=0)AUTO.rules[i]=r;else AUTO.rules.push(r);$('modal').classList.remove('on');await saveAuto(on?'Saved — on for leads from now':'Saved (off)')}
+async function loadAutoLog(){const r=await call('autoLog').catch(()=>({ok:false}));$('autoLog').innerHTML=r.ok&&r.rows&&r.rows.length?r.rows.slice(0,60).map(x=>`<div class="hrow"><div style="min-width:0"><b>${esc(String(x.time).slice(5))} · ${esc(x.lead||x.rule)}</b><div class="sub">${esc(x.rule)} → ${esc(x.did)}</div></div></div>`).join(''):'<div class="empty">Nothing yet — every time a rule acts, it is written here.</div>'}
+/* ---------- health ---------- */
+function hrow(s,t,sub,r){const c={ok:'#12b76a',bad:'#f04438',warn:'#f79009',off:'#98a2b3'}[s];return `<div class="hrow"><span class="dot" style="background:${c}"></span><div style="min-width:0"><b>${esc(t)}</b><div class="sub">${esc(sub)}</div></div><div class="r">${r||''}</div></div>`}
+function renderHealth(){const el=$('hSum');const H=D.health||[],E=D.extHealth||[];const names=[...new Set(H.map(a=>a.name).concat(E.map(e=>e.account)))].filter(Boolean);let bad=0;
+  const html=names.map(n=>{const a=H.find(x=>x.name===n),e=E.find(x=>x.account===n);let s='ok';const sub=[];const up=x=>{if(x==='bad'||(x==='warn'&&s==='ok'))s=x};
+    if(a&&a.active===false){s='off';sub.push('Turned off')}
+    else{
+      if(e){if(e.minsAgo>30){up('bad');sub.push('Auto-buyer silent '+fmtM(e.minsAgo)+' — is its Chrome window open on the AI PC?')}else if(e.error){up('bad');sub.push(e.error)}else if(!e.cards){up('warn');sub.push('Auto-buyer sees no BuyLeads — screen off or logged out?')}else sub.push('Auto-buyer checked '+(e.minsAgo<1?'just now':e.minsAgo+' min ago')+(/TEST/.test(e.msg||'')?' · TEST MODE (not buying)':'')+(e.update?' · update to v'+D.latestExt:''))}
+      else{up('warn');sub.push('No BuyLead auto-buyer yet')}
+      if(a){if(!a.hasKey){up('warn');sub.push('no enquiry API key')}else if(!/^OK/.test(a.status)){up('bad');sub.push('Enquiry sync: '+a.status)}else sub.push('enquiries synced '+String(a.lastOk||'').slice(11,16))}}
+    if(s==='bad')bad++;
+    return hrow(s,n,sub.join(' · '),e&&e.balance!=null?`Balance <b style="color:${e.balance<=5?'#d92d20':'inherit'}">${e.balance}</b>`:'')}).join('');
+  if(el)el.innerHTML=html||'<div class="empty">No accounts yet — Settings → IndiaMART accounts.</div>';return bad}
+async function loadHealthMsg(){const el=$('hMsg');const r=await call('messages').catch(()=>({ok:false}));if(!r.ok){el.innerHTML='<div class="sub">—</div>';return}
+  const st=r.status||{},g=st.gmail||{},sd=r.sender,sAgo=sd?Math.round((Date.now()-sd.at)/60000):null;
+  el.innerHTML=hrow(g.left>10?'ok':'bad','Email',(g.left!=null?g.left+' emails left today':'—')+(g.account?' · from '+g.account:''),'')+
+   hrow(st.gallabox?'ok':'warn','WhatsApp (Gallabox)',st.gallabox?'Connected':'Not set up — Settings → WhatsApp & email','')+
+   hrow(sd&&sAgo<10?'ok':'warn','WhatsApp Web sender',sd?(sAgo<10?'Online':'Last seen '+fmtM(sAgo)+' ago — AI PC on?'):'Not installed (optional)','')+
+   hrow(st.owners>0?'ok':'warn','Alerts to you',(st.owners||0)+' WhatsApp number(s) · '+(st.ownerEmail||'no email'),'')+
+   hrow((D.team||[]).length?'ok':'warn','Team list',(D.team||[]).length?D.team.length+' people':'No team yet — Settings → Team & assignment','')}
+/* ---------- accounts ---------- */
+function renderAcc(){const h=D.health||[];
+  $('accList').innerHTML=h.length?h.map(a=>{const ok=/^OK/.test(a.status);const n7=D.leads.filter(l=>String(l.accountsSeen||l.account).includes(a.name)&&(Date.now()-new Date(String(l.time).replace(' ','T')))<7*864e5).length;
+  const hot=D.leads.filter(l=>l.account===a.name&&l.tier==='Hot').length;
+  return `<div class="card"><div class="health"><span class="dot" style="background:${!a.active?'#98a2b3':ok?'#12b76a':'#f04438'}"></span><h3 style="flex:1">${esc(a.name)}</h3><span class="sub">${esc(a.company||'')}</span></div>
+  <div class="tags"><span class="tag ${ok?'g':'r'}">${esc(a.status)}</span><span class="tag">Last OK: ${esc(a.lastOk||'—')}</span><span class="tag">7-day leads: ${n7}</span><span class="tag r">Hot: ${hot}</span>${a.hasKey?'':'<span class="tag r">No API key</span>'}</div>
+  ${a.categories?`<div class="sub" style="margin-top:6px">Sells: ${esc(a.categories)}</div>`:''}
+  ${a.hasKey?`<div class="sub" style="margin-top:6px">Last sync ${esc((a.lastOk||'').slice(11,16)||'—')}: ${a.lastCount||0} new${a.lastMsg?' · '+esc(a.lastMsg):''}</div>`:''}
+  ${a.importing?`<div class="tag o" style="margin-top:6px;display:inline-block">📥 Importing last ${a.importing.days} days — week ${a.importing.done}/${a.importing.weeks} · ${a.importing.added} leads so far (1 week every 5 min)${a.importing.note?'<br>⏳ '+esc(a.importing.note):''}</div>`:a.imported?`<div class="sub" style="margin-top:6px">📥 ${esc(a.imported)}</div>`:''}
+  ${a.hasKey&&!a.importing?`<div class="acts"><span class="sub">Import older leads:</span>${[7,30,90].map(d=>`<button class="btn sm ghost" onclick="importHist('${esc(a.id)}',${d})">${d} days</button>`).join('')}</div>`:''}</div>`}).join('')+
+  (h.filter(a=>a.hasKey).length>1?`<div class="acts"><button class="btn sm" onclick="importHist('all',30)">📥 Import last 30 days for all accounts</button></div>`:''):'<div class="empty">No accounts yet — add them in Settings.</div>'}
+async function importHist(id,days){const r=await call('importHistory',{id,days});if(r.ok){toast('Importing '+days+' days — 1 week every 5 min ('+r.weeks+' steps)');load()}else toast(r.msg||'Could not start')}
+
+/* ---------- chrome extension health ---------- */
+function renderExt(){const L=D.extHealth||[];
+  const row=h=>{const ok=!h.error&&h.cards>0&&h.minsAgo<=15;const col=h.minsAgo>30?'#f04438':ok?'#12b76a':'#f79009';
+    return `<div class="card"><div class="health"><span class="dot" style="background:${col}"></span><h3 style="flex:1">${esc(h.account)}</h3><span class="sub">${h.minsAgo<1?'just now':h.minsAgo+' min ago'}</span></div>
+    <div class="tags"><span class="tag ${h.update?'r':'g'}">v${esc(h.version)}${h.update?' \u2192 update to v'+esc(D.latestExt):' \u2713 latest'}</span><span class="tag">Leads on page: ${h.cards}</span>${h.grades?`<span class="tag">${esc(h.grades)}</span>`:''}${h.bought?`<span class="tag g">Bought today: ${h.bought}</span>`:''}${h.minsAgo>30?'<span class="tag r">Not reporting \u2014 PC off or tab closed?</span>':''}</div>
+    ${h.error?`<div class="msg" style="color:var(--red)">\u26a0 ${esc(h.error)}</div>`:h.msg?`<div class="sub" style="margin-top:6px">${esc(h.msg)}</div>`:''}</div>`};
+  $('extList').innerHTML=`<div class="sec" style="margin-top:6px"><h3>\ud83e\udde9 Chrome extensions (BuyLead auto-buyer)</h3><p class="h">Each Chrome profile reports here every few minutes. You get a WhatsApp/email alert if one stops or can't read IndiaMART.</p></div>`+(L.length?L.map(row).join(''):'<div class="empty">No extension has reported yet \u2014 connect the extension to this Hub (TL icon \u2192 Lead Hub link + PIN).</div>')}
+
+/* ---------- settings ---------- */
+let CFG=null,META={},SETPAGE='';
+const SPAGES=[['src','🚦','Lead sources','Every source with a green / red light'],['acc','🏢','IndiaMART accounts','Accounts, API keys, what each account sells'],['buy','🛒','What to buy','Keywords, places, auto-buy / ask-me rules, PIN'],['team','👥','Team & assignment','Who gets which lead, Pool, sales app link'],['msg','💬','WhatsApp & email','Welcome, follow-ups, alerts to you'],['cat','📄','Catalogues & lead sheet','PDF links, catalogue machines, quick replies'],['adv','🔧','Advanced','AI, IndiaMART page reading, Quote Maker link']];
+function pageOf(h){h=h.toLowerCase();return /lead sources/.test(h)?'src':/indiamart accounts/.test(h)?'acc':/keywords|what to buy/.test(h)?'buy':/sales team|routing/.test(h)?'team':/catalogue/.test(h)?'cat':/whatsapp/.test(h)?'msg':'adv'}
+function setupSetPages(){document.querySelectorAll('#setForm > .sec').forEach(s=>{const h=s.querySelector('h3');s.dataset.pg=pageOf(h?h.textContent:'');if(h)h.textContent=h.textContent.replace(/^\d+\s*·\s*/,'').replace(/\s*—\s*all settings$/,'')});
+  let m=$('setMenu');if(!m){m=document.createElement('div');m.id='setMenu';$('setForm').before(m)}
+  m.innerHTML=SPAGES.map(p=>`<div class="mi" onclick="setPage('${p[0]}')"><i>${p[1]}</i><div><b>${p[2]}</b><div class="sub">${p[3]}</div></div><span class="ar">›</span></div>`).join('')+
+   (MODE!=='demo'?'<div class="acts"><button class="btn ghost" onclick="lhLogout()">Log out</button></div>':'');
+  setPage(SETPAGE)}
+function foldCards(){document.querySelectorAll('#setForm .sec[data-pg=msg] .rule, #setForm .sec[data-pg=team] .rule').forEach(r=>{if(r.id==='msgStat'||r._f)return;const h=r.querySelector('.rh');if(!h)return;r._f=1;r.classList.add('fold');
+  const ar=document.createElement('span');ar.textContent='▸';ar.style.cssText='color:var(--mute);margin-left:6px';h.querySelector('b')&&h.querySelector('b').before(ar);
+  h.style.cursor='pointer';h.addEventListener('click',e=>{if(/INPUT|LABEL|SELECT/.test(e.target.tagName))return;r.classList.toggle('fold');ar.textContent=r.classList.contains('fold')?'▸':'▾'})})}
+function setPage(p){SETPAGE=p;$('setMenu').style.display=p?'none':'block';$('setForm').style.display=p?'':'none';
+  document.querySelectorAll('#setForm > .sec').forEach(s=>s.style.display=s.dataset.pg===p?'':'none');
+  let b=$('setBack');if(!b){b=document.createElement('button');b.id='setBack';b.className='back';b.onclick=()=>setPage('');$('setForm').before(b)}
+  b.style.display=p?'':'none';const pg=SPAGES.find(x=>x[0]===p);b.textContent='‹ Settings'+(pg?'  ·  '+pg[2]:'');scrollTo(0,0)}
+function drawSources(){const b=$('srcBox');if(!b||!D)return;const last={},cnt={};
+  (D.leads||[]).forEach(l=>{const k=srcOf(l);const t=new Date(String(l.time).replace(' ','T')+'+05:30').getTime()||0;if(!last[k]||t>last[k])last[k]=t;cnt[k]=(cnt[k]||0)+1});
+  (D.health||[]).forEach(h=>{const k='IndiaMART · '+h.name;if(!(k in last))last[k]=0});
+  ['TradeIndia','JustDial','Email','Facebook','Website'].forEach(k=>{if(!(k in last))last[k]=null});
+  const ago=t=>{const m=Math.max(0,(Date.now()-t)/60000);return m<1?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
+  b.innerHTML=Object.keys(last).sort((x,y)=>(last[y]||0)-(last[x]||0)).map(k=>{const t=last[k];const h=(D.health||[]).find(x=>'IndiaMART · '+x.name===k);
+    const light=t===null?'⚪':!t?(h&&h.hasKey?'🟡':'⚪'):(Date.now()-t<864e5?'🟢':Date.now()-t<3*864e5?'🟡':'🔴');
+    const txt=t===null?'not connected yet':!t?(h?(h.hasKey?'connected · '+(h.lastMsg||'waiting for the first lead'):'add the API key in IndiaMART accounts'):'no leads yet'):'last lead '+ago(t)+' · '+cnt[k]+' shown';
+    return `<div class="rule" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${light} <b>${esc(k)}</b></span><span class="sub" style="text-align:right">${esc(txt)}</span></div>`}).join('')}
+let KIT=null;
+async function loadKit(){const b=$('kitBox');if(!b)return;const r=await call('kitCfg').catch(()=>({ok:false}));if(!r.ok){b.textContent='—';return}KIT=r.kit;drawKit(r)}
+function drawKit(r){const k=KIT;$('kitBox').innerHTML=`<div class="rule"><b>Catalogue machines</b><div class="sub">${r.products||0} machines read from the Quote Maker catalogue sheets${r.prodsAt?' · updated '+new Date(r.prodsAt).toLocaleString('en-IN'):''}. Refreshes by itself once a day.</div><div class="acts"><button class="btn sm ghost" onclick="kitRefresh(this)">↻ Refresh now</button></div></div>
+  <label class="fld">Your name in messages (Lead Hub)<input id="kitName" value="${esc(k.adminName)}"></label>
+  <div style="margin-top:10px"><b>Quick replies</b></div>${k.quick.map((q,i)=>`<div class="rule"><label class="fld">Button<input data-kq="${i}" data-kf="label" value="${esc(q.label)}"></label><label class="fld">Message<textarea rows="3" data-kq="${i}" data-kf="text">${esc(q.text)}</textarea></label><div class="acts"><button class="btn sm ghost" onclick="kitDel(${i})">Remove</button></div></div>`).join('')}
+  <div class="acts"><button class="btn sm ghost" onclick="kitAdd()">+ Add quick reply</button><button class="btn sm" onclick="kitSave()">Save lead sheet settings</button></div>`}
+function kitRead(){document.querySelectorAll('[data-kq]').forEach(x=>{KIT.quick[+x.dataset.kq][x.dataset.kf]=x.value});KIT.adminName=$('kitName').value}
+function kitAdd(){kitRead();KIT.quick.push({label:'New reply',text:'Namaste {name} ji 🙏 \n— {me}, TL Pathak Group'});drawKit({products:'…'})}
+function kitDel(i){kitRead();KIT.quick.splice(i,1);drawKit({products:'…'})}
+async function kitSave(){kitRead();const r=await call('kitSave',{kit:KIT});toast(r.ok?'Saved ✓':(r.msg||'Failed'));if(r.ok){D.kitName=KIT.adminName;loadKit()}}
+async function kitRefresh(b){b.disabled=true;b.textContent='Reading catalogue sheets…';const r=await call('prodRefresh');toast(r.ok?r.products+' machines read ✓'+(r.errors&&r.errors.length?' · '+r.errors.length+' sheet(s) could not be read':''):(r.msg||'Failed'));loadKit()}
+async function renderSettings(){const r=await call('getSettings');if(r.auth===false){askPin(true);return}if(!r.ok){$('setForm').innerHTML='<div class="empty">'+esc(r.msg)+'</div>';return}CFG=r.cfg;META=r;CFG.msg=CFG.msg||{ev:{}};
+  if(r.url&&r.pushToken)$('pushUrls').innerHTML=CFG.accounts.map(a=>`<div style="margin-bottom:6px"><b>${esc(a.name)}:</b><br>${esc(r.url)}?push=1&acc=${esc(a.id)}&t=${esc(r.pushToken)}</div>`).join('')||'Add accounts first.';
+  const c=CFG;const txt=(k,v,ph)=>`<label class="fld">${k}<input data-k="${v}" value="${esc(get(c,v)==null?'':get(c,v))}" placeholder="${esc(ph||'')}"></label>`;
+  const chk=(k,v)=>`<label class="sw"><input type="checkbox" data-k="${v}" ${get(c,v)?'checked':''}> ${k}</label>`;
+  $('setForm').innerHTML=`
+  ${MODE==='demo'?`<div class="sec"><h3>Connect</h3><p class="h">Hosting this page on GitHub Pages? Paste your Apps Script Web-app URL. (If you open the Apps Script URL directly, nothing needed.)</p>
+  <label class="fld">Web-app URL<input id="apiUrl" value="${esc(LS.get('IMH_API')||'')}" placeholder="https:\/\/script.google.com/macros/s/…/exec"></label><div class="acts"><button onclick="LS.set('IMH_API',$('apiUrl').value);location.reload()">Connect</button></div></div>`:''}
+  <div class="sec"><h3>Lead sources — where leads come from</h3><p class="h">Every place leads come from, with a light: 🟢 lead in the last 24 h · 🟡 1–3 days · 🔴 nothing for 3+ days · ⚪ not connected yet.</p><div id="srcBox"></div></div>
+  <div class="sec"><h3>1 · IndiaMART accounts</h3><p class="h">Key: seller.indiamart.com → Lead Manager → ⋮ → Import/Export Leads → Pull API → Generate. "Sells" = product keywords this account should buy BuyLeads for.</p>
+   <div class="rows" id="r-accounts"></div><div class="acts"><button class="btn sm ghost" onclick="addRow('accounts')">+ Add account</button></div></div>
+  <div class="sec"><h3>2 · Search keywords & locations</h3><p class="h">Comma separated. Used to score every lead and BuyLead each sync.</p>
+   <label class="fld">Hot product keywords<textarea data-k="hotKeywords" rows="2">${esc(c.hotKeywords.join(', '))}</textarea></label>
+   <label class="fld">Negative words (junk)<textarea data-k="negativeKeywords" rows="2">${esc(c.negativeKeywords.join(', '))}</textarea></label>
+   <label class="fld">Target states<textarea data-k="targetStates" rows="2">${esc(c.targetStates.join(', '))}</textarea></label>
+   <div class="grid2">${txt('Sync every (minutes: 5/10/15/30)','syncMinutes')}${txt('App PIN','appPin')}</div></div>
+  <div class="sec"><h3>3 · What to buy (BuyLead rules)</h3><p class="h">Each rule reads like a sentence: <b>IF machine … AND place … THEN auto-buy / ask me</b>. Use 🧪 Test a lead (at the bottom) to check any lead.</p>
+   <label class="fld">Rules for<select id="ruleScope" onchange="drawRules()"></select></label><div id="rulesBox"></div>
+   <div class="grid2" style="margin-top:8px">${txt('Ask me about B-grade every (min: 15/30/60)','buy.askMinutes')}${txt('Drop unanswered asks after (min)','buy.approvalWindowMin')}${txt('Warn me when BuyLead balance is at or below','buy.lowBalance')}</div></div>
+  <div class="sec"><h3>4 · Sales team routing</h3><p class="h">Lead goes to the first person whose keywords match, else whose states match, else the first person.</p><div class="rows" id="r-team"></div><div class="acts"><button class="btn sm ghost" onclick="addRow('team')">+ Add person</button></div>
+   <p class="h" style="margin-top:10px"><b>📲 Personal “My IndiaMART leads” links (Quote Maker)</b> — each person opens their link once on their phone; Quote Maker then shows only their leads (managers see all). Save after adding a person to create their link.</p><div id="teamLinks"></div>
+   <h3 style="margin-top:16px">🔗 One team list — from the sales app</h3><p class="h">When connected, the team (names, emails, WhatsApp, branch, role) comes from the sales app's <b>team_list</b>; the list above is only a fallback. Lead Hub stays admin-only.</p>
+   <div class="grid2">${txt('Sales app URL','sales.url','https:\/\/script.google.com/macros/s/…/exec')}${txt('Shared secret','sales.secret')}</div>
+   <div class="acts"><button class="btn sm ghost" onclick="salesTest()">🔄 Test & load team</button></div><div id="salesTeamBox" class="sub"></div>
+   <h3 style="margin-top:16px">🎯 Auto-assign new leads</h3><p class="h">Checked in this order. A person who declined a lead never gets it back automatically. Lines like <code>lathe, drilling = ravi@pathak.in, amit@pathak.in</code> — the right side can be emails, names or a branch name.</p>
+   ${chk('<b>Auto-assign is ON</b> (off = old routing by keywords/states above)','assign.on')}
+   <div class="rule"><div class="rh"><b>f · Outside working hours</b><span style="flex:1"></span>${chk('On','assign.hours')}</div><div class="grid2">${txt('Working from (hour)','assign.fromHour')}${txt('…until (hour)','assign.toHour')}${txt('Working days (1=Mon … 7=Sun, e.g. 1-6)','assign.days')}
+     <label class="fld">Outside hours<select data-k="assign.offHours">${[['hold','Hold, assign when the day starts'],['duty','Give to the duty person']].map(o=>`<option value="${o[0]}" ${((c.assign||{}).offHours||'hold')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>${txt('Duty person (email)','assign.dutyEmail')}</div></div>
+   <div class="rule"><div class="rh"><b>a · Known customer → last person who quoted him</b><span style="flex:1"></span>${chk('On','assign.known')}</div><p class="h">Same mobile or email as an earlier lead that reached Quoted / Negotiation / Won.</p></div>
+   <div class="rule"><div class="rh"><b>e · High score → senior person</b><span style="flex:1"></span>${chk('On','assign.senior')}</div><div class="grid2">${txt('Score at or above','assign.seniorScore')}${txt('Senior people (emails; empty = role contains manager/senior)','assign.seniorEmails')}</div></div>
+   <div class="rule"><div class="rh"><b>c · Product line → person</b><span style="flex:1"></span>${chk('On','assign.product')}</div><label class="fld">One line per product group<textarea data-k="assign.productMap" rows="4" placeholder="lathe, drilling, milling = ravi@pathak.in
+cnc, vmc, laser = amit@pathak.in
+forklift, stacker, hoist = Indie-Lift team">${esc((c.assign||{}).productMap||'')}</textarea></label></div>
+   <div class="rule"><div class="rh"><b>b · City / state → branch</b><span style="flex:1"></span>${chk('On','assign.city')}</div><label class="fld">One line per branch<textarea data-k="assign.cityMap" rows="4" placeholder="howrah, kolkata, west bengal, jharkhand, bihar, assam = Howrah
+bengaluru, karnataka, tamil nadu, kerala = Bengaluru
+odisha, cuttack, bhubaneswar = Cuttack
+punjab, ludhiana, haryana = Ludhiana">${esc((c.assign||{}).cityMap||'')}</textarea></label></div>
+   <div class="rule"><div class="rh"><b>d · Balance: fewest open leads</b><span style="flex:1"></span>${chk('On','assign.balance')}</div><p class="h">When a rule gives several people, the one with the fewest open leads gets it.</p></div>
+   <div class="rule"><div class="rh"><b>g · No match → Pool</b><span style="flex:1"></span>${chk('On','assign.pool')}</div><p class="h">Unowned leads anyone can claim (first to claim owns it). Off = give to whoever has the fewest open leads.</p></div>
+   <div class="acts"><button class="btn sm ghost" onclick="assignPreview()">👀 Preview on the last 15 leads (changes nothing)</button></div><div id="assignPrev" class="sub"></div></div>
+  <div class="sec"><h3>5 · Catalogues (auto-sent on WhatsApp)</h3><p class="h">Use a public PDF link (Google Drive "Anyone with link" → use direct download link). Keyword "default" = fallback.</p><div class="rows" id="r-catalogues"></div><div class="acts"><button class="btn sm ghost" onclick="addRow('catalogues')">+ Add catalogue</button></div></div>
+  <div class="sec"><h3>Lead sheet — catalogue machines, stock & quick replies</h3><p class="h">When you tap a lead, the Hub finds the machine in your Quote Maker catalogue sheets (video, catalogue, specs, photos) and checks the Stock app. The same sheet is in the sales app. Quick replies are the one-tap WhatsApp messages. Words in {curly brackets} are filled in: {name} {product} {me} {catalogue} {company} {city}.</p><div id="kitBox" class="sub">Loading…</div></div>
+  <div class="sec" id="msgSec"><h3>6 · WhatsApp & email — all settings</h3><p class="h">Everything about messages lives here and works from Google's servers — change any text or setting here, no extension update. Old leads from a history import are never messaged.</p>
+   <div id="msgStat" class="rule" style="border-color:#1456c8"><b>Status</b><div class="sub">Loading…</div></div>
+   <h3 style="margin-top:14px">A · Connections</h3>
+   <div class="rule"><div class="rh"><b>🟢 Gallabox (official WhatsApp API)</b></div><p class="h">Gallabox → Settings → Developer → API keys. Channel ID: Gallabox → Channels → your WhatsApp number. Gallabox can only send <b>Meta-approved templates</b> — put each template's name on the message cards below (C and D).</p>
+    <div class="grid2">${txt('API key','wa.gbKey')}${txt('API secret','wa.gbSecret')}${txt('Channel ID','wa.gbChannelId')}</div></div>
+   <div class="rule"><div class="rh"><b>💬 My WhatsApp Web (free)</b></div><p class="h">Sent from your own WhatsApp, logged in on the AI PC, by the small <b>TLP WhatsApp Sender</b> extension. Keep the numbers low and spaced so WhatsApp does not block the number.</p>
+    <div class="grid2">${txt('Max messages per day','msg.webDailyLimit')}${txt('Gap between messages (seconds)','msg.webGapSec')}</div></div>
+   <div class="rule"><div class="rh"><b>✉️ Email (Gmail)</b></div><p class="h">Emails go from the Google account that owns this Hub (shown in Status). Free Gmail ≈ 100 emails a day, Google Workspace ≈ 1,500.</p>
+    <div class="grid2">${txt('Sender name clients see','msg.emailFromName','TL Pathak Group')}
+     <label class="fld">When the client clicks Reply, it goes to<select data-k="msg.replyTo">${[['salesperson','The assigned salesperson'],['fixed','A fixed address (below)'],['none','This Hub Gmail']].map(o=>`<option value="${o[0]}" ${(c.msg.replyTo||'salesperson')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+     ${txt('Fixed reply-to address','msg.replyToFixed','sales@pathak.in')}${txt('Send a hidden copy (BCC) of every client email to','msg.bccCopy','info@pathak.in')}</div>
+    ${chk('CC the salesperson on client emails','msg.ccSales')}
+    <label class="fld">Signature added under every client email<textarea data-k="msg.emailSign" rows="3" placeholder="TL Pathak Group · 116-117 G.T. Road, Salkia, Howrah · www.pathak.in">${esc(c.msg.emailSign||'')}</textarea></label></div>
+   <h3 style="margin-top:14px">B · Alerts to you & managers</h3>
+   <div class="rule"><div class="grid2">${txt('WhatsApp number(s) for alerts — several allowed, comma separated','wa.ownerNumber','9198xxxxxxxx, 9197xxxxxxxx')}${txt('Alert email(s) — comma separated','ownerEmail','you@gmail.com, manager@pathak.in')}
+    <label class="fld">Alerts on WhatsApp go by<select data-k="wa.provider" onchange="CFG.wa.provider=this.value;drawWa()">${['gallabox','whatsappweb','aisensy','webhook'].map(v=>`<option value="${v}" ${c.wa.provider===v?'selected':''}>${{aisensy:'AiSensy',gallabox:'Gallabox',webhook:'Webhook (Make / Pabbly / Interakt / Wati…)',whatsappweb:'My WhatsApp Web (free)'}[v]}</option>`).join('')}</select></label>
+    <label class="fld">Problem alerts, balance & summary go by<select data-k="alerts.channel">${[['both','WhatsApp + email'],['wa','WhatsApp only'],['email','Email only']].map(o=>`<option value="${o[0]}" ${(c.alerts&&c.alerts.channel||'both')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label></div>
+    <div id="waBox"></div>
+    <div class="acts" style="flex-wrap:wrap">${chk('🔥 Hot lead — WhatsApp','wa.alertHot')}${chk('🔥 Hot lead — email','email.alertHot')}${chk('⚠ BuyLead auto-buyer problems (after 20 min)','alerts.ext')}${chk('💰 Low BuyLead balance (once a day)','alerts.balance')}${chk('📊 Daily summary at 9 AM','alerts.daily')}</div>
+    <div class="acts"><button class="btn sm ghost" onclick="alertTest()">📨 Send a test alert to me</button></div></div>
+   <h3 style="margin-top:14px">C · Messages to clients · D · New lead to salesperson</h3>
+   <div class="grid2"><label class="fld">Client WhatsApp goes by<select data-k="msg.waMode">${[['gallabox_web','Gallabox, else my WhatsApp Web'],['gallabox','Gallabox only'],['web','My WhatsApp Web only'],['link','Don’t send — give salesperson a 1-tap link']].map(o=>`<option value="${o[0]}" ${c.msg.waMode===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+   ${txt('Send to clients from (hour, 0-23)','msg.fromHour')}${txt('…until (hour)','msg.toHour')}${txt('Don’t welcome the same buyer again within (days)','msg.cooldownDays')}</div>
+   <p class="h" style="margin-top:8px">Placeholders: {name} {company} {product} {city} {state} {mobile} {account} {brand} (company name of that IndiaMART account) {catalogue} {catalogueLink} {salesperson} {salesPhone} {score} {type} {message} {quoteLink} {myLeadsLink} {callLink} {waLink}. Gallabox template variables are filled from these names in the order you list them. Catalogue links come from section 5; salesperson phone/email from section 4.</p>
+   ${[['enquiry','👋 Welcome message to every new enquiry'],['f1','🔁 Follow-up 1'],['f2','🔁 Follow-up 2'],['f3','🔁 Follow-up 3'],['team','🧑‍💼 New lead to the assigned salesperson']].map(([k,l])=>`<div class="rule" style="border-color:${k==='team'?'#1456c8':'#e4e7ec'}"><div class="rh"><b>${l}</b><span style="flex:1"></span>${chk('On','msg.ev.'+k+'.on')}</div>
+    <div class="acts" style="margin-top:0">${chk('WhatsApp','msg.ev.'+k+'.wa')}${chk('Email','msg.ev.'+k+'.email')}</div>
+    <div class="grid2">${k==='enquiry'?txt('Lead types (W=enquiry, P=call, WA=WhatsApp, B=bought BuyLead, BIZ=catalogue view)','msg.ev.enquiry.types'):''}${/^f/.test(k)?txt('Send after (days, only if no reply / still New)','msg.ev.'+k+'.days'):''}${txt('Gallabox template name (optional)','msg.ev.'+k+'.tpl')}${txt('Template variables, in order','msg.ev.'+k+'.vars')}</div>
+    <label class="fld">WhatsApp text (WhatsApp Web / 1-tap link)<textarea data-k="msg.ev.${k}.text" rows="5">${esc(get(c,'msg.ev.'+k+'.text')||'')}</textarea></label>
+    <div class="grid2">${txt('Email subject','msg.ev.'+k+'.subject')}</div><label class="fld">Email text (empty = same as WhatsApp text)<textarea data-k="msg.ev.${k}.body" rows="4">${esc(get(c,'msg.ev.'+k+'.body')||'')}</textarea></label>
+    <div class="acts"><button class="btn sm ghost" onclick="msgTest('${k}')">📨 Send a test to me</button></div></div>`).join('')}
+   <div class="sub" style="margin-top:4px">Tests go to your alert WhatsApp number and email (B). Save first if you changed something.</div>
+   <h3 style="margin-top:14px">Recent messages</h3><div id="msgLog" class="sub">Loading…</div></div>
+  <div class="sec"><h3>7 · AI (optional, free Gemini key)</h3><p class="h">Off = free rule-based scoring (works well). On = Gemini double-checks intent (student/job/spam/reseller) & writes a 1-line summary. Key: aistudio.google.com.</p>
+   ${chk('Use AI screening','ai.enabled')}<div class="grid2">${txt('Gemini API key','ai.geminiKey')}${txt('Model','ai.model')}${txt('Max AI checks per sync','ai.maxPerRun')}</div></div>
+  <div class="sec"><h3>9 · IndiaMART page reading (advanced)</h3><p class="h">Only change if IndiaMART changes its BuyLeads page — all Chrome extensions pick this up on their next refresh, no reinstall needed. Leave a box empty to use the default.</p>
+   <div class="grid2">${txt('Lead card (CSS selector)','pageMap.cardSelector')}${txt('Title inside card','pageMap.titleSelector')}${txt('Location label','pageMap.locSelector')}${txt('Location text to strip (regex)','pageMap.locStrip')}${txt('Pop-up buttons to press automatically (separate with |)','pageMap.popupClick')}${txt('Buy button text','pageMap.buyText')}${txt('Shortlist link text','pageMap.shortlistText')}${txt('Shortlisted tab text','pageMap.shortlistTabText')}${txt('Confirm-popup button texts (regex)','pageMap.confirmTexts')}${txt('BuyLeads page address','pageMap.recentUrl')}</div>
+   <div class="acts"><button class="btn sm ghost" onclick="document.querySelectorAll('[data-k^=pageMap]').forEach(e=>e.value='');toast('Cleared \u2014 tap Save to restore defaults')">Reset to defaults</button></div></div>
+  <div class="sec"><h3>8 · Sales app link</h3>${txt('Quote Maker URL (lead details are passed in the link)','quoteMakerUrl','https:\/\/yourname.github.io/quote-maker/')}</div>
+  <div class="acts" style="position:sticky;bottom:80px"><button class="red" style="flex:1;justify-content:center;padding:12px" onclick="saveSettings()">💾 Save</button>${MODE!=='demo'?'<button class="btn ghost" onclick="lhLogout()">Log out</button>':''}</div>`;
+  ['accounts','team','catalogues'].forEach(drawRows);drawTeamLinks();
+  loadMsgLog();setupSetPages();foldCards();loadKit();drawSources();
+  $('ruleScope').innerHTML='<option value="">All accounts (default)</option>'+CFG.accounts.map(a=>`<option>${esc(a.name)}</option>`).join('');drawRules();drawWa()}
+/* ---------- WhatsApp provider fields ---------- */
+function drawWa(){const c=CFG,p=c.wa.provider||'aisensy';const f=(l,k,ph)=>`<label class="fld">${l}<input data-k="${k}" value="${esc(get(c,k)||'')}" placeholder="${esc(ph||'')}"></label>`;
+  const inb=META.inboundUrl?`<p class="h" style="margin-top:6px">To approve by replying <b>BUY 1 3</b> on WhatsApp, set this as the incoming-message webhook in ${p==='gallabox'?'Gallabox → Settings → Webhooks':p==='aisensy'?'AiSensy → Manage → Webhooks':'your tool'}:<br><code style="word-break:break-all;font-size:11px">${esc(META.inboundUrl)}</code></p>`:'';
+  $('waBox').innerHTML=p==='gallabox'?`<div class="grid2">${f('Gallabox alert template name (1 variable)','wa.gbAlertTemplate','lead_alert')}${f('Its variable name','wa.gbAlertVars','message')}</div>${inb}`
+  :p==='webhook'?`${f('Webhook URL (receives JSON: kind, to, name, text, media)','wa.webhookUrl','https:\/\/hook.eu1.make.com/…')}${inb}`
+  :p==='whatsappweb'?`<p class="h">In ONE Chrome profile: keep web.whatsapp.com logged in, open the extension → tick <b>"Send WhatsApp alerts from this Chrome"</b>. Alerts, B-grade asks and the daily summary are sent to the number above (use your own number = "Message yourself"). Approve with the link in the message. Customer catalogues go by email + the 1-tap WhatsApp button (bulk messages to customers from a personal number can get it banned).</p>`
+  :`<div class="grid2">${f('AiSensy API key','wa.apiKey')}${f('Reply campaign (document template)','wa.replyCampaign','indiamart_catalogue')}${f('Alert campaign (1 variable)','wa.alertCampaign','lead_alert')}</div>${inb}`}
+/* ---------- keyword / location chips ---------- */
+const PRESET={gradeA:['all geared lathe','heavy duty lathe','cnc lathe','cnc turning centre','vmc','press brake','hydraulic press brake','shearing machine','hydraulic shearing','power press','radial drilling machine','plate bending machine','pipe bending machine','milling machine','stacker','forklift','scissor lift','goods lift','concrete mixer','batching plant','bar bending machine','bar cutting machine','spm'],
+  gradeB:['lathe','cnc','drilling machine','hydraulic press','bending machine','pallet truck','hoist','crane','mixer','upvc','laser cutting','hacksaw','bandsaw','shaper','grinding machine','welding machine'],
+  negative:['used','second hand','old','repair','service','spare','spares','rent','hire','toy','student','project','engraving','wood','wooden','scrap','job work','mini','manual']};
+const REGIONS={East:['west bengal','odisha','jharkhand','bihar','assam','meghalaya','tripura','sikkim','arunachal pradesh','manipur','mizoram','nagaland'],South:['karnataka','tamil nadu','telangana','andhra pradesh','kerala','puducherry'],North:['punjab','haryana','delhi','uttar pradesh','uttarakhand','himachal pradesh','jammu and kashmir','chandigarh','rajasthan'],West:['maharashtra','gujarat','goa','madhya pradesh','chhattisgarh']};
+const ALLST=[].concat(...Object.values(REGIONS));
+const splitL=s=>String(s||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+function scopeRules(){const sc=$('ruleScope').value;const R=CFG.buyRules;if(R.default.locationsA==null&&R.default.locations!=null)R.default.locationsA=R.default.locations;return sc?Object.assign({},R.default,R.accounts[sc]||{}):R.default}
+function setRule(k,v){const sc=$('ruleScope').value;if(!sc){CFG.buyRules.default[k]=v;return}(CFG.buyRules.accounts[sc]=CFG.buyRules.accounts[sc]||{})[k]=v}
+function chipRow(k,label,color){const cur=splitL(scopeRules()[k]);const sug=(PRESET[k]||[]).filter(x=>!cur.includes(x));
+  return `<div style="margin:8px 0"><div class="sub" style="font-weight:600;color:${color}">${label}</div><div class="tags" style="margin:5px 0">${cur.map(w=>`<span class="tag" style="background:${color};color:#fff;font-size:12.5px;padding:4px 8px">${esc(w)} <b style="cursor:pointer" onclick="chip('${k}','${esc(w)}',0)">✕</b></span>`).join('')||'<span class="sub">none</span>'}</div>
+  <div style="display:flex;gap:6px"><input placeholder="type & press Enter" style="flex:1" onkeydown="if(event.key==='Enter'){chip('${k}',this.value,1);this.value=''}"></div>
+  <div class="tags" style="margin-top:5px">${sug.map(w=>`<span class="tag" style="cursor:pointer" onclick="chip('${k}','${esc(w)}',1)">+ ${esc(w)}</span>`).join('')}</div></div>`}
+function chip(k,w,add){w=String(w).trim().toLowerCase();if(!w)return;const R=scopeRules();if(k.startsWith('locations'))window._openLoc=k;
+  const grp=k.startsWith('locations')?['locationsA','locationsB','locationsNever']:['gradeA','gradeB','negative'];
+  if(add)grp.forEach(o=>{if(o!==k)setRule(o,splitL(R[o]).filter(x=>x!==w).join(', '))});
+  const l=splitL(R[k]).filter(x=>x!==w);if(add)l.push(w);setRule(k,l.join(', '));drawRules()}
+function region(k,r,on){window._openLoc=k;const R=scopeRules();let l=splitL(R[k]);REGIONS[r].forEach(st=>{l=l.filter(x=>x!==st);if(on)l.push(st)});
+  if(on)['locationsA','locationsB','locationsNever'].filter(o=>o!==k).forEach(o=>setRule(o,splitL(R[o]).filter(x=>!REGIONS[r].includes(x)).join(', ')));
+  setRule(k,l.join(', '));drawRules()}
+function locRow(k,label,color,hint){const loc=splitL(scopeRules()[k]);
+  return `<details style="margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px" ${k===(window._openLoc||'locationsA')?'open':''}><summary style="cursor:pointer;font-weight:600;color:${color}" onclick="window._openLoc='${k}'">${label} <span class="sub" style="font-weight:400">(${loc.length?loc.length+' selected':hint})</span></summary>
+  <div class="acts">${Object.keys(REGIONS).map(r=>{const all=REGIONS[r].every(x=>loc.includes(x));return `<button class="btn sm ${all?'':'ghost'}" style="${all?'background:'+color:''}" onclick="region('${k}','${r}',${!all})">${r}</button>`}).join('')}<button class="btn sm ghost" onclick="setRule('${k}','');drawRules()">Clear</button></div>
+  <div class="tags" style="margin-top:6px">${ALLST.map(st=>`<span class="tag" style="cursor:pointer;${loc.includes(st)?'background:'+color+';color:#fff':''}" onclick="chip('${k}','${st}',${!loc.includes(st)})">${st}</span>`).join('')}${loc.filter(x=>!ALLST.includes(x)).map(c=>`<span class="tag" style="background:${color};color:#fff">${esc(c)} <b style="cursor:pointer" onclick="chip('${k}','${esc(c)}',0)">✕</b></span>`).join('')}</div>
+  <input placeholder="add a city (e.g. Howrah) & press Enter" style="margin-top:6px;width:100%" onkeydown="if(event.key==='Enter'){chip('${k}',this.value,1);this.value=''}"></details>`}
+function drawRules(){const R=scopeRules();if(!Array.isArray(R.rules))R.rules=[];const sc=$('ruleScope').value;const rules=R.rules;
+  $('rulesBox').innerHTML=(sc?`<p class="h">Editing rules only for <b>${esc(sc)}</b>. <a href="#" onclick="delete CFG.buyRules.accounts['${esc(sc)}'];drawRules();return false">Use the same rules as all accounts</a></p>`:'')+
+  `<div class="how"><b>How each BuyLead is decided</b><ol><li><b>⛔ Never list</b> — if the lead mentions a never-word or comes from a never-place, it is ignored.</li><li><b>Rules, top to bottom</b> — the first rule whose <u>machine</u> and <u>place</u> both match decides: 🔴 auto-buy or 🟠 ask me. Put the strictest rule first.</li><li>No rule matches → ignored.</li></ol></div>`+
+  (rules.length?rules.map((r,i)=>ruleCard(r,i,rules.length)).join(''):'<div class="empty">No rules yet — add one below.</div>')+
+  `<div class="acts"><button class="btn sm red" onclick="addRule('auto')">+ Auto-buy rule</button><button class="btn sm" style="background:#e8890c" onclick="addRule('ask')">+ Ask-me rule</button></div>`+
+  `<div class="rule" style="border-color:#475467"><div class="rh"><b>⛔ Never buy</b></div>`+chipRow('negative','If the lead mentions any of these words','#475467')+locRow('locationsNever','…or comes from these places','#475467','none')+`</div>`+
+  `<div class="rule"><div class="rh"><b>⭐ Buyer quality & limits</b></div><p class="h">Quality score: + fresh lead, + GST verified, + 3 years on IndiaMART, + manufacturer/trader; − posts too many requirements, − needs a loan. If an auto-buy lead's quality is too low, you are asked instead.</p>
+  <div class="grid2"><label class="fld">Auto-buy only if quality ≥<input type="number" value="${R.minQualityAuto??60}" onchange="setRule('minQualityAuto',+this.value)"></label><label class="fld">Ask me only if quality ≥<input type="number" value="${R.minQualityAsk??40}" onchange="setRule('minQualityAsk',+this.value)"></label><label class="fld">Max auto-buys per day (each account)<input type="number" value="${R.dailyCap??5}" onchange="setRule('dailyCap',+this.value)"></label></div></div>`+
+  `<div class="rule" style="border-color:#1456c8"><div class="rh"><b>🧪 Test a lead</b></div><p class="h">Type a BuyLead as it looks on IndiaMART — see what would happen with the rules above (no need to save first).</p>
+  <div class="grid2"><label class="fld">Machine / title<input id="tT" placeholder="Hydraulic Press Brake 3m"></label><label class="fld">City<input id="tC" placeholder="Pune"></label><label class="fld">State<input id="tS" placeholder="Maharashtra"></label></div>
+  <div class="acts"><button class="btn sm" onclick="testLead()">Test</button></div><div id="tOut"></div></div>`}
+function ruleCard(r,i,n){const auto=r.action==='auto';const col=auto?'#d7262e':'#e8890c';const ms=splitL(r.machines),as=splitL(r.areas);
+  const sug=[...new Set(PRESET.gradeA.concat(PRESET.gradeB))].filter(x=>!ms.includes(x));const op=window._openRule===i?window._openWhat:'';
+  return `<div class="rule" style="border-color:${col}">
+  <div class="rh"><b style="color:${col}">Rule ${i+1}</b><select onchange="ruleSet(${i},'action',this.value)"><option value="auto" ${auto?'selected':''}>🔴 Auto-buy</option><option value="ask" ${!auto?'selected':''}>🟠 Ask me first</option></select><span style="flex:1"></span>
+  <button class="btn sm ghost" ${i?'':'disabled'} onclick="ruleMove(${i},-1)">↑</button><button class="btn sm ghost" ${i<n-1?'':'disabled'} onclick="ruleMove(${i},1)">↓</button><button class="btn sm ghost" onclick="ruleDel(${i})">✕</button></div>
+  <div class="sentence">${auto?'🔴 Auto-buy':'🟠 Ask me about'} <b>${ms.length?esc(ms.join(', ')):'— add machines —'}</b> from <b>${as.length?esc(as.join(', ')):'anywhere in India'}</b></div>
+  <div class="lbl">IF the machine is</div><div class="tags">${ms.map(w=>`<span class="tag" style="background:${col};color:#fff;font-size:12.5px;padding:4px 8px">${esc(w)} <b style="cursor:pointer" onclick="ruleWord(${i},'machines','${esc(w)}',0)">✕</b></span>`).join('')}</div>
+  <input placeholder="type a machine & press Enter" style="width:100%;margin-top:6px" onkeydown="if(event.key==='Enter'){ruleWord(${i},'machines',this.value,1);this.value=''}">
+  <details ${op==='m'?'open':''}><summary class="lbl" style="cursor:pointer" onclick="window._openRule=${i};window._openWhat='m'">+ machine suggestions</summary><div class="tags">${sug.map(w=>`<span class="tag" style="cursor:pointer" onclick="ruleWord(${i},'machines','${esc(w)}',1)">+ ${esc(w)}</span>`).join('')}</div></details>
+  <div class="lbl" style="margin-top:8px">AND the place is <span class="sub" style="font-weight:400">(empty = anywhere in India)</span></div>
+  <div class="tags">${as.length?as.map(w=>`<span class="tag" style="background:var(--blue);color:#fff;font-size:12.5px;padding:4px 8px">${esc(w)} <b style="cursor:pointer" onclick="ruleWord(${i},'areas','${esc(w)}',0)">✕</b></span>`).join(''):'<span class="tag g">anywhere in India</span>'}</div>
+  <details ${op==='a'?'open':''}><summary class="lbl" style="cursor:pointer" onclick="window._openRule=${i};window._openWhat='a'">+ choose states / cities</summary>
+  <div class="acts">${Object.keys(REGIONS).map(rg=>{const all=REGIONS[rg].every(x=>as.includes(x));return `<button class="btn sm ${all?'':'ghost'}" onclick="ruleRegion(${i},'${rg}',${!all})">${rg}</button>`}).join('')}<button class="btn sm ghost" onclick="ruleSet(${i},'areas','')">Anywhere</button></div>
+  <div class="tags" style="margin-top:6px">${ALLST.map(st=>`<span class="tag" style="cursor:pointer;${as.includes(st)?'background:var(--blue);color:#fff':''}" onclick="ruleWord(${i},'areas','${st}',${!as.includes(st)})">${st}</span>`).join('')}</div>
+  <input placeholder="add a city (e.g. Howrah) & press Enter" style="width:100%;margin-top:6px" onkeydown="if(event.key==='Enter'){ruleWord(${i},'areas',this.value,1);this.value=''}"></details></div>`}
+function rulesArr(){return JSON.parse(JSON.stringify(scopeRules().rules||[]))}
+function saveRules(a){setRule('rules',a);drawRules()}
+function ruleSet(i,k,v){const a=rulesArr();a[i][k]=v;window._openRule=i;window._openWhat=k==='areas'?'a':'';saveRules(a)}
+function ruleWord(i,k,w,add){w=String(w).trim().toLowerCase();if(!w)return;const a=rulesArr();window._openRule=i;window._openWhat=k==='machines'?'m':'a';
+  if(k==='machines'&&add)setRule('negative',splitL(scopeRules().negative).filter(x=>x!==w).join(', '));
+  let l=splitL(a[i][k]).filter(x=>x!==w);if(add)l.push(w);a[i][k]=l.join(', ');saveRules(a)}
+function ruleRegion(i,rg,on){const a=rulesArr();let l=splitL(a[i].areas).filter(x=>!REGIONS[rg].includes(x));if(on)l=l.concat(REGIONS[rg]);a[i].areas=l.join(', ');window._openRule=i;window._openWhat='a';saveRules(a)}
+function ruleMove(i,d){const a=rulesArr();const t=a[i];a[i]=a[i+d];a[i+d]=t;window._openRule=-1;saveRules(a)}
+function ruleDel(i){const a=rulesArr();a.splice(i,1);window._openRule=-1;saveRules(a)}
+function addRule(act){const a=rulesArr();a.push({action:act,machines:'',areas:''});window._openRule=a.length-1;window._openWhat='m';saveRules(a)}
+async function testLead(){const L={title:$('tT').value,city:$('tC').value,state:$('tS').value,age:5,gst:true,memberYears:3};if(!L.title)return toast('Type a machine / title');
+  const r=await call('testGrade',{account:$('ruleScope').value,lead:L,R:scopeRules()});
+  const col=r.grade==='A'?'#d7262e':r.grade==='B'?'#e8890c':'#475467';
+  $('tOut').innerHTML=`<div class="card" style="border:2px solid ${col};margin-top:8px"><b style="color:${col};font-size:15px">${r.grade==='A'?'🔴 ':r.grade==='B'?'🟠 ':'⚪ '}${esc(r.decision||r.msg||'')}</b><div class="sub" style="margin-top:4px">${esc(r.why||'')}</div><div class="sub">Tested as a fresh lead from a GST-verified buyer.</div></div>`}
+const ROWDEF={accounts:[['name','Account name'],['company','Quote company / branch'],['key','CRM Pull API key'],['categories','Sells (keywords)'],['active','Active','cb']],
+  team:[['name','Name'],['whatsapp','WhatsApp no.'],['email','Email'],['keywords','Products (keywords)'],['states','States'],['seeAll','Sees all leads (manager)','cb']],
+  catalogues:[['name','Catalogue name'],['keyword','Match keywords'],['url','PDF link']]};
+function drawRows(k){$('r-'+k).innerHTML=(CFG[k]||[]).map((o,i)=>`<div class="row">${ROWDEF[k].map(([f,l,t])=>t==='cb'?`<label class="sw"><input type="checkbox" ${o[f]?'checked':''} onchange="CFG.${k}[${i}].${f}=this.checked"> ${l}</label>`:`<label class="fld">${l}<input value="${esc(o[f]||'')}" oninput="CFG.${k}[${i}].${f}=this.value"></label>`).join('')}<button class="btn sm ghost" onclick="CFG.${k}.splice(${i},1);drawRows('${k}')">✕</button></div>`).join('')||'<div class="sub">None yet.</div>'}
+function drawTeamLinks(){const el=$('teamLinks');if(!el)return;const base=CFG.quoteMakerUrl||'https:\/\/pathakh8.github.io\/tlp-sales-app\/';
+  el.innerHTML=(CFG.team||[]).map(t=>{if(!t.key)return `<div class="sub">${esc(t.name||'?')}: save settings to create the link</div>`;const link=base+(base.includes('?')?'&':'?')+'hubkey='+t.key+'#imleads';
+   const wa=String(t.whatsapp||'').replace(/\D/g,'');const msg='Hi '+t.name+', your IndiaMART leads are now in Quote Maker. Open this link once on your phone and keep it: '+link;
+   return `<div class="lrow"><div style="flex:1;min-width:0"><b>${esc(t.name)}</b>${t.seeAll?' <span class="tag g">sees all</span>':''}<div class="sub" style="word-break:break-all">${esc(link)}</div></div><div>${wa?`<a class="btn sm green" target="_blank" href="https:\/\/wa.me\/${wa.length===10?'91'+wa:wa}?text=${encodeURIComponent(msg)}">Send</a>`:''}<button class="btn sm ghost" onclick="navigator.clipboard.writeText('${link}');toast('Link copied')">Copy</button></div></div>`}).join('')||'<div class="sub">Add your team above.</div>'}
+function addRow(k){CFG[k]=CFG[k]||[];if(k==='accounts'&&CFG[k].length>=12)return;CFG[k].push(k==='accounts'?{active:true}:{});drawRows(k)}
+function get(o,p){return p.split('.').reduce((a,k)=>a&&a[k],o)}function set(o,p,v){const ks=p.split('.');const l=ks.pop();ks.reduce((a,k)=>a[k]=a[k]||{},o)[l]=v}
+async function saveSettings(){document.querySelectorAll('#setForm [data-k]').forEach(el=>{const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;
+  if(['hotKeywords','negativeKeywords','targetStates'].includes(k))v=v.split(',').map(s=>s.trim()).filter(Boolean);
+  if(['syncMinutes','buy.minScore','buy.dailyCap','buy.askMinutes','buy.approvalWindowMin','wa.cooldownDays','ai.maxPerRun','buy.lowBalance','assign.seniorScore','assign.fromHour','assign.toHour','msg.fromHour','msg.toHour','msg.webDailyLimit','msg.webGapSec','msg.cooldownDays','msg.ev.f1.days','msg.ev.f2.days','msg.ev.f3.days'].includes(k))v=Number(v)||0;set(CFG,k,v)});
+  const r=await call('saveSettings',{cfg:CFG});toast(r.ok?'Settings saved ✓':(r.msg||'Failed'));if(r.ok){if(CFG.appPin){PIN=CFG.appPin;LS.set('IMH_PIN',PIN)}load()}}
+
+async function msgTest(k){toast('Sending test…');const r=await call('msgTest',{event:k});toast(r.ok?('Test sent to '+r.to+' — see Recent messages'):(r.msg||'Failed'));loadMsgLog()}
+async function salesTest(){const b=$('salesTeamBox');b.textContent='Loading…';const v=k=>(document.querySelector('[data-k="'+k+'"]')||{}).value||'';const r=await call('salesTeamTest',{sales:{url:v('sales.url'),secret:v('sales.secret')}});
+  b.innerHTML=r.ok?('✅ '+r.team.length+' people: '+r.team.map(m=>esc(m.name)+(m.branch?' ('+esc(m.branch)+')':'')+(m.active===false?' – inactive':'')).join(', ')+'. Save to use it.'):'⚠️ Could not load team_list — check the URL and secret.'}
+async function assignPreview(){const b=$('assignPrev');b.textContent='Checking… (save first if you changed rules)';const r=await call('assignPreview');
+  b.innerHTML=r.ok?r.items.map(i=>`<div class="lrow"><div style="flex:1;min-width:0">${esc(i.lead)}<div class="sub">now: ${esc(i.now)} → rules: <b>${esc(i.would)}</b> · ${esc(i.why||'')}</div></div></div>`).join(''):esc(r.msg||'Failed')}
+async function alertTest(){toast('Sending test alert…');const r=await call('alertTest');toast(r.ok?(r.wa+' · '+r.email):(r.msg||'Failed'));loadMsgLog()}
+async function loadMsgLog(){const el=$('msgLog');if(!el)return;const r=await call('messages').catch(e=>({ok:false}));if(!r.ok){el.textContent='—';return}
+  const sd=r.sender;const sAgo=sd?Math.round((Date.now()-sd.at)/60000):null;
+  const st=r.status||{},g=st.gmail||{},sb=$('msgStat'),line=(ok,t)=>`<div class="sub" style="margin-top:3px">${ok?'✅':'⚠️'} ${t}</div>`;
+  if(sb)sb.innerHTML='<b>Status</b>'+line(st.gallabox,st.gallabox?'Gallabox connected (key, secret, channel filled)':'Gallabox not set up — fill A below')+
+   line(sd&&sAgo<10,'WhatsApp Web sender: '+(sd?(sAgo<10?'online'+(sd.device?' on '+esc(sd.device):''):'last seen '+sAgo+' min ago — is the AI PC on and WhatsApp Web open?'):'not installed yet (TLP-WhatsApp-Sender.zip)'))+
+   line(g.left>10,'Email: sending from <b>'+esc(g.account||'?')+'</b> · '+(g.left!=null?g.left+' emails left today':'quota unknown'))+
+   line(st.owners>0&&st.ownerEmail,'Alerts go to '+st.owners+' WhatsApp number(s) and '+esc(st.ownerEmail||'no email'));
+  const col={sent:'g',failed:'r',manual:'o',queued:'',sending:'o'};
+  el.innerHTML=`<div class="tags" style="margin-bottom:6px">${Object.keys(r.today||{}).map(k=>`<span class="tag ${col[k]||''}">${k} today: ${r.today[k]}</span>`).join('')||'<span class="tag">No messages today</span>'}<span class="tag ${sd&&sAgo<10?'g':'r'}">WhatsApp Sender: ${sd?(sAgo<10?'online':'last seen '+sAgo+' min ago'):'not installed yet'}</span></div>`+
+  (r.rows||[]).map(m=>`<div class="lrow"><div style="flex:1;min-width:0"><b>${esc(m.event)}</b> · ${esc(m.channel)} → ${esc(m.name||'')} ${esc(m.to)}<div class="sub">${esc(m.time)} · ${esc(m.text)}</div>${m.error?`<div class="sub" style="color:#b54708">${esc(m.error)}</div>`:''}</div>
+   <div style="text-align:right"><span class="tag ${col[m.status]||''}">${esc(m.status)}</span>${m.status==='manual'&&/wa/.test(m.channel)?`<br><a class="btn sm green" target="_blank" href="https:\/\/wa.me\/${esc(m.to)}?text=${encodeURIComponent(m.text)}">Send</a>`:''}${m.status==='failed'?`<br><button class="btn sm ghost" onclick="msgRetry('${esc(m.id)}')">Retry</button>`:''}</div></div>`).join('')}
+async function msgRetry(id){const r=await call('msgRetry',{id});toast(r.ok?'Retrying':'Failed');loadMsgLog()}
+async function syncNow(){toast('Syncing all accounts…');const r=await call('syncNow');toast(r.ok?('Done · '+(r.newLeads||0)+' new leads'):(r.msg||'Failed'));load()}
+
+/* ---------- demo data ---------- */
+function demoApi(req){
+  if(!window._demo){const accs=['Pathak Industries Kol','Indie-Lift','InDiBuild','Indie-Turn','Indie-Drill','Pathak Engineers BLR','TL Pathak Odisha'];
+    const P=[['All Geared Lathe Machine 8 ft','W','Ramesh Kumar','RK Engineering Works','Jamshedpur','Jharkhand',350000,'Hot',82,'Raju'],
+    ['Hydraulic Press Brake 3m x 100T','B','Suresh Patil','Patil Fabricators','Pune','Maharashtra',1800000,'Hot',91,'Amit'],
+    ['Battery Operated Stacker 1.5 Ton','W','Anil Das','Das Logistics','Bhubaneswar','Odisha',250000,'Warm',62,'Priya'],
+    ['Concrete Mixer With Hopper','P','Gurpreet Singh','GS Builders','Ludhiana','Punjab',0,'Warm',55,'Raju'],
+    ['CNC Turning Centre','WA','Karthik R','KR Precision','Coimbatore','Tamil Nadu',2500000,'Hot',88,'Amit'],
+    ['Lathe machine for project','W','Rahul','','Patna','Bihar',0,'Junk',12,'Raju'],
+    ['Radial Drilling Machine 40mm','W','Mohammed Ali','Al Noor Trading LLC','Dubai','',600000,'Hot',79,'Hitesh'],
+    ['Shearing Machine 8 ft x 6 mm','B','Biswajit Ghosh','Ghosh Steel','Howrah','West Bengal',900000,'Hot',85,'Raju'],
+    ['Used lathe machine','W','Vikas','','Kanpur','Uttar Pradesh',0,'Junk',5,'Raju'],
+    ['Pipe Bending Machine','W','Naveen Reddy','NR Infra','Hyderabad','Telangana',150000,'Cold',38,'Priya']];
+    const t=today();const leads=P.map((p,i)=>({id:'D'+(1000+i),account:accs[i%7],accountsSeen:i===1?accs[1]+', '+accs[4]:accs[i%7],type:p[1],time:(i<6?t:'2026-11-12')+' '+String(9+i).padStart(2,'0')+':1'+i+':00',
+      name:p[2],mobile:'+91-98'+String(30000000+i*1234567).slice(0,8),email:i%2?'buyer'+i+'@example.com':'',company:p[3],city:p[4],state:p[5],country:p[4]==='Dubai'?'AE':'IN',product:p[0],
+      message:'I want to purchase '+p[0]+'. Kindly send me price and other details.'+(p[6]?'\nProbable Order Value: Rs. '+fmtINR(p[6]):'')+'\nProbable Requirement Type: Business Use',
+      orderValue:p[6],score:p[8],tier:p[7],reason:'Direct enquiry +25 | Product match +12 | Target state +10',aiSummary:'',owner:p[9],status:i===4?'Quoted':'New',followUp:i===4||i===2?t:'',notes:'',catalogueSent:i%3===0?t:'',dupOf:i===8?'D1005':''}));
+    const buys=[['Need hydraulic press brake 4 m urgently','Cuttack','Odisha','1 unit',88,'Hot','Indie-Turn'],['Required all geared lathe 6 ft','Howrah','West Bengal','2 units',81,'Hot','Pathak Industries Kol'],
+      ['Forklift 3 ton diesel','Bengaluru','Karnataka','1 unit',74,'Hot','Indie-Lift'],['Second hand drilling machine','Agra','Uttar Pradesh','',15,'Skip','Indie-Drill'],['Mini concrete mixer','Ranchi','Jharkhand','5 units',52,'Maybe','InDiBuild'],['CNC router 1325 for MDF','Pune','Maharashtra','1 unit',66,'Maybe','Indie-Turn'],['Pipe bending machine 2 inch','Ludhiana','Punjab','1 unit',61,'Maybe','Pathak Industries Kol']]
+      .map((b,i)=>({id:'BL'+i,seenAt:t+' 1'+i+':00:00',title:b[0],city:b[1],state:b[2],qty:b[3],score:b[4],tier:b[5],recommendedAccount:b[6],matched:'keyword + location',status:i>=5?'Waiting':'New',grade:i>=5?'B':(i<3?'A':''),url:'https:\/\/seller.indiamart.com/'}));
+    window._demo={ok:true,leads,buys,health:accs.map((a,i)=>({id:'a'+i,name:a,company:i===5?'Pathak Engineers':'Pathak Industries Kol',active:true,hasKey:true,status:i===3?'Error 401: CRM key expired':'OK',lastOk:t+' 10:30:00',categories:['lathe, cnc, drill','stacker, forklift, pallet','concrete mixer, batching','cnc, lathe, press brake','radial drill, drilling','cnc, vmc','lathe, shearing'][i]})),
+      extHealth:[{account:'Pathak Industries Kol',version:'1.4.0',cards:20,grades:'A 1 / B 3 / C 16',bought:2,msg:'LIVE \u00b7 auto-bought today 2/5',minsAgo:2},{account:'Indie-Lift',version:'1.3.0',cards:20,grades:'A 0 / B 2 / C 18',bought:0,msg:'TEST MODE',minsAgo:4,update:true},{account:'InDiBuild',version:'1.4.0',cards:0,grades:'',bought:0,error:'No BuyLeads found on the page',minsAgo:47}],latestExt:'1.4.0',
+      team:['Hitesh','Raju','Amit','Priya'],catalogues:['Lathe Catalogue','Press Brake Catalogue','Material Handling Catalogue'],lastSync:t+' 10:30 (demo)',quoteMakerUrl:'',waReady:true};
+    window._demoCfg=Object.assign(JSON.parse(JSON.stringify({appPin:'1234',syncMinutes:30,ownerEmail:'',hotKeywords:['cnc','lathe','press brake','shearing'],negativeKeywords:['used','second hand','job','training'],targetStates:['West Bengal','Odisha','Karnataka','Punjab'],
+      accounts:window._demo.health.map(h=>({id:h.id,name:h.name,company:h.company,key:'••••abcd',categories:h.categories,active:true})),team:[{name:'Raju',keywords:'lathe, shearing',states:'West Bengal, Bihar'},{name:'Amit',keywords:'cnc, press brake'}],
+      catalogues:[{name:'Lathe Catalogue',keyword:'lathe, default',url:'https:\/\/example.com/lathe.pdf'}],wa:{apiKey:'',replyCampaign:'',alertCampaign:'',ownerNumber:'',autoReply:false,alertHot:true,cooldownDays:7},email:{autoReply:false,alertHot:true},
+      ai:{enabled:false,geminiKey:'',model:'gemini-2.5-flash',maxPerRun:15},buy:{keywords:'',locations:'',minScore:60,autoBuy:false,dailyCap:5,askMinutes:30,approvalWindowMin:90},quoteMakerUrl:'',
+      buyRules:{default:{gradeA:'all geared lathe, press brake, shearing machine, radial drilling machine',gradeB:'lathe, cnc, pipe bending, forklift, stacker, concrete mixer',negative:'used, second hand, repair, rent, wood, engraving',locationsA:'west bengal, odisha, jharkhand, bihar, karnataka, punjab',locationsB:'',locationsNever:'',aNeedsLocation:true,minScoreA:65,minScoreB:45,dailyCap:5,minQualityAuto:60,minQualityAsk:40,rules:[{action:'auto',machines:'all geared lathe, press brake, shearing machine',areas:'west bengal, odisha'},{action:'ask',machines:'lathe, cnc, press brake, pipe bending, forklift',areas:''}]},accounts:{}}})));
+    window._demoCfg.wa.provider='aisensy'}
+  const d=window._demo;
+  switch(req.action){case 'dashboard':return d;case 'syncNow':return{ok:true,newLeads:0};case 'updateLead':case 'updateBuy':return{ok:true};
+    case 'sendCatalogue':return{ok:false,msg:'Demo: connect AiSensy to send'};case 'leadKit':return{ok:true,product:{name:req.product||'Indie-Bend Hydraulic Press Brake 63T x 2500'},stock:{total:2,free:2,where:[{loc:'Howrah Main Warehouse',qty:1},{loc:'Cuttack Showroom',qty:1}],photo:''},others:['Hydraulic Shearing Machine','NC Press Brake 100T'],
+      msgs:{catalogue:'Namaste ji (demo catalogue)',video:'Namaste ji (demo video)',specs:'Namaste ji (demo specs)',quick:[{label:'Ask details',text:'demo'},{label:'Visit showroom',text:'demo'},{label:'Tried calling',text:'demo'}]},
+      history:{earlier:2,leads:[{time:'2026-09-12',product:'All Geared Lathe',status:'Quoted',owner:'Raju'}],quotes:[{no:'TLPG/QT/26-27/1102',machine:'All Geared Lathe 6 ft',date:'2026-09-14',total:412000,status:'Sent',pdf:''}]},trail:[]};
+    case 'leadShared':return{ok:true,status:'Contacted'};case 'leadNote':return{ok:true,trail:[{at:'2026-12-03 10:00',action:'note',what:req.text,by:'Hitesh'}]};case 'addLead':return{ok:true,id:'M1'};case 'leadJunk':return{ok:true};case 'prodSearch':return{ok:true,items:['Hydraulic Press Brake','Hydraulic Shearing Machine']};
+    case 'kitCfg':return{ok:true,kit:{adminName:'Hitesh',quick:[{label:'Ask details',text:'Namaste {name} ji'}]},products:245,prodsAt:Date.now()};case 'kitSave':case 'prodRefresh':return{ok:true,products:245};case 'getSettings':return{ok:true,cfg:window._demoCfg,inboundUrl:'https:\/\/script.google.com/macros/s/DEMO/exec?inbound=1&t=xxxx'};case 'saveSettings':window._demoCfg=req.cfg;return{ok:true};
+    case 'keywordReport':return{ok:true,report:[{kw:'pipe bending',now:'B',asked:6,approved:5,skipped:0,bought:5,quoted:3,won:1,suggest:'A'},{kw:'all geared lathe',now:'A',asked:0,approved:0,skipped:0,bought:9,quoted:5,won:2},{kw:'laser cutting',now:'B',asked:7,approved:0,skipped:6,bought:0,quoted:0,won:0,suggest:'negative'},{kw:'forklift',now:'B',asked:3,approved:2,skipped:1,bought:2,quoted:1,won:0}]};
+    case 'moveKeyword':return{ok:true};
+    case 'saveAuto':return{ok:true};
+    case 'catsView':return{ok:true,accounts:['hipat machine tools','Indie-Lift'],account:req.account||'hipat machine tools',cfg:{learn:true,fallback:true,fbHours:3,fbMaxAge:15,cap:8,minBal:5,lastLearn:'2026-11-25 09:55:00'},rows:[{cat:'forging hammer',mode:'auto',states:'Odisha',bought:4,skipped:0,note:'🤖 Auto-added 25 Nov — you bought 4 in 90 days'},{cat:'cnc router machine',mode:'auto',states:'Odisha',bought:3,skipped:0,note:'🤖 Auto-added 25 Nov — you bought 3 in 90 days'},{cat:'hose crimping machine',mode:'ask',states:'Odisha',bought:1,skipped:0,note:'🤖 Learned 25 Nov — you bought 1'},{cat:'paper cup machine',mode:'never',states:'',bought:0,skipped:3,note:'✋ Set by you 25 Nov'}]};
+    case 'catSet':case 'catCfg':return{ok:true,cfg:{learn:true,fallback:true,fbHours:3,fbMaxAge:15,cap:8,minBal:5}};
+    case 'catLearn':return{ok:true,summary:'Demo: learned from 14 bought BuyLeads'};
+    case 'autoLog':return{ok:true,rows:[{time:'2026-11-23 10:42',lead:'Forklift 3T · Surat',rule:'Forward by machine',did:'→ Amit · alert → Hitesh'},{time:'2026-11-23 10:31',lead:'need job in CNC · Pune',rule:'Junk filter',did:'marked junk · WhatsApp to buyer · stop'}]};
+    case 'autoTest':return{ok:true,matched:1,items:[{lead:'Battery Operated Stacker 1.5 Ton · Bhubaneswar · IndiaMART · score 62',match:true},{lead:'All Geared Lathe Machine 8 ft · Jamshedpur · IndiaMART · score 82',match:false}]};
+    case 'buyNow':return{ok:true};
+    case 'importHistory':return{ok:true,weeks:5,accounts:1};
+    case 'messages':return{ok:true,today:{sent:3,queued:1},sender:{at:Date.now()-60000},rows:[{id:'a',time:'2026-11-20 11:02',event:'enquiry',channel:'wa·gallabox',to:'919876543210',name:'Sunil',status:'sent',text:'Dear Sunil, thank you for your enquiry…'},{id:'b',time:'2026-11-20 11:02',event:'team',channel:'team-wa-web',to:'919830000001',name:'Raju',status:'queued',text:'New lead for you…'}]};
+    case 'msgTest':return{ok:true,queued:2,to:'demo'};
+    case 'live':return{ok:true,live:[{account:'hipat machine tools',version:'1.6.0',tab:'Relevant',n:3,secAgo:40,error:'',items:[{i:'cnc router 1325|cuttack|odisha',st:'Bought',t:'CNC Router 1325',c:'Cuttack, Odisha',a:4,g:'A',q:75,d:'Auto-buy — rule 1 (cnc router, odisha)'},{i:'pipe bending machine|pune|maharashtra',t:'Pipe Bending Machine',c:'Pune, Maharashtra',a:25,g:'B',q:60,d:'Ask me — rule 2 (pipe bending, anywhere)'},{i:'potato slicer|ganjam|odisha',t:'Potato Slicer',c:'Ganjam, Odisha',a:300,g:'C',q:40,d:'Ignored — no rule matches this machine + place'}]}]};
+    case 'testGrade':return{ok:true,grade:'B',decision:'Demo — connect the Hub to test real rules',why:''};
+    case 'ingestBuyLeads':{const it=req.items[0];const tx=(it.title+' '+it.details).toLowerCase();let s=20;if(/lathe|cnc|press|shear|drill|stacker|forklift|mixer/.test(tx))s+=35;if(/bengal|odisha|karnataka|punjab|howrah|cuttack|ludhiana/i.test(it.city+' '+it.state))s+=25;if(/used|second/.test(tx))s-=40;
+      const acc=d.health.find(h=>h.categories.split(',').some(k=>tx.includes(k.trim())));return{ok:true,added:[Object.assign({id:'M'+Date.now(),seenAt:today()+' now',score:s,tier:s>=60?'Hot':s>=40?'Maybe':'Skip',recommendedAccount:acc?acc.name:d.health[0].name,matched:'manual check',status:'New',url:'https:\/\/seller.indiamart.com/'},it)]}}}
+  return{ok:false,msg:'demo'}}
+if(MODE==='demo')$('demoBar').style.display='block';
+load();
+</script>
+</body>
+</html>
