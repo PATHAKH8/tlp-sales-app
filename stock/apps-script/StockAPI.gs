@@ -49,7 +49,7 @@ const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn'
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
   // the tie to the Quote Maker catalog. catalogKey is "category|name" in lower case, the same key the price list uses.
-  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory','videos'];
+  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory','videos','voice'];
 const LOC_COLS = ['id','name','kind','city','createdAt'];
 const LOG_COLS = ['at','by','action','itemId','itemName','qty','from','to','note','fromName','toName'];
 const CATS = ["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -215,6 +215,8 @@ function handle_(p, isPost) {
         case 'saveVariant': if (!canConfirmAny_(me)) throw new Error('Only an admin or a branch in-charge adds a variant'); res = saveVariant_(p.variant || {}, by); break;
         case 'vidDone': res = vidDone_(p, by); break;
         case 'addVideo': res = addVideo_(String(p.id || ''), { u: String(p.url || ''), n: String(p.name || '') }, by); break;
+        case 'voiceNote': res = voiceNote_(String(p.id || ''), p, by); break;
+        case 'removeVoice': res = removeVoice_(String(p.id || ''), +p.ix || 0, by); break;
         case 'removeVideo': res = removeVideo_(String(p.id || ''), +p.ix || 0, by); break;
         case 'mergeItems': res = mergeItems_(p.keepId, p.dropId, by, me); break;
         case 'saveCat': res = saveCat_(p.cat || {}, by, admin); break;
@@ -283,7 +285,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm', vidDone: 'add', addVideo: 'add', removeVideo: 'edit' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm', vidDone: 'add', addVideo: 'add', removeVideo: 'edit', voiceNote: 'add', removeVoice: 'edit' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -315,7 +317,7 @@ function toItem_(r) {
     createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0,
     catalogKey: String(r.catalogKey || ''), catalogName: String(r.catalogName || ''),
     matchStatus: String(r.matchStatus || '') || (r.catalogKey ? 'ok' : 'check'),
-    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || ''), videos: vids_(r.videos) };
+    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || ''), videos: vids_(r.videos), voice: vids_(r.voice) };
 }
 function locs_() { return rows_(SH_LOC, LOC_COLS).map(r => ({ id: String(r.id), name: r.name, kind: r.kind || 'showroom', city: r.city })); }
 function locName_(id) { const l = locs_().find(x => x.id === id); return l ? l.name : ''; }
@@ -325,7 +327,7 @@ function writeItem_(rowNum, it) {
   const specs = (it.specs || []).filter(s => s && (s.label || s.value));
   const rec = Object.assign({}, it, {
     specsJson: JSON.stringify(specs), specsText: specs.map(s => s.label + ': ' + s.value).join('; '),
-    locationName: locName_(it.locationId), photos: (it.photos || []).join(' '), videos: (it.videos || []).length ? JSON.stringify(it.videos) : ''
+    locationName: locName_(it.locationId), photos: (it.photos || []).join(' '), videos: (it.videos || []).length ? JSON.stringify(it.videos) : '', voice: (it.voice || []).length ? JSON.stringify(it.voice) : ''
   });
   const row = ITEM_COLS.map(c => rec[c] === undefined || rec[c] === null ? '' : rec[c]);
   if (rowNum) sh.getRange(rowNum, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
@@ -379,7 +381,7 @@ function guardBranch_(a, p, br) {
   const no = () => { throw new Error('You can only change stock at your own branch'); };
   if (a === 'addItem') { p.item = p.item || {}; p.item.locationId = br; return; }
   if (a === 'savePurchase' || a === 'saveSale') { p.rec = p.rec || {}; p.rec.locationId = br; return; }
-  if (['adjust','updateItem','move','sell','reserve','addPhotos','fillSpecs','vidDone','addVideo','removeVideo'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
+  if (['adjust','updateItem','move','sell','reserve','addPhotos','fillSpecs','vidDone','addVideo','removeVideo','voiceNote','removeVoice'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
 }
 function groupOf_(i) { return i.group || [i.type, i.size].filter(Boolean).join(' · ') || i.name || 'Ungrouped'; }
 function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
@@ -1218,7 +1220,7 @@ function transcribe_(d) {
   // No topic hints in this prompt on purpose: hints make the model "hear" words in silence or noise.
   const raw = gemini_([
     { text: 'Listen to this audio clip. First decide honestly whether it contains clear human speech. ' +
-      'If it does, write exactly what was said as clear English (translate Hindi, Bengali or mixed speech to English), ' +
+      'If it does, write exactly what was said as clear English — whatever language was spoken (Hindi, Bengali, Odia, Punjabi, Kannada, Tamil, Telugu, Marathi, Gujarati, Urdu, Arabic, Chinese or a mix), translate it to English; ' +
       'keeping numbers, units, codes and names exactly. Never guess, complete or add words that were not spoken. ' +
       'Reply ONLY JSON: {"speech": true or false, "text": "..."} — use {"speech": false, "text": ""} for silence, noise, music or tones.' },
     { inline_data: { mime_type: m[1], data: m[2] } }
@@ -1570,4 +1572,28 @@ function removeVideo_(id, ix, by) {
   it.videos.splice(ix, 1); it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
   log_({ by: by, action: 'edit', itemId: it.id, itemName: it.name, from: it.locationId, note: 'Video removed' });
   return { videos: it.videos.length };
+}
+
+/* ================= VOICE NOTES =================
+   The recording is kept in Drive and its English text (translated from any language on the phone side
+   through transcribe_) is stored next to it and written into the machine's history. */
+function voiceNote_(id, p, by) {
+  const m = String(p.audio || '').match(/^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.+)$/);
+  if (!m) throw new Error('No recording received');
+  if (m[2].length > 6e6) throw new Error('Recording too long — keep voice notes under 2 minutes');
+  let en = String(p.text || '').trim().slice(0, 3000);
+  const r = findItem_(id), it = toItem_(r);
+  if (it.voice.length >= 6) throw new Error('This machine already has 6 voice notes — remove one first');
+  const ext = /mp4|m4a|aac/.test(m[1]) ? 'm4a' : /ogg/.test(m[1]) ? 'ogg' : /wav/.test(m[1]) ? 'wav' : /mpeg|mp3/.test(m[1]) ? 'mp3' : 'webm';
+  const f = folder_('VOICE_FOLDER', 'TL Pathak Stock Voice Notes').createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (String(it.name || 'machine').replace(/[^\w\- ]/g, '').slice(0, 40) || 'machine') + '_' + Date.now() + '.' + ext));
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  it.voice.push({ u: 'https://drive.google.com/file/d/' + f.getId() + '/view', en: en, secs: Math.max(0, Math.min(600, Math.round(+p.secs || 0))), by: by, at: Date.now() });
+  it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  log_({ by: by, action: 'note', itemId: it.id, itemName: it.name, from: it.locationId, note: ('🎤 ' + (en || 'Voice note (no words heard)')).slice(0, 600) });
+  return { voice: it.voice.length };
+}
+function removeVoice_(id, ix, by) {
+  const r = findItem_(id), it = toItem_(r); if (!it.voice[ix]) return {};
+  it.voice.splice(ix, 1); it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  return { voice: it.voice.length };
 }

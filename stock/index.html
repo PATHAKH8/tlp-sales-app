@@ -3236,6 +3236,39 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-snapvid]')
 /* after a Snap is saved, its video uploads in the background */
 const _actVid=act;act=async function(a,p,m){const r=await _actVid.apply(this,arguments);if(a==='addItem'&&r&&SNAPVID&&r.res&&r.res.id){const v=SNAPVID;SNAPVID=null;setTimeout(()=>uploadVideo(r.res.id,v.blob,v.name),300)}return r};
 /* video count on machine cards */
+
+/* ================= VOICE NOTES: keep the recording + its English text ================= */
+let SNAPVOICE=[];
+const _micTr=micTranscribe;micTranscribe=async function(blob){MIC.lastBlob=blob;MIC.lastSecs=Math.max(1,Math.round((Date.now()-(MIC.t0||Date.now()))/1000));return _micTr.apply(this,arguments)};
+const _micDone=micDone;micDone=async function(text){const t=MIC.target,blob=MIC.lastBlob,secs=MIC.lastSecs||0;MIC.lastBlob=null;text=String(text||'').trim();
+  if(t==='itemVoice'){micStatus('');refreshMicButtons();if(!text){toast('Didn’t catch that — try again, closer to the phone');return}if(blob)uploadVoice(ui.itemId,blob,text,secs);return}
+  const r=await _micDone.apply(this,arguments);
+  if(t==='snapNotes'&&text&&blob&&MODE==='sheet'){if(SNAPVOICE.length<6)SNAPVOICE.push({blob,text,secs});renderView()}
+  return r};
+const voiceSrc=v=>{const id=drvId(v.u);return id?`https://drive.google.com/uc?export=download&id=${id}`:v.u};
+const mmss=s=>Math.floor((s||0)/60)+':'+String((s||0)%60).padStart(2,'0');
+async function uploadVoice(itemId,blob,text,secs){if(!itemId)return;toast('🎤 Saving voice note…');
+  try{const audio=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(blob)});
+    if(await act('voiceNote',{id:itemId,audio,text,secs},'🎤 Voice note saved')&&ui.view==='item')renderView()}
+  catch(e){toast('Voice note not saved: '+(e.message||''))}}
+function voiceCard(i){const vs=i.voice||[];const rec=micAvail()&&MODE==='sheet'&&(isAdmin()||can('add'));if(!vs.length&&!rec)return '';
+  return `<div class="card" id="voiceCard" style="padding:11px 13px;margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b>🎤 Voice notes${vs.length?' ('+vs.length+')':''}</b>${rec&&vs.length<6?micBtn('itemVoice','Record'):''}</div>
+   ${vs.length?vs.map((v,n)=>`<div style="border-top:1px solid var(--line);padding:8px 0 4px;margin-top:8px"><audio controls preload="none" src="${esc(voiceSrc(v))}" style="width:100%;height:36px"></audio>
+     <div style="font-size:14px;margin-top:5px;line-height:1.4">${v.en?esc(v.en):'<span class="muted">No words heard</span>'}</div>
+     <div class="muted" style="font-size:11.5px;margin-top:3px">${esc(v.by||'')} · ${esc(new Date(v.at||0).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}${v.secs?' · '+mmss(v.secs):''} · <a href="${esc(v.u)}" target="_blank" rel="noopener">open</a>${isAdmin()||can('edit')?` · <button data-vcdel="${n}" style="color:var(--red);font-size:11.5px">remove</button>`:''}</div></div>`).join('')
+   :`<div class="muted" style="font-size:12.5px;margin-top:6px">Speak in any language: important points, faults, accessories. It is saved as a recording plus English text.</div>`}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-vcdel],[data-svdel]');if(!b)return;
+  if(b.dataset.svdel!==undefined){SNAPVOICE.splice(+b.dataset.svdel,1);renderView();return}
+  if(await act('removeVoice',{id:ui.itemId,ix:+b.dataset.vcdel},'Voice note removed'))renderView()});
+const _postVoice=catsPostRender;catsPostRender=function(){_postVoice();
+  if(ui.view==='item'&&!document.getElementById('voiceCard')){const i=S.items.find(x=>x.id===ui.itemId);const a=document.getElementById('vidStrip')||document.querySelector('#view .gal');if(i&&a){const h=voiceCard(i);if(h)a.insertAdjacentHTML('afterend',h)}}
+  if(ui.view==='snap'&&SNAPVOICE.length&&!document.getElementById('snapVoice')){const n=document.querySelector('#view [data-f="notes"]');const fld=n&&n.closest('.fld');if(fld)fld.insertAdjacentHTML('afterend',`<div id="snapVoice" style="margin:-4px 0 10px">${SNAPVOICE.map((v,ix)=>`<div class="row" style="gap:8px;align-items:center;font-size:12.5px;margin-top:4px"><span>🎤 ${mmss(v.secs)}</span><audio controls src="${URL.createObjectURL(v.blob)}" style="height:30px;flex:1;min-width:0"></audio><button data-svdel="${ix}" class="btn ghost" style="padding:3px 8px">✕</button></div>`).join('')}<div class="muted" style="font-size:11.5px;margin-top:3px">The recording${SNAPVOICE.length>1?'s':''} will be kept with the machine; the English text is in Notes.</div></div>`)}};
+/* after a Snap is saved, its voice notes are kept with the new machine */
+const _actVoice=act;act=async function(a,p,m){const r=await _actVoice.apply(this,arguments);
+  if(a==='addItem'&&r&&r.res&&r.res.id&&SNAPVOICE.length){const list=SNAPVOICE.slice();SNAPVOICE=[];const id=r.res.id;setTimeout(async()=>{for(const v of list)await uploadVoice(id,v.blob,v.text,v.secs)},600)}
+  if((a==='adjust')&&r&&SNAPVOICE.length&&p&&p.id){const list=SNAPVOICE.slice();SNAPVOICE=[];setTimeout(async()=>{for(const v of list)await uploadVoice(p.id,v.blob,v.text,v.secs)},600)}
+  return r};
+const _newSnapV=newSnap;newSnap=function(){SNAPVOICE=[];SNAPVID=null;return _newSnapV.apply(this,arguments)};
 </script>
 </body>
 
