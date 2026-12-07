@@ -6835,7 +6835,7 @@ function tlpRenderWork() {
         box.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center shadow-sm">
             <p class="text-sm font-bold text-slate-800">Fetching your leads…</p>
             <p class="text-[12px] text-slate-500 mt-1">One moment.</p></div>`;
-        tlpLoadHubLeads(true).then(() => { tlpWorkPulling = false; tlpLoadSteps(true).then(tlpRenderWork); }, () => { tlpWorkPulling = false; tlpRenderWork(); });
+        Promise.all([tlpLoadHubLeads(true), tlpLoadSteps(true)]).then(() => { tlpWorkPulling = false; tlpRenderWork(); }, () => { tlpWorkPulling = false; });
         return;
     }
     const old = document.getElementById('lead-browse');
@@ -7192,8 +7192,8 @@ tlpInstallSalesUi = function () {
 async function tlpRefreshWork() {
     showNotification('Fetching…', 'success');
     tlpWorkFetched = true;
-    await tlpLoadHubLeads(true);
-    await tlpLoadSteps(true);
+    // Fired together, so they travel as one request instead of two waits.
+    await Promise.all([tlpLoadHubLeads(true), tlpLoadSteps(true)]);
     tlpRenderWork();
 }
 
@@ -8019,8 +8019,8 @@ async function tlpOwnerSet(keys, email, name) {
     else if (done) showNotification(!email ? 'Back on the free list' : toMe ? (done > 1 ? done + ' are yours now' : 'It is yours now') : 'Given to ' + tlpFirst(name), 'success');
     else showNotification('Could not change it — try again', 'error');
     if (done && toMe) tlpTab = 'mine';
-    await tlpLoadHubLeads(true);
-    await tlpLoadSteps(true);
+    // Fired together, so they travel as one request instead of two waits.
+    await Promise.all([tlpLoadHubLeads(true), tlpLoadSteps(true)]);
     tlpRenderWork();
 }
     // ---------- The price list ----------
@@ -10458,6 +10458,54 @@ function tlpOpenFast(name, loaderName, read, write, draw) {
         const outBefore = handleLogout;
         handleLogout = async function () { tlpKeepClear(); return outBefore.apply(this, arguments); };
     }
+})();
+
+/* ---------- several requests, one journey ----------
+   Each call to Apps Script costs about 1.8 seconds whatever it asks for, because
+   that is the start-up, not the work. Calls made at the same moment are now sent
+   together as one request and the answers handed back separately. Nothing about
+   who may read what changes: the server runs each one exactly as it would alone. */
+
+const TLP_TOGETHER = { db: 1, hub: 1, team_list: 1 };
+let tlpWaiting = [], tlpWaitingTimer = null;
+
+function tlpCanTravelTogether(body) {
+    if (!body || !TLP_TOGETHER[body.action]) return false;
+    if (body.action === 'db' && body.op && body.op !== 'select') return false; // writes go on their own
+    if (body.secret) return false;
+    return true;
+}
+
+async function tlpSendTogether() {
+    tlpWaitingTimer = null;
+    const group = tlpWaiting.splice(0, 12);
+    if (tlpWaiting.length && !tlpWaitingTimer) tlpWaitingTimer = setTimeout(tlpSendTogether, 0);
+    if (!group.length) return;
+    if (group.length === 1) { group[0].done(await tlpApiAlone(group[0].body)); return; }
+    const r = await tlpApiAlone({ action: 'batch', calls: group.map(g => g.body) });
+    if (r.error || !Array.isArray(r.data) || r.data.length !== group.length) {
+        // Older backend, or something went wrong: ask for them one by one instead.
+        await Promise.all(group.map(async g => g.done(await tlpApiAlone(g.body))));
+        return;
+    }
+    group.forEach((g, i) => {
+        const one = r.data[i] || {};
+        g.done({ data: one.data ?? null, error: one.error || null });
+    });
+}
+
+let tlpApiAlone = null;
+(function tlpInstallTogether() {
+    if (typeof tlpApi !== 'function') { setTimeout(tlpInstallTogether, 300); return; }
+    if (tlpApiAlone) return;
+    tlpApiAlone = tlpApi;
+    tlpApi = function (body) {
+        if (!tlpCanTravelTogether(body)) return tlpApiAlone(body);
+        return new Promise(done => {
+            tlpWaiting.push({ body: body, done: done });
+            if (!tlpWaitingTimer) tlpWaitingTimer = setTimeout(tlpSendTogether, 12);
+        });
+    };
 })();
 
 // ---------- Price Book card (buying rates → Quote at / Lowest) ----------
