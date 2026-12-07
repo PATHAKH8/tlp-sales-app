@@ -49,7 +49,7 @@ const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn'
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
   // the tie to the Quote Maker catalog. catalogKey is "category|name" in lower case, the same key the price list uses.
-  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory'];
+  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory','videos'];
 const LOC_COLS = ['id','name','kind','city','createdAt'];
 const LOG_COLS = ['at','by','action','itemId','itemName','qty','from','to','note','fromName','toName'];
 const CATS = ["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -173,6 +173,10 @@ function handle_(p, isPost) {
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
     if (viewer) return out_({ ok: false, error: 'Your account is view-only' });
+    if (a === 'vidStart' || a === 'vidPart') {   // video pieces go straight to Drive; no lock needed
+      if (!admin && !(me.perms && (me.perms.add || me.perms.edit))) throw new Error('Your admin has not allowed you to add stock details');
+      return out_({ ok: true, res: a === 'vidStart' ? vidStart_(p, me, wbr) : vidPart_(p) });
+    }
     if (a === 'vision') return out_({ ok: true, result: vision_(String(p.prompt || ''), p.images || []) });
     if (a === 'json') return out_({ ok: true, result: jsonText_(String(p.prompt || '')) });
     if (a === 'transcribe') return out_({ ok: true, text: transcribe_(String(p.audio || '')) });
@@ -209,6 +213,9 @@ function handle_(p, isPost) {
         case 'matchItem': res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by, me); break;
         case 'unmatchItem': res = matchItem_(p.id, '', '', by, me); break;
         case 'saveVariant': if (!canConfirmAny_(me)) throw new Error('Only an admin or a branch in-charge adds a variant'); res = saveVariant_(p.variant || {}, by); break;
+        case 'vidDone': res = vidDone_(p, by); break;
+        case 'addVideo': res = addVideo_(String(p.id || ''), { u: String(p.url || ''), n: String(p.name || '') }, by); break;
+        case 'removeVideo': res = removeVideo_(String(p.id || ''), +p.ix || 0, by); break;
         case 'mergeItems': res = mergeItems_(p.keepId, p.dropId, by, me); break;
         case 'saveCat': res = saveCat_(p.cat || {}, by, admin); break;
         case 'deleteCat': if (!admin) throw new Error('Admins only'); res = deleteCat_(String(p.id || ''), by); break;
@@ -276,7 +283,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm', vidDone: 'add', addVideo: 'add', removeVideo: 'edit' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -308,7 +315,7 @@ function toItem_(r) {
     createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0,
     catalogKey: String(r.catalogKey || ''), catalogName: String(r.catalogName || ''),
     matchStatus: String(r.matchStatus || '') || (r.catalogKey ? 'ok' : 'check'),
-    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || '') };
+    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || ''), videos: vids_(r.videos) };
 }
 function locs_() { return rows_(SH_LOC, LOC_COLS).map(r => ({ id: String(r.id), name: r.name, kind: r.kind || 'showroom', city: r.city })); }
 function locName_(id) { const l = locs_().find(x => x.id === id); return l ? l.name : ''; }
@@ -318,7 +325,7 @@ function writeItem_(rowNum, it) {
   const specs = (it.specs || []).filter(s => s && (s.label || s.value));
   const rec = Object.assign({}, it, {
     specsJson: JSON.stringify(specs), specsText: specs.map(s => s.label + ': ' + s.value).join('; '),
-    locationName: locName_(it.locationId), photos: (it.photos || []).join(' ')
+    locationName: locName_(it.locationId), photos: (it.photos || []).join(' '), videos: (it.videos || []).length ? JSON.stringify(it.videos) : ''
   });
   const row = ITEM_COLS.map(c => rec[c] === undefined || rec[c] === null ? '' : rec[c]);
   if (rowNum) sh.getRange(rowNum, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
@@ -372,7 +379,7 @@ function guardBranch_(a, p, br) {
   const no = () => { throw new Error('You can only change stock at your own branch'); };
   if (a === 'addItem') { p.item = p.item || {}; p.item.locationId = br; return; }
   if (a === 'savePurchase' || a === 'saveSale') { p.rec = p.rec || {}; p.rec.locationId = br; return; }
-  if (['adjust','updateItem','move','sell','reserve','addPhotos','fillSpecs'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
+  if (['adjust','updateItem','move','sell','reserve','addPhotos','fillSpecs','vidDone','addVideo','removeVideo'].indexOf(a) >= 0) { if (String(toItem_(findItem_(p.id)).locationId) !== br) no(); }
 }
 function groupOf_(i) { return i.group || [i.type, i.size].filter(Boolean).join(' · ') || i.name || 'Ungrouped'; }
 function isLive_(i) { return i.status !== 'Sold' && (+i.qty || 0) > 0; }
@@ -386,7 +393,7 @@ function savePhotos_(arr, label, inv) {
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (label || 'machine').replace(/[^\w\- ]/g, '').slice(0, 40) + '_' + Date.now() + '_' + ix + '.jpg');
     const file = f.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    urls.push('https://lh3.googleusercontent.com/d/' + file.getId() + '=' + (inv ? 'w1600' : 'w800'));   // public image address: loads on any phone
+    urls.push('https://lh3.googleusercontent.com/d/' + file.getId() + '=w1600');   // public image address: loads on any phone
   });
   return urls;
 }
@@ -1507,4 +1514,60 @@ function aiCompare_(itemId, key, me) {
   return { verdict: String(o.verdict || 'unsure'), confidence: Math.max(0, Math.min(100, +o.confidence || 0)), why: String(o.why || '').slice(0, 300),
     differences: (o.differences || []).slice(0, 6).map(x => String(x).slice(0, 140)), variant: o.variant && o.variant.label ? { label: String(o.variant.label).slice(0, 40), value: String(o.variant.value || '').slice(0, 60) } : null,
     pics: { mine: mine.length, theirs: theirs.length } };
+}
+
+/* ================= MACHINE VIDEOS =================
+   Short clips are uploaded in 4 MB pieces straight into a Drive file (Drive's resumable upload), so neither
+   the phone nor this script holds the whole video at once. YouTube / Drive links can be added instead. */
+function vids_(v) { try { const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a.slice(0, 6) : []; } catch (e) { return []; } }
+const VID_MAX = 80 * 1024 * 1024;
+function vidStart_(p, me, wbr) {
+  const it = toItem_(findItem_(String(p.id || '')));
+  if (wbr && String(it.locationId) !== wbr) throw new Error('You can only change stock at your own branch');
+  if (it.videos.length >= 6) throw new Error('This machine already has 6 videos — remove one first');
+  const size = +p.size || 0; if (!size || size > VID_MAX) throw new Error('Video too large (max 80 MB). Record a shorter clip or paste a YouTube / Drive link.');
+  const mime = /^video\/[\w.+-]+$/.test(String(p.mime || '')) ? String(p.mime) : 'video/mp4';
+  const ext = /webm/.test(mime) ? 'webm' : /quicktime/.test(mime) ? 'mov' : 'mp4';
+  const name = (String(it.name || 'machine').replace(/[^\w\- ]/g, '').slice(0, 40) || 'machine') + '_' + Date.now() + '.' + ext;
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) },
+    payload: JSON.stringify({ name: name, parents: [folder_('VIDEO_FOLDER', 'TL Pathak Stock Videos').getId()] }) });
+  const loc = r.getHeaders().Location || r.getHeaders().location;
+  if (r.getResponseCode() !== 200 || !loc) throw new Error('Drive did not accept the upload (' + r.getResponseCode() + ')');
+  const upId = 'vu' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  CacheService.getScriptCache().put(upId, JSON.stringify({ loc: loc, size: size, mime: mime, itemId: it.id, name: String(p.name || '') }), 21600);
+  return { upId: upId, chunk: 4 * 1024 * 1024 };
+}
+function vidPart_(p) {
+  const st = JSON.parse(CacheService.getScriptCache().get(String(p.upId || '')) || 'null'); if (!st) throw new Error('Upload expired — start again');
+  const bytes = Utilities.base64Decode(String(p.data || '')), start = +p.start || 0, end = start + bytes.length - 1;
+  const r = UrlFetchApp.fetch(st.loc, { method: 'put', payload: bytes, muteHttpExceptions: true, contentType: st.mime,
+    headers: { 'Content-Range': 'bytes ' + start + '-' + end + '/' + st.size } });
+  const code = r.getResponseCode();
+  if (code === 308) return { next: end + 1 };
+  if (code === 200 || code === 201) { const f = JSON.parse(r.getContentText()); st.fileId = f.id; CacheService.getScriptCache().put(String(p.upId), JSON.stringify(st), 21600); return { done: true, fileId: f.id }; }
+  throw new Error('Video piece was not accepted (' + code + ') — try again');
+}
+function vidDone_(p, by) {
+  const st = JSON.parse(CacheService.getScriptCache().get(String(p.upId || '')) || 'null');
+  if (!st || !st.fileId) throw new Error('Upload not finished — try again');
+  try { DriveApp.getFileById(st.fileId).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return addVideo_(st.itemId, { u: 'https://drive.google.com/file/d/' + st.fileId + '/view', n: st.name || 'Video', k: 'drive' }, by);
+}
+function addVideo_(id, v, by) {
+  const u = String(v.u || '').trim();
+  if (!/^https:\/\/(www\.)?(youtube\.com|youtu\.be|m\.youtube\.com|drive\.google\.com)\//.test(u)) throw new Error('Paste a YouTube or Google Drive link');
+  const r = findItem_(id), it = toItem_(r);
+  if (it.videos.length >= 6) throw new Error('This machine already has 6 videos — remove one first');
+  it.videos.push({ u: u.slice(0, 300), n: String(v.n || '').slice(0, 60), k: /drive\.google/.test(u) ? 'drive' : 'yt', by: by, at: Date.now() });
+  it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  log_({ by: by, action: 'edit', itemId: it.id, itemName: it.name, from: it.locationId, note: 'Video added' });
+  return { videos: it.videos.length };
+}
+function removeVideo_(id, ix, by) {
+  const r = findItem_(id), it = toItem_(r); if (!it.videos[ix]) return {};
+  it.videos.splice(ix, 1); it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  log_({ by: by, action: 'edit', itemId: it.id, itemName: it.name, from: it.locationId, note: 'Video removed' });
+  return { videos: it.videos.length };
 }
