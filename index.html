@@ -4091,19 +4091,25 @@
             const mergedUploads = [];
             const errors = [];
 
+            // The sheets used to be fetched one after another, so eight sheets meant
+            // eight waits in a row. They are fetched together now and the results are
+            // still merged in the original order.
+            const sheetResults = await Promise.all(activeSheets.map(async (sheet) => {
+                try {
+                    if (typeof fetchProductsFromGoogleSheet === 'function') return { ok: await fetchProductsFromGoogleSheet(sheet.url, sheet.category || sheet.name || '') };
+                    if (typeof loadGoogleSheetProducts === 'function') return { ok: await loadGoogleSheetProducts(sheet.url, sheet.category || sheet.name || '') };
+                    if (typeof syncSingleGoogleSheet === 'function') return { ok: await syncSingleGoogleSheet(sheet) };
+                    return { ok: null };
+                } catch (err) { return { err: err }; }
+            }));
+
             for (let i = 0; i < activeSheets.length; i++) {
                 const sheet = activeSheets[i];
                 try {
-                    let result = null;
+                    if (sheetResults[i].err) throw sheetResults[i].err;
+                    let result = sheetResults[i].ok;
 
-                    // Prefer the app's existing per-sheet loader when available.
-                    if (typeof fetchProductsFromGoogleSheet === 'function') {
-                        result = await fetchProductsFromGoogleSheet(sheet.url, sheet.category || sheet.name || '');
-                    } else if (typeof loadGoogleSheetProducts === 'function') {
-                        result = await loadGoogleSheetProducts(sheet.url, sheet.category || sheet.name || '');
-                    } else if (typeof syncSingleGoogleSheet === 'function') {
-                        result = await syncSingleGoogleSheet(sheet);
-                    }
+
 
                     const rows = Array.isArray(result)
                         ? result
@@ -10352,6 +10358,107 @@ async function qpPreview() {
 }
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal') && /^qp-(qty|rate|extras)$/.test(e.target.id || '')) qpUpdateTotals(); });
 
+
+/* ===================== OPENING QUICKLY =====================
+   Every list the app shows — prices, clients, companies, the team, quotations —
+   is one call to Apps Script, and one call takes about 1.8 seconds. Nothing was
+   kept between visits, so opening the app meant waiting for all of them again.
+
+   Now the last answer is remembered. The screen is drawn from it straight away
+   and the real call still goes out behind it; if anything has changed the screen
+   updates itself a second later. Nothing is ever only from the cache. */
+
+const TLP_KEEP_FOR = { prices: 30, clients: 120, companies: 360, teamlist: 360, quotes: 10 }; // minutes
+const TLP_KEEP_MAX = 900000; // ~900 KB, well under what a browser will hold
+
+function tlpKeepKey(name) {
+    const who = (typeof currentUser === 'object' && currentUser && currentUser.id) || 'anon';
+    return 'tlp_keep_' + name + '_' + who;
+}
+function tlpKeepGet(name) {
+    try {
+        const raw = localStorage.getItem(tlpKeepKey(name));
+        if (!raw) return null;
+        const box = JSON.parse(raw);
+        const mins = TLP_KEEP_FOR[name] || 30;
+        if (!box || !box.at || (Date.now() - box.at) > mins * 60000) return null;
+        return box.data;
+    } catch (e) { return null; }
+}
+function tlpKeepSet(name, data) {
+    try {
+        const s = JSON.stringify({ at: Date.now(), data: data });
+        if (s.length > TLP_KEEP_MAX) return;
+        localStorage.setItem(tlpKeepKey(name), s);
+    } catch (e) {
+        // Out of room: drop our own older entries rather than anyone else's.
+        try {
+            Object.keys(localStorage).filter(k => k.indexOf('tlp_keep_') === 0).forEach(k => localStorage.removeItem(k));
+        } catch (e2) {}
+    }
+}
+function tlpKeepClear() {
+    try { Object.keys(localStorage).filter(k => k.indexOf('tlp_keep_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+}
+const tlpSame = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } };
+
+// Wrap a loader so it paints from what we already have, then catches up.
+// read()  — hands back whatever the loader stored, so we can tell if it changed
+// write() — puts the remembered copy back where the loader would have put it
+// draw()  — redraws that screen, only when the fresh answer differs
+function tlpOpenFast(name, loaderName, read, write, draw) {
+    const original = window[loaderName];
+    if (typeof original !== 'function') return;
+    window[loaderName] = async function () {
+        const args = arguments;
+        const kept = tlpKeepGet(name);
+        if (kept && !tlpSame(read(), kept)) { try { write(kept); } catch (e) {} }
+        const before = read();
+        const out = await original.apply(this, args);
+        const after = read();
+        if (!tlpSame(before, after)) {
+            tlpKeepSet(name, after);
+            if (kept && draw) { try { draw(); } catch (e) {} }
+        } else if (!kept) {
+            tlpKeepSet(name, after);
+        }
+        return out;
+    };
+}
+
+(function tlpInstallFastOpen() {
+    const ready = () => typeof tlpLoadPrices === 'function';
+    if (!ready()) { setTimeout(tlpInstallFastOpen, 400); return; }
+
+    tlpOpenFast('prices', 'tlpLoadPrices',
+        () => (typeof tlpPriceRows !== 'undefined' ? tlpPriceRows : null),
+        d => { tlpPriceRows = d; },
+        () => { if (document.getElementById('price-screen') && typeof tlpRenderPrices === 'function') tlpRenderPrices(); });
+
+    tlpOpenFast('clients', 'tlpLoadClients',
+        () => (typeof tlpClients !== 'undefined' ? tlpClients : null),
+        d => { tlpClients = d; },
+        () => { if (typeof tlpFillClientList === 'function') tlpFillClientList(); });
+
+    tlpOpenFast('companies', 'tlpLoadCompanies',
+        () => (typeof qpCompanies !== 'undefined' ? qpCompanies : null),
+        d => { qpCompanies = d; }, null);
+
+    tlpOpenFast('teamlist', 'tlpLoadTeamList',
+        () => (typeof tlpTeamList !== 'undefined' ? tlpTeamList : null),
+        d => { tlpTeamList = d; }, null);
+
+    tlpOpenFast('quotes', 'tlpLoadQuotes',
+        () => (typeof tlpQuotes !== 'undefined' ? tlpQuotes : null),
+        d => { tlpQuotes = d; },
+        () => { if (typeof tlpRenderQuotes === 'function') tlpRenderQuotes(); });
+
+    // Signing out belongs to whoever signed in: leave nothing of theirs behind.
+    if (typeof handleLogout === 'function') {
+        const outBefore = handleLogout;
+        handleLogout = async function () { tlpKeepClear(); return outBefore.apply(this, arguments); };
+    }
+})();
 
 // ---------- Price Book card (buying rates → Quote at / Lowest) ----------
 // Read from the stock app's Price Book. The server sends buying rates only to admins and
