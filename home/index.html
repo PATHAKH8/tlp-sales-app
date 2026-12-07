@@ -142,7 +142,7 @@ const BUILTIN = [
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
 ];
 function defaultHome() {
-  return { v: 1, off: {}, urls: {}, cards: true, hidden: {}, lock: {}, custom: [
+  return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [
     { id: 'reviews', name: 'Reviews Centre', desc: 'Google, IndiaMART, YouTube', url: '', color: '#A16207', icon: 'star', adminOnly: true },
     { id: 'market', name: 'Market Intel', desc: 'Demand by region', url: '', color: '#0369A1', icon: 'chart', adminOnly: true },
     { id: 'gbp', name: 'Google Business', desc: 'Listings and posts', url: '', color: '#15803D', icon: 'pin', adminOnly: true },
@@ -154,7 +154,7 @@ function readHome(raw) {
   const d = defaultHome(); let p = null;
   try { p = typeof raw === 'string' && raw ? JSON.parse(raw) : null; } catch (e) {}
   if (!p || typeof p !== 'object') return d;
-  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [], hidden: {}, lock: {} };
+  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, hubOpen: p.hubOpen === true, hubUsers: (Array.isArray(p.hubUsers) ? p.hubUsers : []).map(String).slice(0, 200), custom: [], hidden: {}, lock: {} };
   Object.keys(p.off || {}).forEach(k => { if (p.off[k]) h.off[String(k)] = true; });
   Object.keys(p.urls || {}).forEach(k => { if (okUrl(p.urls[k])) h.urls[String(k)] = String(p.urls[k]).trim(); });
   (Array.isArray(p.custom) ? p.custom : d.custom).slice(0, 40).forEach((c, n) => {
@@ -205,8 +205,8 @@ function allApps(home) {
   return BUILTIN.map(a => Object.assign({}, a, a.needsUrl ? { url: home.urls[a.id] || '' } : {})).concat(home.custom.map(c => Object.assign({ ext: true, custom: true }, c)));
 }
 function myApps() {
-  const admin = isAdmin(S.me);
-  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)) && (admin || !a.custom || (S.home.hidden[a.id] || []).indexOf(String(S.me.id)) === -1));
+  const admin = isAdmin(S.me), hub = S.home.hubOpen && S.home.hubUsers.indexOf(String(S.me.id)) !== -1;
+  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly || (a.id === 'leadhub' && hub)) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)) && (admin || !a.custom || (S.home.hidden[a.id] || []).indexOf(String(S.me.id)) === -1));
 }
 
 /* ---------- start ---------- */
@@ -318,12 +318,12 @@ function settingsBody() {
         <div class="nm"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>
         ${fixed ? `<span class="in url" style="display:flex;align-items:center;background:#F6F8FB;color:var(--mute)">Built in</span>` : `<input class="in url" type="url" inputmode="url" aria-label="Link for ${esc(a.name)}" placeholder="https://… paste the app's link" data-url="${esc(a.id)}" value="${esc(a.url)}">`}
         ${a.custom ? `<label class="chk"><input type="checkbox" data-adm="${esc(a.id)}"${a.adminOnly ? ' checked' : ''}>Admin only</label>` : ''}
-        ${a.id === 'leadhub' ? `<label class="chk" title="Lead Hub only accepts an admin login"><input type="checkbox" checked disabled>Admin only</label>` : ''}
+        ${a.id === 'leadhub' ? `<label class="chk"><input type="checkbox" data-hub="1"${d.hubOpen ? '' : ' checked'}>Admin only</label>` : ''}
         ${LOCK_REMOVES[a.id] ? `<label class="chk"><input type="checkbox" data-lock="${esc(a.id)}"${S.home.lock[a.id] || (a.id === 'prices' && S.home.lock.stock) ? ' checked' : ''}${a.id === 'prices' && S.home.lock.stock ? ' disabled' : ''}>Admin only</label>` : ''}
         <label class="chk"><input type="checkbox" data-on="${esc(a.id)}"${d.off[a.id] ? '' : ' checked'}>On home</label>
         ${a.custom ? `<button class="btn sm" data-act="rmapp" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>` : ''}</div>`;
     }).join('');
-    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access. “Admin only” on Sales, Stock or Price List locks that app for the whole team straight away and remembers who had it, so unticking gives it back to the same people. Price List runs on the Stock login, so it follows Stock. Lead Hub is always admin only, because the Lead Hub itself accepts only an admin login.</p><div style="margin-top:14px">${rows}</div></div>
+    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done. To choose which person sees which app, go to Users &amp; access. “Admin only” on Sales, Stock or Price List locks that app for the whole team straight away and remembers who had it, so unticking gives it back to the same people. Price List runs on the Stock login, so it follows Stock. Lead Hub is admin only until you untick it and press Save; after that nobody gets it until you tick that person under Users &amp; access. Anyone you tick gets the whole Lead Hub, its settings included.</p><div style="margin-top:14px">${rows}</div></div>
       <div class="panel"><h2 class="sec">Add another app</h2><div class="pad"><div class="form">
         <label>Name<input class="in" id="na" maxlength="30" placeholder="e.g. Service tickets"></label>
         <label>Link<input class="in" id="nu" type="url" inputmode="url" placeholder="https://…"></label>
@@ -356,6 +356,7 @@ function usersBody() {
   const cos = S.companies, list = S.users.slice().sort((a, b) => (a.approved === true) - (b.approved === true) || String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)));
   const box = (u, key, on, off, label) => `<td class="c"><input type="checkbox" data-u="${esc(u.id)}" data-k="${key}" aria-label="${esc(label)}, ${esc(u.full_name || u.email)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}></td>`;
   const extra = S.home.custom.filter(c => c.url && !c.adminOnly && !S.home.off[c.id]);
+  const hubCol = S.home.hubOpen && !S.home.off.leadhub;
   const L = S.home.lock, lk = { sales: !!L.sales, stock: !!L.stock, prices: !!(L.prices || L.stock) }, tag = on => on ? '<small>admin only</small>' : '';
   const rows = list.map(u => {
     const adm = String(u.role || '').toLowerCase() === 'admin', self = String(u.id) === String(S.me.id), wait = u.approved !== true;
@@ -363,12 +364,12 @@ function usersBody() {
       ${box(u, 'approved', !wait, self, 'Active')}
       <td><select class="in" data-u="${esc(u.id)}" data-k="role" aria-label="Role, ${esc(u.full_name || u.email)}"${self ? ' disabled' : ''}><option value="sales"${adm ? '' : ' selected'}>Team member</option><option value="admin"${adm ? ' selected' : ''}>Admin</option></select></td>
       <td><select class="in" data-u="${esc(u.id)}" data-k="company_id" aria-label="Company, ${esc(u.full_name || u.email)}"><option value="">Not set</option>${cos.map(c => `<option value="${esc(c.id)}"${String(c.id) === String(u.company_id) ? ' selected' : ''}>${esc(c.name)}${c.branch ? ' — ' + esc(c.branch) : ''}</option>`).join('')}</select></td>
-      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm || lk.sales, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm || lk.stock, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm || lk.prices, 'Price List')}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
+      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm || lk.sales, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm || lk.stock, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm || lk.prices, 'Price List')}${hubCol ? box(u, 'hub', adm || S.home.hubUsers.indexOf(String(u.id)) !== -1, adm, 'Lead Hub') : ''}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
       ${box(u, 'can_view_cost', adm || u.can_view_cost === true, adm, 'Buying prices')}${box(u, 'can_see_all_quotes', adm || u.can_see_all_quotes === true, adm, 'Sees all quotes and leads')}</tr>`;
   }).join('');
   return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app, and one column for each app on the home screen: tick who sees it. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
-    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th>${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint" style="padding-bottom:16px">Lead Hub is admin-only; the team gets its leads inside Sales. Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
+    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th>${hubCol ? '<th scope="col" class="c">Lead Hub</th>' : ''}${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="padding-bottom:16px">${hubCol ? 'Lead Hub opens only for the people ticked here, and they get all of it, settings included.' : 'Lead Hub is admin-only; the team gets its leads inside Sales.'} Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
     <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
       <label>Full name<input class="in" name="name" required maxlength="60"></label>
       <label>Email<input class="in" name="email" type="email" required></label>
@@ -411,7 +412,7 @@ async function putHome(obj) {
   return r;
 }
 async function saveHome() {
-  S.busy = true; S.draft.lock = clone(S.home.lock); paint();
+  S.busy = true; S.draft.lock = clone(S.home.lock); S.draft.hubUsers = clone(S.home.hubUsers); paint();
   const r = await putHome(S.draft);
   S.busy = false;
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
@@ -423,6 +424,12 @@ async function setUser(id, key, value) {
   if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
   u[key] = value; toast('Saved.'); paint();
   if (key === 'role' || key === 'approved') enforceLocks();
+}
+async function setHub(uid, on) {   // who, besides admins, may open the Lead Hub (the Lead Hub's server reads this list)
+  const next = clone(S.home); next.hubUsers = next.hubUsers.filter(x => x !== String(uid)); if (on) next.hubUsers.push(String(uid));
+  const r = await putHome(next);
+  if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
+  S.home = next; if (S.draft) S.draft.hubUsers = clone(next.hubUsers); toast('Saved.'); paint();
 }
 async function setTile(uid, appId, on) {   // extra apps: who sees the tile (kept with the home-screen choices)
   const apply = h => { let l = (h.hidden[appId] || []).filter(x => x !== String(uid)); if (!on) l.push(String(uid)); if (l.length) h.hidden[appId] = l; else delete h.hidden[appId]; };
@@ -526,6 +533,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.lock) { t.disabled = true; return setLock(t.dataset.lock, t.checked); }
+  if (t.dataset.hub) { S.draft.hubOpen = !t.checked; return paint(); }
   if (t.dataset.on) { if (t.checked) delete S.draft.off[t.dataset.on]; else S.draft.off[t.dataset.on] = true; return paint(); }
   if (t.dataset.adm) { const c = S.draft.custom.find(x => x.id === t.dataset.adm); if (c) c.adminOnly = t.checked; return paint(); }
   if (t.dataset.url) {
@@ -538,6 +546,7 @@ document.addEventListener('change', e => {
     const k = t.dataset.k; t.disabled = true;
     if (k.indexOf('app:') === 0) return setApp(t.dataset.u, k.slice(4), t.checked);
     if (k.indexOf('tile:') === 0) return setTile(t.dataset.u, k.slice(5), t.checked);
+    if (k === 'hub') return setHub(t.dataset.u, t.checked);
     return setUser(t.dataset.u, k, t.type === 'checkbox' ? t.checked : t.value);
   }
 });
