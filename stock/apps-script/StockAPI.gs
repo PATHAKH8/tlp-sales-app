@@ -169,6 +169,14 @@ function handle_(p, isPost) {
       if (a === 'keys') return out_({ ok: true, data: keys_(br) }, cb);
       if (a === 'cats') return out_({ ok: true, data: catsPayload_(me, admin) }, cb);
       if (a === 'demand') return out_({ ok: true, data: demand_() }, cb);
+      if (a === 'mediaData') {   // one photo or video of a machine, so the phone can share the real file on WhatsApp
+        const it = toItem_(findItem_(String(p.id || ''))); if (br && String(it.locationId) !== br && !me.manager) throw new Error('Not at your branch');
+        const u = p.k === 'v' ? ((it.videos[+p.ix || 0] || {}).u || '') : String(it.photos[+p.ix || 0] || '');
+        const fid = (u.match(/(?:\/d\/|[?&]id=)([\w-]{20,})/) || [])[1]; if (!fid) throw new Error('Not a stored file');
+        const f = DriveApp.getFileById(fid); if (f.getSize() > 16 * 1024 * 1024) return out_({ ok: true, data: { tooBig: true } }, cb);
+        const b = f.getBlob();
+        return out_({ ok: true, data: { mime: b.getContentType() || 'application/octet-stream', name: f.getName(), b64: Utilities.base64Encode(b.getBytes()) } }, cb);
+      }
       if (a === 'voiceData') {   // the recording itself, so phones play it without depending on Drive's player
         const it = toItem_(findItem_(String(p.id || ''))); if (br && String(it.locationId) !== br) throw new Error('Not at your branch');
         const v = it.voice[+p.ix || 0]; if (!v) throw new Error('Voice note not found');

@@ -3297,6 +3297,65 @@ const _micDoneM=micDone;micDone=async function(text){const w=MIC.lastWav;MIC.las
 const _uploadVoiceM=uploadVoice;uploadVoice=async function(itemId,blob,text,secs){let b=blob;
   try{if(/wav/.test(blob.type))b=await wavToMp3(blob)}catch(e){b=blob}   // if MP3 fails, the WAV still plays everywhere
   return _uploadVoiceM.call(this,itemId,b,text,secs)};
+
+/* ================= SHARE ON WHATSAPP: pick photos, videos and details ================= */
+const WA_NUM='+91 96819 29247';
+const WS={id:'',sel:{},opt:{},files:{},price:''};
+function waOpts(){let o={};try{o=JSON.parse(lsGet('tlp_wa_opts')||'{}')}catch(e){}return Object.assign({name:true,specs:true,avail:true,price:false,notes:false,contact:true},o)}
+function waCompany(i){const c=(S.companies||[]).find(x=>(x.locs||[]).includes(i.locationId));return c?c.name:'TL Pathak Group'}
+function waMedia(i){const P=(i.photos||[]).filter(okUrl).map((u,ix)=>({k:'p',ix,u,key:'p'+ix})),V=(i.videos||[]).map((v,ix)=>({k:'v',ix,u:v.u,yt:!!ytId(v.u),key:'v'+ix,thumb:vidThumb(v)}));return P.concat(V)}
+function waText(i){const o=WS.opt,L=[];
+  if(o.name)L.push('*'+(i.catalogName||i.name||groupOf(i))+'*');
+  if(o.specs){const sp=(i.specs||[]).filter(s=>s.label&&String(s.value||'').trim());sp.forEach(s=>L.push(s.label+': '+s.value))}
+  if(o.avail&&live(i))L.push('✅ Ready stock at '+locNm(i.locationId)+(q(i)>1?' ('+q(i)+' nos)':''));
+  if(o.price&&canCost()&&num(WS.price))L.push('Price: ₹'+num(WS.price).toLocaleString('en-IN')+' + GST');
+  if(o.notes){const n=[i.notes].concat((i.voice||[]).map(v=>v.en)).filter(x=>String(x||'').trim());if(n.length)L.push('Notes: '+n.join(' '))}
+  const links=waMedia(i).filter(m=>WS.sel[m.key]&&(m.yt||WS.files[m.key]==='link'||!navigator.canShare)).map(m=>(m.k==='v'?'▶ Video: ':'📷 Photo: ')+(m.k==='p'?fullUrl(m.u):m.u));
+  if(links.length)L.push('',...links);
+  if(o.contact)L.push('','— '+waCompany(i)+' · '+WA_NUM+(CFG.user&&CFG.user.name?' · '+CFG.user.name:''));
+  return L.join('\n')}
+async function waPrep(i){for(const m of waMedia(i)){if(!WS.sel[m.key]||m.yt||WS.files[m.key])continue;WS.files[m.key]='…';waDraw();
+    try{const j=await SB.get({action:'mediaData',id:i.id,k:m.k,ix:m.ix});const d=j.data||{};
+      if(d.tooBig){WS.files[m.key]='link'}else{const bin=atob(d.b64||''),a=new Uint8Array(bin.length);for(let x=0;x<bin.length;x++)a[x]=bin.charCodeAt(x);
+        const ext=(d.name||'').split('.').pop()||(m.k==='v'?'mp4':'jpg');WS.files[m.key]=new File([a],(i.name||'machine').replace(/[^\w\- ]/g,'').slice(0,30)+'-'+(m.k==='v'?'video':'photo')+(m.ix+1)+'.'+ext,{type:d.mime})}}
+    catch(e){WS.files[m.key]='link'}
+    if(WS.id===i.id)waDraw()}}
+function openWaShare(id){const i=S.items.find(x=>x.id===id);if(!i)return;Object.assign(WS,{id,sel:{},opt:waOpts(),files:{},price:''});
+  waMedia(i).forEach(m=>WS.sel[m.key]=true);const sp=(CATM.products||[]).find(x=>x.key===i.catalogKey);if(sp&&sp.price)WS.price=String(sp.price);
+  openSheet('<div id="waRoot"></div>');waDraw();if(navigator.canShare)waPrep(i)}
+function waDraw(){const root=$('#waRoot');if(!root)return;const i=S.items.find(x=>x.id===WS.id);if(!i)return;const M=waMedia(i),o=WS.opt;
+  const picked=M.filter(m=>WS.sel[m.key]),files=picked.filter(m=>WS.files[m.key] instanceof File),waiting=picked.filter(m=>WS.files[m.key]==='…'||(!m.yt&&navigator.canShare&&!WS.files[m.key]));
+  const row=(k,label,extra)=>`<label class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><input type="checkbox" data-wao="${k}" ${o[k]?'checked':''} style="width:19px;height:19px">${label}<span class="muted" style="margin-left:auto;font-size:12.5px">${extra||''}</span></label>`;
+  const nSpec=(i.specs||[]).filter(s=>s.label&&s.value).length,hasNotes=!!(String(i.notes||'').trim()||(i.voice||[]).length);
+  root.innerHTML=`<div class="sh-t">Share on WhatsApp</div><div class="sh-s">Tick what the customer should get</div>
+   ${M.length?`<div class="h" style="margin-top:10px">Photos &amp; videos · ${picked.length} of ${M.length} picked</div><div style="display:flex;gap:7px;flex-wrap:wrap">${M.map(m=>{const on=WS.sel[m.key],st=WS.files[m.key];const img=m.k==='p'?fixImg(m.u,200):m.thumb;
+     return `<button data-wam="${m.key}" style="width:70px;height:58px;border-radius:10px;position:relative;background:#cfd8e3 center/cover;${img?`background-image:url('${esc(img)}')`:''};outline:${on?'3px solid #1FA855':'1px solid var(--line)'};opacity:${on?1:.55}">${m.k==='v'?'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;text-shadow:0 1px 3px #000">▶</span>':''}<span style="position:absolute;right:3px;top:3px;width:19px;height:19px;border-radius:50%;background:${on?'#1FA855':'#fff'};border:1.5px solid ${on?'#1FA855':'#aab'};color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center">${on?'✓':''}</span>${on&&st==='…'?'<span style="position:absolute;left:3px;bottom:3px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 4px">…</span>':''}${on&&(st==='link'||m.yt)?'<span style="position:absolute;left:3px;bottom:3px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 4px">link</span>':''}</button>`}).join('')}</div>`:'<div class="muted" style="margin-top:8px;font-size:13px">No photos or videos on this machine yet.</div>'}
+   <div class="h" style="margin-top:12px">Details</div>
+   ${row('name','Machine name')}${row('specs','Specifications',nSpec?nSpec+' line'+(nSpec>1?'s':''):'none yet')}${row('avail','Available now · '+esc(locNm(i.locationId)),live(i)?'':'not in stock')}
+   ${canCost()?row('price','Price')+(o.price?`<div class="row" style="gap:8px;margin:6px 0 4px"><span>₹</span><input class="inp" id="waPrice" inputmode="decimal" value="${esc(WS.price)}" placeholder="Selling price" style="flex:1"><span class="muted">+ GST</span></div>`:''):''}
+   ${hasNotes?row('notes','Notes'+((i.voice||[]).length?' (incl. voice notes)':'')):''}${row('contact','Our contact &amp; company name',esc(waCompany(i)))}
+   <div class="h" style="margin-top:12px">Message preview</div><div id="waPrev" style="background:#f1f4f8;border-radius:10px;padding:10px 11px;font-size:13px;line-height:1.45;white-space:pre-wrap;max-height:180px;overflow:auto">${esc(waText(i))}</div>
+   <div class="row" style="gap:8px;margin-top:12px"><button class="btn soft" id="waCopy" style="flex:1">Copy text</button><button class="btn" id="waGo" style="flex:2;background:#1FA855" ${waiting.length?'disabled':''}>${waiting.length?'Preparing '+waiting.length+' file'+(waiting.length>1?'s':'')+'…':'💬 Send'+(files.length?' '+files.length+' file'+(files.length>1?'s':'')+' +':'')+' text'}</button></div>
+   ${!navigator.canShare?'<div class="muted" style="font-size:12px;margin-top:6px">On this device photos and videos go as links in the message.</div>':''}
+   <button class="btn ghost block" style="margin-top:8px" onclick="closeSheet()">Close</button>`;
+  const pr=$('#waPrice');if(pr)pr.oninput=()=>{WS.price=pr.value;$('#waPrev').textContent=waText(i)}}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.wao||!$('#waRoot'))return;WS.opt[t.dataset.wao]=t.checked;try{lsSet('tlp_wa_opts',JSON.stringify(Object.assign({},WS.opt,{price:false})))}catch(x){}waDraw()});
+document.addEventListener('click',async e=>{const b=e.target.closest('#waRoot button, [data-wash]');if(!b)return;
+  if(b.dataset.wash){e.preventDefault();openWaShare(b.dataset.wash);return}
+  const i=S.items.find(x=>x.id===WS.id);if(!i)return;
+  if(b.dataset.wam){WS.sel[b.dataset.wam]=!WS.sel[b.dataset.wam];waDraw();if(navigator.canShare)waPrep(i);return}
+  if(b.id==='waCopy'){copyText(waText(i),'Copied — paste it in WhatsApp');return}
+  if(b.id==='waGo'){const text=waText(i);const files=waMedia(i).filter(m=>WS.sel[m.key]&&WS.files[m.key] instanceof File).map(m=>WS.files[m.key]);
+    if(files.length&&navigator.canShare&&navigator.canShare({files})){
+      try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(x){}
+      try{await navigator.share({files,text});toast('Shared ✓ — if WhatsApp did not add the text, paste it (it is copied)')}catch(x){if(x&&x.name!=='AbortError')location.href='https://wa.me/?text='+encodeURIComponent(text)}
+      return}
+    window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')}});
+/* the machine page's old "WhatsApp specs" link opens this instead */
+const _postWa=catsPostRender;catsPostRender=function(){_postWa();
+  document.querySelectorAll('#view a[href^="https://wa.me/?text"], #sheetCard a[href^="https://wa.me/?text"]').forEach(a=>{if(a.closest('#waRoot'))return;const id=ui.view==='item'?ui.itemId:(typeof sheetItem!=='undefined'?sheetItem:'');if(!id)return;const it=S.items.find(x=>x.id===id);if(!it||a.getAttribute('href')!==waLink(it))return;
+    const b=document.createElement('button');b.className=a.className||'btn ghost';b.dataset.wash=id;b.style.cssText=a.style.cssText;b.style.background='#1FA855';b.style.color='#fff';b.innerHTML='💬 Share on WhatsApp';a.replaceWith(b)})};
+const _openSheetWa=openSheet;openSheet=function(){_openSheetWa.apply(this,arguments);try{catsPostRender()}catch(e){}};
 </script>
 </body>
 
