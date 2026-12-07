@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TL Pathak Group — Apps</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../stock/icon-180.png">
+<link rel="apple-touch-icon" href="../stock/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1B8ACE;--blue-d:#136FA8;--blue-dd:#0E5683;--red:#D21502;--ink:#1F2937;--mute:#5B6472;--line:#D8DFE9;--line2:#C5CEDB;--bg:#EEF2F7;--band:#E3E9F1}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+#app{flex:1;display:flex;flex-direction:column}
+a{color:var(--blue-d)}a:hover{color:var(--blue-dd)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 28px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.top .logo{display:flex;align-items:center;min-height:44px}
+.top .logo img{height:54px;width:auto;display:block}
+.search{flex:1 1 240px;max-width:520px;margin:0 auto;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:22px;background:#F6F8FB}
+.who{display:flex;align-items:center;gap:10px;margin-left:auto}
+.av{width:42px;height:42px;border-radius:50%;background:var(--blue-d);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.who small{display:block;font-size:12px;color:var(--mute)}
+.who b{font-size:14px;font-weight:600;display:block}
+.btn{min-height:44px;padding:0 18px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-weight:600;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--blue-d);color:var(--ink)}
+.btn.pri{background:var(--blue-d);border-color:var(--blue-d);color:#fff}.btn.pri:hover{background:var(--blue-dd);color:#fff}
+.btn.sm{min-height:40px;padding:0 12px;font-size:13.5px}
+.btn[disabled]{opacity:.55;cursor:default}
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:34px 24px 36px;display:flex;flex-direction:column;gap:28px}
+h1{margin:0;font-size:26px;font-weight:700}
+.sub{margin:6px 0 0;color:var(--mute)}
+.lbl{margin:6px 0 0;font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);text-align:left;cursor:pointer}
+.card:hover{border-color:var(--blue-d);color:var(--ink)}
+.card b{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.card span{font-size:15.5px;font-weight:600;line-height:1.35}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:34px 16px}
+.t{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:600;text-align:center;background:none;border:0;padding:0;cursor:pointer}
+.t:hover{color:var(--blue-d)}
+.t small{font-size:12.5px;font-weight:400;color:var(--mute);line-height:1.3}
+.i{position:relative;width:96px;height:96px;margin-bottom:8px;border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(15,23,42,.18);flex:none}
+.i svg,.mi svg{fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.i svg{width:44px;height:44px}
+.i.ghost{background:transparent;border:2px dashed #8492A6;box-shadow:none}.i.ghost svg{stroke:var(--mute)}
+.dot{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid var(--bg)}
+.mi{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}.mi svg{width:22px;height:22px}
+footer{padding:18px 24px;text-align:center;font-size:13px;color:var(--mute)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.res h3{margin:0;padding:9px 18px;background:var(--band);font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.res .r{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:11px 18px;border-top:1px solid var(--band);text-decoration:none;color:var(--ink)}
+.res a.r:hover{background:#F6F8FB}
+.res .r b{font-weight:600}.res .r span{color:var(--mute);font-size:13.5px}
+.empty{padding:16px 18px;color:var(--mute)}
+/* settings */
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:12px 28px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.bar h1{font-size:22px;margin-right:12px}
+.set{display:flex;flex-wrap:wrap;gap:24px;padding:24px 28px 40px;max-width:1360px;width:100%;margin:0 auto}
+.set nav{flex:1 1 200px;display:flex;flex-direction:column;gap:4px}
+.nav{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14.5px;font-weight:500;border:0;background:none;text-align:left;cursor:pointer}
+.nav:hover{background:#E3E9F1;color:var(--ink)}
+.nav.on{background:var(--blue-d);color:#fff;font-weight:600}
+.set .body{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.sec{margin:0;padding:10px 20px;background:var(--band);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.hint{margin:0;padding:14px 20px 0;font-size:13.5px;color:var(--mute)}
+.pad{padding:18px 20px 22px}
+.row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:14px 20px;border-top:1px solid var(--band)}
+.row .nm{flex:1 1 180px;min-width:0}.row .nm b{display:block;font-weight:600}.row .nm small{color:var(--mute);font-size:13px}
+.in{min-height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:#fff;min-width:0}
+.row .in.url{flex:2 1 240px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue-d);flex:none;margin:0}
+.x{overflow-x:auto}
+table{width:100%;min-width:900px;border-collapse:collapse;font-size:14.5px}
+td select.in{max-width:170px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--band);text-align:left;white-space:nowrap}
+thead th{background:var(--band);font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+tbody th{font-weight:600}tbody th small{display:block;font-weight:400;color:var(--mute);font-size:12.5px}
+.c{text-align:center}
+tr.wait{background:#FFF7ED}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#FDE8D7;color:#8A3B0A;font-size:12px;font-weight:600;margin-left:6px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 16px;align-items:end}
+.form label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:18px 20px 22px}
+.links .card span{font-weight:400;font-size:13.5px;color:var(--mute)}.links .card strong{font-size:15.5px}
+.auth{max-width:420px;width:100%;margin:8vh auto 0;padding:28px;background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:14px}
+.auth img{height:86px;width:auto;align-self:center;margin-bottom:6px}
+.auth label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600}
+.err{padding:10px 12px;border-radius:8px;background:#FDECEA;color:#8C1407;font-size:14px}
+.note{padding:10px 12px;border-radius:8px;background:#EAF4FB;color:#0E4B73;font-size:14px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:11px 18px;border-radius:10px;font-size:14.5px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+.spin{margin:16vh auto;color:var(--mute);text-align:center}
+@media(max-width:560px){.top{padding:10px 16px}.top .logo img{height:44px}.who b,.who small{display:none}main{padding:22px 16px 28px;gap:22px}h1{font-size:22px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 10px}.i{width:76px;height:76px;border-radius:18px}.i svg{width:36px;height:36px}.t{font-size:13px}.t small{display:none}.bar,.set{padding-left:16px;padding-right:16px}.search{order:3;flex-basis:100%;max-width:none}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"><p class="spin">Loading…</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* TL Pathak Group — app home. One sign-in (the sales app's), every app as a tile,
+   and an admin Settings page. It keeps no data of its own: users and access live in the
+   sales app's Users tab, and the home-screen choices in its Company tab (home_json). */
+const TOKEN_KEY = 'tlp_session_token';
+const PARTS = ['finder', 'quotes', 'prices', 'leads', 'clients', 'stock'];   // same list as the sales app
+const SALES_PARTS = ['finder', 'quotes', 'leads', 'clients'];
+const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s);
+const IC = {
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
+  box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  funnel: '<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  chart: '<path d="M3 20h18M6 20V11M12 20V4M18 20v-7"/>',
+  pin: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  play: '<path d="M4 6h16v12H4z"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+};
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.link}</svg>`;
+const COLORS = ['#0369A1', '#15803D', '#A16207', '#BE123C', '#475569', '#6D28D9', '#C2410C', '#0F766E'];
+const BUILTIN = [
+  { id: 'sales', name: 'Sales', desc: 'Quotes and customers', url: '../', color: '#1B8ACE', icon: 'doc', parts: SALES_PARTS },
+  { id: 'stock', name: 'Stock', desc: 'Every showroom, live', url: '../stock/', color: '#0F766E', icon: 'box', parts: ['stock'] },
+  { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '', color: '#C2410C', icon: 'funnel', adminOnly: true, needsUrl: true, ext: true },
+  { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
+];
+function defaultHome() {
+  return { v: 1, off: {}, urls: {}, cards: true, custom: [
+    { id: 'reviews', name: 'Reviews Centre', desc: 'Google, IndiaMART, YouTube', url: '', color: '#A16207', icon: 'star', adminOnly: true },
+    { id: 'market', name: 'Market Intel', desc: 'Demand by region', url: '', color: '#0369A1', icon: 'chart', adminOnly: true },
+    { id: 'gbp', name: 'Google Business', desc: 'Listings and posts', url: '', color: '#15803D', icon: 'pin', adminOnly: true },
+    { id: 'video', name: 'Video Quotes', desc: 'Avatar video quotations', url: '', color: '#BE123C', icon: 'play', adminOnly: true }
+  ] };
+}
+const okUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '').trim());
+function readHome(raw) {
+  const d = defaultHome(); let p = null;
+  try { p = typeof raw === 'string' && raw ? JSON.parse(raw) : null; } catch (e) {}
+  if (!p || typeof p !== 'object') return d;
+  const h = { v: 1, off: {}, urls: {}, cards: p.cards !== false, custom: [] };
+  Object.keys(p.off || {}).forEach(k => { if (p.off[k]) h.off[String(k)] = true; });
+  Object.keys(p.urls || {}).forEach(k => { if (okUrl(p.urls[k])) h.urls[String(k)] = String(p.urls[k]).trim(); });
+  (Array.isArray(p.custom) ? p.custom : d.custom).slice(0, 40).forEach((c, n) => {
+    if (!c || !String(c.name || '').trim()) return;
+    h.custom.push({ id: String(c.id || 'app' + n).replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'app' + n, name: String(c.name).trim().slice(0, 30), desc: String(c.desc || '').slice(0, 60),
+      url: okUrl(c.url) ? String(c.url).trim() : '', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[n % COLORS.length], icon: IC[c.icon] ? c.icon : 'link', adminOnly: !!c.adminOnly });
+  });
+  return h;
+}
+
+const S = { api: '', stockApi: '', me: null, users: [], companies: [], home: defaultHome(), draft: null, quotes: null, clients: null, pool: null, pbPending: null,
+  view: 'load', tab: 'apps', q: '', stockHits: null, stockQ: '', err: '', busy: false, newUser: false };
+
+/* ---------- servers ---------- */
+async function cfg(path) { try { const r = await fetch(path + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) return String((await r.json()).apiUrl || '').trim(); } catch (e) {} return ''; }
+async function api(body) {
+  if (!S.api) return { data: null, error: { message: 'The app is not connected to its server.' } };
+  try {
+    // text/plain keeps this a "simple" request, which Apps Script web apps accept from any site.
+    const r = await fetch(S.api, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, body, { token: ls.get(TOKEN_KEY) })) });
+    const out = await r.json();
+    return { data: out.data === undefined ? null : out.data, error: out.error || null };
+  } catch (e) { return { data: null, error: { message: 'Could not reach the server. Check the internet connection.' } }; }
+}
+async function batch(calls) {
+  const r = await api({ action: 'batch', calls });
+  if (r.error || !Array.isArray(r.data)) return { error: r.error || { message: 'The server did not answer properly.' }, list: [] };
+  return { error: null, list: r.data.map(x => ({ data: x && x.data !== undefined ? x.data : null, error: (x && x.error) || null })) };
+}
+async function stock(action, params) {
+  if (!S.stockApi) throw new Error('no stock server');
+  const session = ls.get('tlp_sess') || ls.get(TOKEN_KEY);
+  const r = await fetch(S.stockApi + '?' + new URLSearchParams(Object.assign({ action, session }, params || {})), { redirect: 'follow' });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Server error'); return j;
+}
+
+/* ---------- who may do what ---------- */
+const isAdmin = u => !!u && String(u.role || '').toLowerCase() === 'admin' && u.approved === true;
+function has(u, part) { if (isAdmin(u)) return true; const a = String(u.access || '').trim(); return !a || a.split(',').map(x => x.trim()).indexOf(part) !== -1; }
+const hasAny = (u, parts) => parts.some(p => has(u, p));
+function allApps(home) {
+  return BUILTIN.map(a => Object.assign({}, a, a.needsUrl ? { url: home.urls[a.id] || '' } : {})).concat(home.custom.map(c => Object.assign({ ext: true, custom: true }, c)));
+}
+function myApps() {
+  const admin = isAdmin(S.me);
+  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)));
+}
+
+/* ---------- start ---------- */
+async function boot() {
+  S.view = 'load'; render();
+  if (!S.api) S.api = await cfg('../config.json');
+  if (!S.api) { S.view = 'fail'; S.err = 'Could not find the server address (config.json). Check the internet connection and reload.'; return render(); }
+  if (!ls.get(TOKEN_KEY)) { S.view = 'login'; return render(); }
+  const b = await batch([{ action: 'me' }, { action: 'db', table: 'profiles', op: 'select' }, { action: 'db', table: 'company_settings', op: 'select', filters: [['id', 1]], single: true }, { action: 'db', table: 'companies', op: 'select' }]);
+  if (b.error) {
+    if (/sign in/i.test(b.error.message || '')) { ls.set(TOKEN_KEY, ''); S.view = 'login'; S.err = 'Please sign in again.'; return render(); }
+    S.view = 'fail'; S.err = b.error.message; return render();
+  }
+  const [me, profs, hs, cos] = b.list;
+  if (me.error || !me.data || !me.data.user) { ls.set(TOKEN_KEY, ''); S.view = 'login'; S.err = 'Please sign in again.'; return render(); }
+  S.users = Array.isArray(profs.data) ? profs.data : [];
+  S.me = S.users.find(u => String(u.id) === String(me.data.user.id)) || null;
+  if (!S.me) { S.view = 'fail'; S.err = 'Your profile was not found. Ask the administrator.'; return render(); }
+  if (S.me.approved !== true) { S.view = 'wait'; return render(); }
+  S.home = readHome(hs.data && hs.data.home_json);
+  S.companies = Array.isArray(cos.data) ? cos.data : [];
+  route(); render(); later();
+}
+async function later() {
+  const admin = isAdmin(S.me);
+  if (hasAny(S.me, ['quotes', 'clients'])) batch([{ action: 'db', table: 'quotes', op: 'select' }, { action: 'db', table: 'clients', op: 'select' }]).then(b => {
+    if (b.error) return; S.quotes = Array.isArray(b.list[0].data) ? b.list[0].data : []; S.clients = Array.isArray(b.list[1].data) ? b.list[1].data : []; paint();
+  });
+  if (has(S.me, 'stock')) { if (!S.stockApi) S.stockApi = await cfg('../stock/config.json'); if (admin && S.stockApi) stock('pbBoot').then(j => { S.pbPending = +(j.data && j.data.pending) || 0; paint(); }).catch(() => {}); }
+  if (has(S.me, 'leads') && (admin || S.me.can_see_all_quotes === true)) api({ action: 'hub', op: 'salesLeads', scope: 'all', days: 120 }).then(r => {
+    if (r.error || !r.data || !Array.isArray(r.data.leads)) return; S.pool = r.data.leads.filter(l => !l.owner).length; paint();
+  });
+}
+function route() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if (h[0] === 'settings' && isAdmin(S.me)) { S.view = 'settings'; S.tab = ['apps', 'users', 'companies', 'home', 'more'].indexOf(h[1]) >= 0 ? h[1] : 'apps'; if (!S.draft) S.draft = JSON.parse(JSON.stringify(S.home)); }
+  else { S.view = 'home'; }
+}
+window.addEventListener('hashchange', () => { if (S.me && S.me.approved === true) { route(); render(); window.scrollTo(0, 0); } });
+
+/* ---------- numbers for the "waiting for you" cards ---------- */
+function today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function waiting() {
+  const admin = isAdmin(S.me), t = today(), out = [];
+  if (admin) { const n = S.users.filter(u => u.approved !== true).length; if (n) out.push({ app: 'settings', label: 'Users', color: '#475569', text: n + (n === 1 ? ' person waiting' : ' people waiting') + ' for approval', href: '#/settings/users' }); }
+  if (S.pbPending) out.push({ app: 'prices', label: 'Price List', color: '#6D28D9', text: S.pbPending + (S.pbPending === 1 ? ' rate or request' : ' rates and requests') + ' to approve', href: '../prices/' });
+  if (S.pool) out.push({ app: 'sales', label: 'Leads', color: '#C2410C', text: S.pool + (S.pool === 1 ? ' lead' : ' leads') + ' in the Pool', href: '../' });
+  if (S.quotes) { const n = S.quotes.filter(q => q.follow_up && String(q.follow_up).slice(0, 10) <= t && q.status !== 'Won' && q.status !== 'Lost').length; if (n) out.push({ app: 'sales', label: 'Sales', color: '#136FA8', text: n + (n === 1 ? ' quote' : ' quotes') + ' to follow up', href: '../' }); }
+  return out;
+}
+
+/* ---------- search ---------- */
+let stockTimer = 0;
+function onSearch(v) {
+  S.q = v.trim(); paint();
+  clearTimeout(stockTimer);
+  if (S.q.length >= 3 && has(S.me, 'stock') && S.stockApi) stockTimer = setTimeout(() => {
+    const q = S.q; stock('summary', { q }).then(j => { if (S.q !== q) return; S.stockQ = q; S.stockHits = (j.data && j.data.groups) || []; paint(); }).catch(() => {});
+  }, 600);
+}
+function results() {
+  const q = S.q.toLowerCase(), words = q.split(/\s+/).filter(Boolean), hit = s => words.every(w => String(s).toLowerCase().indexOf(w) >= 0);
+  let h = '';
+  const apps = myApps().filter(a => hit(a.name + ' ' + a.desc));
+  if (apps.length) h += '<h3>Apps</h3>' + apps.map(a => `<a class="r" href="${esc(a.url || '#/settings/apps')}"${a.ext && a.url ? ' target="_blank" rel="noopener"' : ''}><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></a>`).join('');
+  if (S.clients) {
+    const c = S.clients.filter(x => hit([x.name, x.contact, x.phone, x.city, x.gstin].join(' '))).slice(0, 6);
+    if (c.length) h += '<h3>Customers</h3>' + c.map(x => `<div class="r"><b>${esc(x.name)}</b><span>${esc([x.contact, x.city].filter(Boolean).join(' · '))}</span>${x.phone ? `<a href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ''))}">${esc(x.phone)}</a>` : ''}</div>`).join('');
+  }
+  if (S.quotes) {
+    const c = S.quotes.filter(x => hit([x.quote_no, x.customer, x.machine, x.contact].join(' '))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 6);
+    if (c.length) h += '<h3>Quotes</h3>' + c.map(x => `<div class="r"><b>${esc(x.quote_no)}</b><span>${esc([x.customer, x.machine].filter(Boolean).join(' · '))}</span><span>${x.grand_total ? '₹' + esc(Number(x.grand_total).toLocaleString('en-IN')) : ''}${x.status ? ' · ' + esc(x.status) : ''}</span>${okUrl(x.pdf_url) ? `<a href="${esc(x.pdf_url)}" target="_blank" rel="noopener">Open PDF</a>` : ''}</div>`).join('');
+  }
+  if (S.stockHits && S.stockQ === S.q && S.stockHits.length) h += '<h3>Machines in stock</h3>' + S.stockHits.slice(0, 8).map(g => `<a class="r" href="../stock/"><b>${esc(g.group)}</b><span>${esc(g.free)} free of ${esc(g.total)}</span><span>${esc(Object.keys(g.byLocation || {}).map(k => k + ' ' + g.byLocation[k]).join(' · '))}</span></a>`).join('');
+  return `<div class="panel res">${h || '<p class="empty">Nothing found for “' + esc(S.q) + '”.</p>'}</div>`;
+}
+
+/* ---------- screens ---------- */
+function header() {
+  const n = String(S.me.full_name || S.me.email || '?'), co = S.companies.find(c => String(c.id) === String(S.me.company_id));
+  return `<header class="top"><a class="logo" href="#/" aria-label="Home"><img src="logo.png" alt="TL Pathak Group — Machines for Future"></a>
+    ${S.view === 'home' ? `<input class="search" id="q" type="search" aria-label="Search" placeholder="Search machines, customers, quotes…" value="${esc(S.q)}">` : ''}
+    <div class="who"><span class="av" aria-hidden="true">${esc(n.charAt(0).toUpperCase())}</span><span><b>${esc(n)}</b><small>${isAdmin(S.me) ? 'Admin' : esc((co && co.name) || 'Team')}</small></span>
+    <button class="btn sm" data-act="signout">Sign out</button></div></header>`;
+}
+function homeMain() {
+  if (S.q) return results();
+  const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening', first = String(S.me.full_name || '').trim().split(/\s+/)[0];
+  const w = S.home.cards ? waiting() : [], dots = {}; w.forEach(x => dots[x.app] = true);
+  const admin = isAdmin(S.me), apps = myApps();
+  const tiles = apps.map(a => {
+    const needs = !a.url, href = needs ? '#/settings/apps' : a.url;
+    return `<a class="t" href="${esc(href)}"${a.ext && !needs ? ' target="_blank" rel="noopener"' : ''}><span class="i" style="background:${esc(a.color)}">${svg(a.icon)}${dots[a.id] ? '<span class="dot" title="Something is waiting"></span>' : ''}</span>${esc(a.name)}<small>${needs ? 'Add its link in Settings' : esc(a.desc)}</small></a>`;
+  }).join('') + (admin ? `<a class="t" href="#/settings"><span class="i" style="background:#475569">${svg('gear')}${dots.settings ? '<span class="dot" title="Something is waiting"></span>' : ''}</span>Settings<small>Users, access, apps</small></a>
+    <a class="t" href="#/settings/apps" style="color:var(--mute)"><span class="i ghost">${svg('plus')}</span>Add app<small>Admin only</small></a>` : '');
+  return `<div><h1>${hi}${first ? ', ' + esc(first) : ''}</h1><p class="sub">${S.home.cards ? (w.length ? 'These are waiting for you today.' : 'Nothing is waiting for you right now.') : 'Pick an app to start.'}</p></div>
+    ${w.length ? `<div class="cards">${w.map(x => `<a class="card" href="${esc(x.href)}"><b style="color:${esc(x.color)}">${esc(x.label)}</b><span>${esc(x.text)}</span></a>`).join('')}</div>` : ''}
+    <h2 class="lbl">Your apps</h2>
+    ${apps.length || admin ? `<div class="tiles">${tiles}</div>` : '<p class="note">No app has been switched on for your login yet. Ask the administrator.</p>'}`;
+}
+
+function settingsBody() {
+  const d = S.draft, dirty = JSON.stringify(d) !== JSON.stringify(S.home);
+  if (S.tab === 'apps') {
+    const rows = allApps(d).map(a => {
+      const fixed = !a.custom && !a.needsUrl;
+      return `<div class="row"><span class="mi" style="background:${esc(a.color)}">${svg(a.icon)}</span>
+        <div class="nm"><b>${esc(a.name)}</b><small>${esc(a.desc)}${a.adminOnly && !a.custom ? ' · admin only' : ''}</small></div>
+        ${fixed ? `<span class="in url" style="display:flex;align-items:center;background:#F6F8FB;color:var(--mute)">Built in</span>` : `<input class="in url" type="url" inputmode="url" aria-label="Link for ${esc(a.name)}" placeholder="https://… paste the app's link" data-url="${esc(a.id)}" value="${esc(a.url)}">`}
+        ${a.custom ? `<label class="chk"><input type="checkbox" data-adm="${esc(a.id)}"${a.adminOnly ? ' checked' : ''}>Admin only</label>` : ''}
+        <label class="chk"><input type="checkbox" data-on="${esc(a.id)}"${d.off[a.id] ? '' : ' checked'}>On home</label>
+        ${a.custom ? `<button class="btn sm" data-act="rmapp" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button>` : ''}</div>`;
+    }).join('');
+    return `<div class="panel"><h2 class="sec">Apps on the home screen</h2><p class="hint">Tick the apps your team sees. An app with no link stays hidden until you paste its link. Press Save when done.</p><div style="margin-top:14px">${rows}</div></div>
+      <div class="panel"><h2 class="sec">Add another app</h2><div class="pad"><div class="form">
+        <label>Name<input class="in" id="na" maxlength="30" placeholder="e.g. Service tickets"></label>
+        <label>Link<input class="in" id="nu" type="url" inputmode="url" placeholder="https://…"></label>
+        <label>Short line under the name<input class="in" id="nd" maxlength="60" placeholder="What it is for"></label>
+        <button class="btn" data-act="addapp">Add to list</button></div></div></div>
+      ${saveBar(dirty)}`;
+  }
+  if (S.tab === 'home') return `<div class="panel"><h2 class="sec">Home screen</h2><div class="pad">
+      <label class="chk"><input type="checkbox" id="cards"${d.cards ? ' checked' : ''}>Show the “waiting for you” cards and red dots</label>
+      <p class="sub" style="font-size:13.5px">The cards count users waiting for approval, buying rates to approve, leads in the Pool and quotes due for follow-up. Each person only sees what their own login is allowed to see.</p></div></div>${saveBar(dirty)}`;
+  if (S.tab === 'companies') {
+    const rows = S.companies.map(c => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(c.branch || c.city || '')}</td><td>${esc(c.gstin || '')}</td><td>${esc(c.quote_prefix || '')}</td><td>${c.active === false ? 'Off' : 'Active'}${c.is_default === true ? '<span class="pill">Default</span>' : ''}</td></tr>`).join('');
+    return `<div class="panel"><h2 class="sec">Companies and branches</h2><p class="hint">Each branch quotes under its own company. Add or change a company in the Sales app, under Admin.</p>
+      <div class="x" style="margin-top:14px"><table style="min-width:640px"><thead><tr><th scope="col">Company</th><th scope="col">Branch</th><th scope="col">GSTIN</th><th scope="col">Quote prefix</th><th scope="col">Status</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No companies have been added yet.</td></tr>'}</tbody></table></div>
+      <div class="pad"><a class="btn" href="../">Open the Sales app</a></div></div>`;
+  }
+  if (S.tab === 'more') {
+    const hub = S.home.urls.leadhub;
+    return `<div class="panel"><h2 class="sec">Settings inside each app</h2><p class="hint">These rules live in the app they belong to. Open the app to change them.</p><div class="links">
+      <a class="card" href="../"><strong>Sales</strong><span>Team, companies, quotation designs, catalogue sheets.</span></a>
+      <a class="card" href="../stock/"><strong>Stock</strong><span>Branches, who can confirm machines, who sees which bills, alerts.</span></a>
+      <a class="card" href="../prices/"><strong>Price List</strong><span>Markups, lowest price, freight table, suppliers, approvals.</span></a>
+      ${hub ? `<a class="card" href="${esc(hub)}" target="_blank" rel="noopener"><strong>Lead Hub</strong><span>Auto-assign rules, automations, IndiaMART accounts.</span></a>` : `<a class="card" href="#/settings/apps"><strong>Lead Hub</strong><span>Paste the Lead Hub link under Apps first.</span></a>`}
+    </div></div>`;
+  }
+  return usersBody();
+}
+const saveBar = dirty => `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><button class="btn pri" data-act="save"${dirty && !S.busy ? '' : ' disabled'}>${S.busy ? 'Saving…' : 'Save'}</button><button class="btn" data-act="discard"${dirty && !S.busy ? '' : ' disabled'}>Discard</button>${dirty ? '<span style="color:var(--mute);font-size:13.5px">You have changes that are not saved.</span>' : ''}</div>`;
+function usersBody() {
+  const cos = S.companies, list = S.users.slice().sort((a, b) => (a.approved === true) - (b.approved === true) || String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)));
+  const box = (u, key, on, off, label) => `<td class="c"><input type="checkbox" data-u="${esc(u.id)}" data-k="${key}" aria-label="${esc(label)}, ${esc(u.full_name || u.email)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}></td>`;
+  const rows = list.map(u => {
+    const adm = String(u.role || '').toLowerCase() === 'admin', self = String(u.id) === String(S.me.id), wait = u.approved !== true;
+    return `<tr${wait ? ' class="wait"' : ''}><th scope="row">${esc(u.full_name || u.email)}${wait ? '<span class="pill">Waiting</span>' : ''}<small>${esc(u.email)}</small></th>
+      ${box(u, 'approved', !wait, self, 'Active')}
+      <td><select class="in" data-u="${esc(u.id)}" data-k="role" aria-label="Role, ${esc(u.full_name || u.email)}"${self ? ' disabled' : ''}><option value="sales"${adm ? '' : ' selected'}>Team member</option><option value="admin"${adm ? ' selected' : ''}>Admin</option></select></td>
+      <td><select class="in" data-u="${esc(u.id)}" data-k="company_id" aria-label="Company, ${esc(u.full_name || u.email)}"><option value="">Not set</option>${cos.map(c => `<option value="${esc(c.id)}"${String(c.id) === String(u.company_id) ? ' selected' : ''}>${esc(c.name)}${c.branch ? ' — ' + esc(c.branch) : ''}</option>`).join('')}</select></td>
+      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm, 'Price List')}
+      ${box(u, 'can_view_cost', adm || u.can_view_cost === true, adm, 'Buying prices')}${box(u, 'can_see_all_quotes', adm || u.can_see_all_quotes === true, adm, 'Sees all quotes and leads')}</tr>`;
+  }).join('');
+  return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
+    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales</th><th scope="col" class="c">Stock</th><th scope="col" class="c">Price List</th><th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="padding-bottom:16px">Lead Hub is admin-only; the team gets its leads inside Sales. Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app.</p></div>
+    <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
+      <label>Full name<input class="in" name="name" required maxlength="60"></label>
+      <label>Email<input class="in" name="email" type="email" required></label>
+      <label>First password (8 or more)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label>Role<select class="in" name="role"><option value="sales">Team member</option><option value="admin">Admin</option></select></label>
+      <button class="btn pri" type="submit"${S.busy ? ' disabled' : ''}>${S.busy ? 'Creating…' : 'Create user'}</button></form>` : '<button class="btn" data-act="newuser">+ New user</button>'}</div></div>`;
+}
+function settings() {
+  const tabs = [['apps', 'Apps'], ['users', 'Users & access'], ['companies', 'Companies & branches'], ['home', 'Home screen'], ['more', 'App settings']];
+  return `<div class="bar"><a class="btn sm" href="#/">← Home</a><h1>Settings</h1></div>
+    <div class="set"><nav aria-label="Settings sections">${tabs.map(t => `<a class="nav${S.tab === t[0] ? ' on' : ''}" href="#/settings/${t[0]}"${S.tab === t[0] ? ' aria-current="page"' : ''}>${t[1]}</a>`).join('')}</nav><div class="body" id="sbody">${settingsBody()}</div></div>`;
+}
+function authCard(inner) { return `<div class="auth"><img src="logo.png" alt="TL Pathak Group — Machines for Future">${inner}</div>`; }
+function render() {
+  const a = $('#app');
+  if (S.view === 'load') a.innerHTML = '<p class="spin">Loading…</p>';
+  else if (S.view === 'fail') a.innerHTML = authCard(`<div class="err">${esc(S.err)}</div><button class="btn" data-act="reload">Try again</button>`);
+  else if (S.view === 'wait') a.innerHTML = authCard(`<div class="note">Your account is waiting for the administrator's approval.</div><button class="btn" data-act="signout">Sign out</button>`);
+  else if (S.view === 'login') a.innerHTML = authCard(`<h1 style="font-size:20px;text-align:center">Sign in</h1><p class="sub" style="margin:0;text-align:center;font-size:13.5px">Same email and password as the Sales and Stock apps.</p>
+    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<form id="lf" style="display:flex;flex-direction:column;gap:14px">
+    <label>Email<input class="in" name="email" type="email" autocomplete="username" required value="${esc(ls.get('tlp_lastemail'))}"></label>
+    <label>Password<input class="in" name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn pri" type="submit" style="justify-content:center"${S.busy ? ' disabled' : ''}>${S.busy ? 'Signing in…' : 'Sign in'}</button></form>
+    <p class="sub" style="margin:0;font-size:13px;text-align:center">New here? Register in the <a href="../">Sales app</a>, then wait for approval.</p>`);
+  else if (S.view === 'settings') a.innerHTML = header() + settings() + '<footer>Think Machines, Think Us.</footer>';
+  else a.innerHTML = header() + `<main id="main">${homeMain()}</main><footer>Think Machines, Think Us.</footer>`;
+}
+function paint() {   // refresh the middle only, so typing in the search box is never interrupted
+  if (S.view === 'home' && $('#main')) $('#main').innerHTML = homeMain();
+  else if (S.view === 'settings' && $('#sbody')) $('#sbody').innerHTML = settingsBody();
+}
+let toastT = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
+
+/* ---------- saving ---------- */
+async function saveHome() {
+  S.busy = true; paint();
+  const payload = { home_json: JSON.stringify(S.draft), updated_at: new Date().toISOString() };
+  let r = await api({ action: 'db', table: 'company_settings', op: 'update', payload, filters: [['id', 1]] });
+  if (!r.error && Array.isArray(r.data) && !r.data.length) r = await api({ action: 'db', table: 'company_settings', op: 'insert', payload: Object.assign({ id: 1 }, payload) });
+  S.busy = false;
+  if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
+  S.home = JSON.parse(JSON.stringify(S.draft)); toast('Saved for everyone.'); paint();
+}
+async function setUser(id, key, value) {
+  const u = S.users.find(x => String(x.id) === String(id)); if (!u) return;
+  const r = await api({ action: 'db', table: 'profiles', op: 'update', payload: { [key]: value, updated_at: new Date().toISOString() }, filters: [['id', id]] });
+  if (r.error) { toast('Could not save: ' + r.error.message); return paint(); }
+  u[key] = value; toast('Saved.'); paint();
+}
+function setApp(id, app, on) {   // writes the same "access" list the sales app and the stock app read
+  const u = S.users.find(x => String(x.id) === String(id)); if (!u) return;
+  const cur = String(u.access || '').trim();
+  let list = !cur ? PARTS.slice() : cur.split(',').map(x => x.trim()).filter(x => PARTS.indexOf(x) !== -1);
+  const add = p => { if (list.indexOf(p) === -1) list.push(p); }, drop = p => { list = list.filter(x => x !== p); };
+  if (app === 'sales') SALES_PARTS.forEach(on ? add : drop);
+  if (app === 'stock') { if (on) add('stock'); else { drop('stock'); drop('prices'); } }
+  if (app === 'prices') { if (on) { add('prices'); add('stock'); } else drop('prices'); }
+  list = PARTS.filter(p => list.indexOf(p) !== -1);
+  return setUser(id, 'access', list.length === PARTS.length ? '' : (list.join(',') || 'none'));
+}
+
+/* ---------- clicks and typing ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'signout') { ls.set(TOKEN_KEY, ''); ls.set('tlp_sess', ''); ls.set('tlp_user', ''); S.me = null; S.draft = null; S.err = ''; S.quotes = S.clients = S.pool = S.pbPending = null; S.view = 'login'; location.hash = ''; render(); }
+  else if (act === 'reload') boot();
+  else if (act === 'save') saveHome();
+  else if (act === 'discard') { S.draft = JSON.parse(JSON.stringify(S.home)); paint(); }
+  else if (act === 'newuser') { S.newUser = true; paint(); }
+  else if (act === 'rmapp') { S.draft.custom = S.draft.custom.filter(c => c.id !== b.dataset.id); delete S.draft.off[b.dataset.id]; paint(); }
+  else if (act === 'addapp') {
+    const name = $('#na').value.trim(), url = $('#nu').value.trim(), desc = $('#nd').value.trim();
+    if (!name) return toast('Type a name for the app.');
+    if (!okUrl(url)) return toast('The link must start with https://');
+    S.draft.custom.push({ id: 'app' + Date.now().toString(36), name: name.slice(0, 30), desc: desc.slice(0, 60), url, color: COLORS[S.draft.custom.length % COLORS.length], icon: 'link', adminOnly: false });
+    paint(); toast('Added. Press Save to share it with everyone.');
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.on) { if (t.checked) delete S.draft.off[t.dataset.on]; else S.draft.off[t.dataset.on] = true; return paint(); }
+  if (t.dataset.adm) { const c = S.draft.custom.find(x => x.id === t.dataset.adm); if (c) c.adminOnly = t.checked; return paint(); }
+  if (t.dataset.url) {
+    const v = t.value.trim(); if (v && !okUrl(v)) { toast('The link must start with https://'); return paint(); }
+    const c = S.draft.custom.find(x => x.id === t.dataset.url); if (c) c.url = v; else if (v) S.draft.urls[t.dataset.url] = v; else delete S.draft.urls[t.dataset.url];
+    return paint();
+  }
+  if (t.id === 'cards') { S.draft.cards = t.checked; return paint(); }
+  if (t.dataset.u) {
+    const k = t.dataset.k; t.disabled = true;
+    if (k.indexOf('app:') === 0) return setApp(t.dataset.u, k.slice(4), t.checked);
+    return setUser(t.dataset.u, k, t.type === 'checkbox' ? t.checked : t.value);
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') onSearch(e.target.value); });
+document.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f).entries());
+  if (f.id === 'lf') {
+    S.busy = true; S.err = ''; ls.set('tlp_lastemail', v.email); render();
+    const r = await api({ action: 'login', email: v.email, password: v.password }); S.busy = false;
+    if (r.error || !r.data || !r.data.token) { S.err = (r.error && r.error.message) || 'Sign-in failed.'; return render(); }
+    ls.set(TOKEN_KEY, r.data.token); boot();
+  }
+  if (f.id === 'nuf') {
+    S.busy = true; const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Creating…';
+    const r = await api({ action: 'user_create', name: v.name, email: v.email, password: v.password, role: v.role }); S.busy = false;
+    if (r.error) { toast('Could not create: ' + r.error.message); btn.disabled = false; btn.textContent = 'Create user'; return; }
+    const p = await api({ action: 'db', table: 'profiles', op: 'select' }); if (!p.error && Array.isArray(p.data)) S.users = p.data;
+    S.newUser = false; toast('User created. Tell them their email and first password.'); paint();
+  }
+});
+boot();
+</script>
+</body>
+</html>
