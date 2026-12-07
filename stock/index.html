@@ -477,7 +477,7 @@ function fixImg(u,w){if(typeof u!=='string')return u;const m=u.match(/drive\.goo
   if(y&&w)return y[1]+(w<=320?'mqdefault':w<=480?'hqdefault':w<=640?'sddefault':'maxresdefault')+'.jpg';
   return u}
 function fullUrl(u){return fixImg(u,2000)}
-function cssUrl(u){u=fixImg(u);return okUrl(u)?`background-image:url('${u.replace(/['"\\()<>\s]/g,m=>encodeURIComponent(m))}')`:''}
+function cssUrl(u,w){u=fixImg(u,w||600);return okUrl(u)?`background-image:url('${u.replace(/['"\\()<>\s]/g,m=>encodeURIComponent(m))}')`:''}
 function locById(id){return S.locations.find(l=>l.id===id)}
 function locNm(id){const l=locById(id);return l?l.name:'Unassigned'}
 function shortLoc(id){const n=locNm(id);return n.replace(/\s*(Showroom|Warehouse|Godown)\s*/i,'').trim()||n}
@@ -507,6 +507,8 @@ async function prepPhoto(file,kind){
   const {im,u}=await loadImage(file);
   const big=scaled(im,kind==='inv'?1800:1280);
   const out={blob:await toBlob(big,kind==='inv'?.85:.8),data:big.toDataURL('image/jpeg',kind==='inv'?.85:.8),thumb:scaled(im,kind==='inv'?900:480).toDataURL('image/jpeg',.66)};
+  /* the copy that is SAVED: sharp enough to zoom in on a nameplate (lists still load small sizes) */
+  out.hq=kind==='inv'?out.data:scaled(im,1600).toDataURL('image/jpeg',.82);
   URL.revokeObjectURL(u);return out;
 }
 
@@ -1189,9 +1191,9 @@ async function saveSnap(){
   const btn=$('#saveSnap');btn.disabled=true;btn.textContent='Saving…';
   if(f.catalogKey&&typeof catByKey==='function'){const e=catByKey(f.catalogKey);if(e&&e.specs)mergeSpecs(f.specs,Object.keys(e.specs).map(k=>({label:k,value:e.specs[k]})))}
   const item={catalogKey:f.catalogKey||'',catalogName:f.catalogName||'',name:f.name||f.group,category:f.category,type:f.type,size:f.size,group:f.group||f.name,brand:f.brand,model:f.model,serial:f.serial,condition:f.condition,subcategory:f.subcategory||'',specs:f.specs.filter(s=>String(s.value||'').trim()),locationId:f.locationId,qty:f.qty,status:f.status,notes:f.notes,reservedFor:''};
-  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;if(LAST_SAVED)await countAutoAdd(item.locationId,LAST_SAVED.id,item.qty);await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
+  const ar=await act('addItem',{item,thumbs:snap.photos.map(p=>p.hq||p.thumb).slice(0,6)},'');if(ar&&!(snap.bill&&snap.bill.on)){const fr=ar.res&&ar.res.specsFrom;toast('Saved ✓ '+item.name+' × '+item.qty+(fr&&fr.length?' · specs added from '+fr.join(' & '):''))}if(ar){LAST_SAVED=ar&&ar.res&&ar.res.id?{id:ar.res.id,name:item.name,qty:item.qty,serial:item.serial}:null;if(LAST_SAVED)await countAutoAdd(item.locationId,LAST_SAVED.id,item.qty);await saveBillWithSnap(item);renderView()}else{btn.disabled=false;btn.textContent='Save to stock'}
 }
-async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await countAutoAdd(m.locationId,m.id,add);await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
+async function addToMatch(){const m=findMatch();if(!m||!billReady())return;const add=Math.max(1,parseInt($('#qv')?.value)||1);if(await act('adjust',{id:m.id,delta:add,thumbs:snap.photos.map(p=>p.hq||p.thumb).slice(0,6)},snap.bill&&snap.bill.on?'':'Added '+add+' → now '+(q(m)+add))){LAST_SAVED={id:m.id,name:m.name||groupOf(m),qty:add,serial:''};await countAutoAdd(m.locationId,m.id,add);await saveBillWithSnap({name:m.name||groupOf(m),group:groupOf(m),qty:add});renderView()}}
 
 
 /* ================= SALES INVOICES & CLIENTS ================= */
@@ -2033,7 +2035,7 @@ $('#bPick').addEventListener('change',e=>{const f=e.target.files;if(f&&f.length)
 $('#xPick').addEventListener('change',async e=>{
   const files=[...(e.target.files||[])].slice(0,8);e.target.value='';const id=sheetItem;if(!files.length||!id)return;
   toast('Adding '+files.length+' photo'+(files.length>1?'s':'')+'…');const thumbs=[];
-  for(const f of files){try{thumbs.push((await prepPhoto(f,'m')).thumb)}catch(x){}}
+  for(const f of files){try{const ph=await prepPhoto(f,'m');thumbs.push(ph.hq||ph.thumb)}catch(x){}}
   if(thumbs.length&&await act('addPhotos',{id,thumbs},'Photos added ✓')){if(MODE==='sheet')await SB.refresh(true);openItem(id)}
 });
 
@@ -3154,6 +3156,86 @@ const _postCmp=catsPostRender;catsPostRender=function(){_postCmp();if(ui.view!==
     btn.insertAdjacentHTML('beforebegin',`<button class="btn ghost" data-cmp="${esc(i.id+'||'+e.key)}" style="padding:7px 10px;font-size:13px;margin-right:6px">⇄ Compare</button>`)});
   document.querySelectorAll('#view .card > .row > .th').forEach(th=>{if(th.dataset.lbd)return;const card=th.closest('.card');const id=(card.querySelector('[data-cfnew],[data-cfsearch]')||{}).dataset;const i=id&&S.items.find(x=>x.id===(id.cfnew||id.cfsearch));if(!i||!(i.photos||[]).length)return;
     th.dataset.lbd='1';th.style.cursor='zoom-in';th.title='Open photos';th.onclick=()=>openLB(i.photos.filter(okUrl),0)})};
+
+/* ================= MACHINE VIDEOS: record (720p, 20 s) · choose · paste link · background upload · player ================= */
+const VQ={jobs:[]};let SNAPVID=null;
+function canVid(){return MODE==='sheet'&&(isAdmin()||can('add')||can('edit'))}
+const ytId=u=>(String(u).match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)||[])[1]||'';
+const drvId=u=>(String(u).match(/(?:\/d\/|[?&]id=)([\w-]{20,})/)||[])[1]||'';
+function vidThumb(v){const y=ytId(v.u);if(y)return `https://i.ytimg.com/vi/${y}/mqdefault.jpg`;const d=drvId(v.u);return d?`https://drive.google.com/thumbnail?id=${d}&sz=w400`:''}
+function vidEmbed(v){const y=ytId(v.u);if(y)return `https://www.youtube-nocookie.com/embed/${y}?autoplay=1&rel=0`;const d=drvId(v.u);return d?`https://drive.google.com/file/d/${d}/preview`:v.u}
+function vidBar(){let b=document.getElementById('vidBar');const live=VQ.jobs.filter(j=>!j.done);if(!live.length){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='vidBar';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#0A2E6B;color:#fff;border-radius:14px;padding:9px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:13px;min-width:240px;max-width:92vw';document.body.appendChild(b)}
+  b.innerHTML=live.map(j=>`<div style="margin:2px 0">🎥 ${esc(j.label)} — ${j.err?`<b style="color:#ffb4b4">${esc(j.err)}</b> <button data-vretry="${j.k}" style="color:#fff;text-decoration:underline">Retry</button>`:j.pct+'%'}</div><div style="height:4px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden"><div style="height:100%;width:${j.pct}%;background:#7fd1ff"></div></div>`).join('')}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
+async function uploadVideo(itemId,blob,name){const it=S.items.find(i=>i.id===itemId);const j={k:Date.now()+'',itemId,blob,name,label:(it?it.name:'video').slice(0,28),pct:0,done:false};VQ.jobs.push(j);vidBar();await runVid(j)}
+async function runVid(j){j.err='';vidBar();
+  try{const mime=(j.blob.type||'video/mp4').split(';')[0];
+    const st=await SB.post({action:'vidStart',id:j.itemId,size:j.blob.size,mime,name:j.name||''});const up=st.res,CH=up.chunk;
+    let start=0;while(start<j.blob.size){const part=j.blob.slice(start,Math.min(j.blob.size,start+CH));let tries=0,r;
+      for(;;){try{r=await SB.post({action:'vidPart',upId:up.upId,start,data:await b64(part)});break}catch(e){if(++tries>=3)throw e;await new Promise(z=>setTimeout(z,1500*tries))}}
+      start+=part.size;j.pct=Math.min(99,Math.round(start*100/j.blob.size));vidBar();if(r.res&&r.res.done)break}
+    await act('vidDone',{id:j.itemId,upId:up.upId},'');j.done=true;j.pct=100;vidBar();toast('🎥 Video saved to '+j.label);
+    if(ui.view==='item')renderView()}
+  catch(e){j.err=e.message||'Upload failed';vidBar()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vretry]');if(b){const j=VQ.jobs.find(x=>x.k===b.dataset.vretry);if(j)runVid(j)}});
+/* choose from the phone */
+function pickVideo(onBlob){const inp=document.createElement('input');inp.type='file';inp.accept='video/*';inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;
+  if(f.size>80*1024*1024){toast('That video is '+Math.round(f.size/1048576)+' MB — too large. Record a short clip here, or paste a YouTube / Drive link.');return}
+  if(f.size>30*1024*1024)toast('Large video ('+Math.round(f.size/1048576)+' MB) — uploading may take a few minutes. You can keep working.');onBlob(f,f.name)};inp.click()}
+/* record here: back camera, 720p, max 20 s */
+async function recordVideo(onBlob){const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));
+  if(!navigator.mediaDevices||!window.MediaRecorder||!mt){toast('This browser cannot record here — use “Choose video” instead');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:true})}
+  catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}})}catch(e2){toast('Camera not allowed — allow it in the browser, or use “Choose video”');return}}
+  let rec=null,chunks=[],t0=0,tick=null,blob=null;const stop=()=>{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}clearInterval(tick)};
+  openSheet(`<div class="sh-t">Record a video</div><div class="sh-s">Up to 20 seconds. Walk around the machine, then show the nameplate and the motor.</div>
+    <video id="vrV" playsinline muted autoplay style="width:100%;max-height:52vh;background:#000;border-radius:12px;margin-top:8px"></video>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><b id="vrT" style="font-size:18px">0:00 / 0:20</b><span id="vrS" class="muted" style="font-size:12.5px"></span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn" id="vrGo" style="grid-column:1/-1;background:#d93025">● Start recording</button>
+    <button class="btn soft" id="vrAgain" style="display:none">↺ Record again</button><button class="btn" id="vrUse" style="display:none">✓ Use this video</button>
+    <button class="btn ghost" id="vrX" style="grid-column:1/-1">Cancel</button></div>`);
+  const V=$('#vrV');V.srcObject=stream;
+  const end=()=>{if(rec&&rec.state!=='inactive')rec.stop()};
+  $('#vrGo').onclick=()=>{if(rec&&rec.state==='recording'){end();return}chunks=[];rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000,audioBitsPerSecond:64000});
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{clearInterval(tick);blob=new Blob(chunks,{type:mt.split(';')[0]});V.srcObject=null;V.muted=false;V.controls=true;V.src=URL.createObjectURL(blob);V.play().catch(()=>{});
+      $('#vrS').textContent=(blob.size/1048576).toFixed(1)+' MB';$('#vrGo').style.display='none';$('#vrAgain').style.display='';$('#vrUse').style.display=''};
+    rec.start(1000);t0=Date.now();$('#vrGo').textContent='■ Stop';tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#vrT').textContent='0:'+String(Math.min(20,s)).padStart(2,'0')+' / 0:20';if(s>=20)end()},250)};
+  $('#vrAgain').onclick=()=>{blob=null;V.controls=false;V.muted=true;V.srcObject=stream;$('#vrAgain').style.display='none';$('#vrUse').style.display='none';$('#vrGo').style.display='';$('#vrGo').textContent='● Start recording';$('#vrT').textContent='0:00 / 0:20';$('#vrS').textContent=''};
+  $('#vrUse').onclick=()=>{stop();closeSheet();if(blob)onBlob(blob,'Recorded '+new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'}))};
+  $('#vrX').onclick=()=>{end();stop();closeSheet()};
+  const obs=new MutationObserver(()=>{if(!document.getElementById('vrV')){end();stop();obs.disconnect()}});obs.observe(document.body,{childList:true,subtree:true})}
+function addVideoMenu(itemId){openSheet(`<div class="sh-t">Add a video</div><div class="sh-s">Videos open only when someone taps play, so the app stays fast.</div>
+  <button class="btn block" style="margin-top:10px" data-vadd="rec">🎥 Record here (up to 20 s, 720p)</button>
+  <button class="btn soft block" style="margin-top:8px" data-vadd="pick">📁 Choose a video from the phone</button>
+  <label class="fld" style="margin-top:12px"><span>…or paste a YouTube / Google Drive link</span><input class="inp" id="vLink" placeholder="https://youtu.be/…"></label>
+  <button class="btn soft block" data-vadd="link">🔗 Add link</button><button class="btn ghost block" style="margin-top:8px" onclick="closeSheet()">Cancel</button>`);
+  $('#sheetCard').dataset.vitem=itemId}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-vadd]');if(!b)return;const id=$('#sheetCard').dataset.vitem;const k=b.dataset.vadd;
+  if(k==='rec'){closeSheet();recordVideo((bl,n)=>uploadVideo(id,bl,n))}
+  if(k==='pick'){closeSheet();pickVideo((bl,n)=>uploadVideo(id,bl,n))}
+  if(k==='link'){const u=$('#vLink').value.trim();if(!u){toast('Paste a link first');return}if(await act('addVideo',{id,url:u,name:''},'🎥 Video link added')){closeSheet();if(ui.view==='item')renderView()}}});
+function playVideo(v,canDel,itemId,ix){const y=ytId(v.u);openSheet(`<div class="sh-t">${esc(v.n||'Video')}</div>
+  <div style="position:relative;padding-top:56.25%;margin-top:8px;border-radius:12px;overflow:hidden;background:#000"><iframe src="${esc(vidEmbed(v))}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
+  ${y?'':'<div class="muted" style="font-size:12.5px;margin-top:6px">A just-uploaded video can take a few minutes before Google Drive can play it.</div>'}
+  <div class="row" style="gap:8px;margin-top:10px"><a class="btn soft" href="${esc(v.u)}" target="_blank" rel="noopener" style="flex:1;text-align:center">Open ↗</a>${canDel?`<button class="btn ghost" data-vdel="${ix}" data-vid="${esc(itemId)}" style="color:var(--red)">Remove</button>`:''}<button class="btn soft" onclick="closeSheet()">Close</button></div>`)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-vplay],[data-vdel],[data-vnew]');if(!b)return;const d=b.dataset;
+  if(d.vnew){addVideoMenu(d.vnew);return}
+  if(d.vplay!==undefined){const i=S.items.find(x=>x.id===d.vitem);const v=i&&(i.videos||[])[+d.vplay];if(v)playVideo(v,isAdmin()||can('edit'),i.id,+d.vplay);return}
+  if(d.vdel!==undefined){if(await act('removeVideo',{id:d.vid,ix:+d.vdel},'Video removed')){closeSheet();if(ui.view==='item')renderView()}}});
+function vidStrip(i){const vs=i.videos||[],up=VQ.jobs.filter(j=>!j.done&&j.itemId===i.id);if(!vs.length&&!canVid()&&!up.length)return '';
+  return `<div id="vidStrip" style="display:flex;gap:8px;overflow:auto;margin:10px 0 4px">${vs.map((v,n)=>{const t=vidThumb(v);return `<button data-vplay="${n}" data-vitem="${esc(i.id)}" title="Play" style="flex:none;width:132px;height:84px;border-radius:10px;position:relative;background:#1b2430 center/cover;${t?`background-image:url('${esc(t)}')`:''}"><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center">▶</span></span>${v.n?`<span style="position:absolute;left:6px;right:6px;bottom:4px;color:#fff;font-size:11px;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${esc(v.n)}</span>`:''}</button>`}).join('')}
+   ${up.map(j=>`<div style="flex:none;width:132px;height:84px;border-radius:10px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);text-align:center">Uploading…<br>${j.err?'failed':j.pct+'%'}</div>`).join('')}
+   ${canVid()&&vs.length<6?`<button data-vnew="${esc(i.id)}" style="flex:none;width:132px;height:84px;border-radius:10px;border:1.5px dashed var(--blue);color:var(--blue);font-weight:700;font-size:13px">🎥 ＋ Video</button>`:''}</div>`}
+const _postVid=catsPostRender;catsPostRender=function(){_postVid();
+  if(ui.view==='item'&&!document.getElementById('vidStrip')){const i=S.items.find(x=>x.id===ui.itemId);const g=document.querySelector('#view .gal');if(i&&g){const h=vidStrip(i);if(h)g.insertAdjacentHTML('afterend',h)}}
+  if(ui.view==='snap'&&canVid()&&!document.getElementById('snapVid')){const ph=document.querySelector('#view .photos')||document.querySelector('#view select[data-f="category"]')?.closest('.fld,label');if(ph)ph.insertAdjacentHTML(ph.classList.contains('photos')?'afterend':'beforebegin',`<div id="snapVid" class="row" style="gap:8px;margin:6px 0 10px;align-items:center">${SNAPVID?`<span style="flex:1;font-size:13.5px">🎥 Video ready (${(SNAPVID.blob.size/1048576).toFixed(1)} MB) — uploads after you save</span><button class="btn ghost" data-snapvid="x" style="padding:6px 10px">Remove</button>`:`<button class="btn soft" data-snapvid="rec" style="padding:7px 11px;font-size:13px">🎥 Record video</button><button class="btn ghost" data-snapvid="pick" style="padding:7px 11px;font-size:13px">📁 Choose video</button>`}</div>`)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-snapvid]');if(!b)return;const k=b.dataset.snapvid;const set=(bl,n)=>{SNAPVID={blob:bl,name:n};renderView()};
+  if(k==='rec')recordVideo(set);if(k==='pick')pickVideo(set);if(k==='x'){SNAPVID=null;renderView()}});
+/* after a Snap is saved, its video uploads in the background */
+const _actVid=act;act=async function(a,p,m){const r=await _actVid.apply(this,arguments);if(a==='addItem'&&r&&SNAPVID&&r.res&&r.res.id){const v=SNAPVID;SNAPVID=null;setTimeout(()=>uploadVideo(r.res.id,v.blob,v.name),300)}return r};
+/* video count on machine cards */
 </script>
 </body>
 
