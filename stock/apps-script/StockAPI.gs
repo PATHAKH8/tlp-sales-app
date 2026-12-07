@@ -169,6 +169,7 @@ function handle_(p, isPost) {
       if (a === 'keys') return out_({ ok: true, data: keys_(br) }, cb);
       if (a === 'cats') return out_({ ok: true, data: catsPayload_(me, admin) }, cb);
       if (a === 'demand') return out_({ ok: true, data: demand_() }, cb);
+      if (a === 'perf' && admin) { PERF_T = {}; const t = Date.now(); state_(cost, br, me); PERF_T.total = Date.now() - t; return out_({ ok: true, data: PERF_T }, cb); }
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
     if (viewer) return out_({ ok: false, error: 'Your account is view-only' });
@@ -285,6 +286,7 @@ function vis_(email, admin, cost) {
 }
 function canSee_(list, co) { return list.indexOf('*') >= 0 || (!!co && list.indexOf(co) >= 0); }
 function hdr_(name, cols) { const sh = ss_().getSheetByName(name), h = sh.getRange(1, 1, 1, cols.length).getValues()[0]; cols.forEach((c, i) => { if (h[i] !== c) sh.getRange(1, i + 1).setValue(c); }); }
+let PERF_T = {};
 let ROWS_MEMO = null;   // on only while state_ runs (read-only), so one refresh reads each sheet once
 function rows_(name, cols) {
   if (ROWS_MEMO && ROWS_MEMO[name + cols.length]) return ROWS_MEMO[name + cols.length].slice();
@@ -333,23 +335,36 @@ function state_(admin, br, me) {
   try { return state0_(admin, br, me); } finally { ROWS_MEMO = null; }
 }
 function state0_(admin, br, me) {
+  const T0 = Date.now(); let TL = T0; const tk = n => { const t = Date.now(); PERF_T[n] = (PERF_T[n] || 0) + t - TL; TL = t; };
   const myBy = me ? String(me.name || me.email).slice(0, 40) : '', V = me ? (me.vis || vis_(me.email, me.role === 'admin', admin)) : { b: ['*'], s: ['*'] };
+  tk('vis');
   const mine = x => !br || String(x.locationId || '') === br;
   const items = rows_(SH_ITEMS, ITEM_COLS).map(toItem_).filter(mine);
+  tk('items');
   const lg = rows_(SH_LOG, LOG_COLS).filter(r => !br || String(r.from) === br || String(r.to) === br).slice(-150).reverse().map(r => ({ at: +r.at, by: r.by, action: r.action, itemId: String(r.itemId), itemName: r.itemName, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note }));
+  tk('log');
   const st = { items: items, locations: locs_(), log: lg, ver: P.getProperty('VER') || '0', branch: br || '', writeBranch: me && !(me.role === 'admin' || me.allBranches) ? (me.location || '-none-') : '' };
+  tk('locs');
   st.sales = sales_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.s, x.company));
+  tk('sales');
   const ck = {}; st.sales.forEach(x => ck[x.clientKey] = 1);
   st.clients = clients_().filter(c => (V.s.indexOf('*') >= 0 && !br) || ck[c.key]);
+  tk('clients');
   st.purchases = purchases_().filter(mine).filter(x => String(x.by) === myBy || canSee_(V.b, x.company));
+  tk('purchases');
   const lvl = l => l.indexOf('*') >= 0 ? 'all' : l.length ? 'some' : 'own';
   st.see = { buys: lvl(V.b), sales: lvl(V.s) };
   st.perms = me ? (me.perms || perms_(me.email, me.role, me.location)) : null;
+  tk('perms');
   try { st.counts = counts_(br); } catch (e) { st.counts = []; }
+  tk('counts');
   try { st.lows = lows_(br); if (me && me.role === 'admin') { st.mins = mins_(); st.alerts = alerts_(); } } catch (e) { st.lows = []; }
+  tk('lows+mins+alerts');
   if (me && me.role === 'admin') st.backup = { day: P.getProperty('BACKUP_DAY') || '', url: P.getProperty('BACKUP_FOLDER') ? 'https://drive.google.com/drive/folders/' + P.getProperty('BACKUP_FOLDER') : '' };
   st.companies = companies_().map(c => ({ id: c.id, name: c.name, gstin: c.gstin, locs: c.locs || [] }));
+  tk('companies');
   if (admin) st.priceLists = priceLists_();
+  tk('priceLists');
   return st;
 }
 /* branch-locked staff: may only add to, change or move stock out of their own branch */
