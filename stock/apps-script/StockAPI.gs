@@ -21,7 +21,15 @@
  * Sales: Sales_Invoices (one row per bill), Sales (one row per line), Clients (one row per customer — your CRM list).
  */
 
-const P = PropertiesService.getScriptProperties();
+/* Script properties are read once per request and kept in memory: each separate read is a trip to Google. */
+const P_REAL = PropertiesService.getScriptProperties(); let P_MEMO = null;
+const P = {
+  getProperty(k) { if (!P_MEMO) P_MEMO = P_REAL.getProperties(); return Object.prototype.hasOwnProperty.call(P_MEMO, k) ? P_MEMO[k] : null; },
+  getProperties() { if (!P_MEMO) P_MEMO = P_REAL.getProperties(); return Object.assign({}, P_MEMO); },
+  setProperty(k, v) { P_REAL.setProperty(k, v); if (P_MEMO) P_MEMO[k] = String(v); return P; },
+  deleteProperty(k) { P_REAL.deleteProperty(k); if (P_MEMO) delete P_MEMO[k]; return P; },
+  setProperties(o, del) { P_REAL.setProperties(o, del); P_MEMO = null; return P; }
+};
 const SH_ITEMS = 'Stock', SH_LOC = 'Stock_Locations', SH_LOG = 'Stock_Log', SH_INV = 'Purchase_Invoices', SH_PUR = 'Purchases';
 const INV_COLS = ['id','date','supplier','gstin','invoiceNo','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson','company'];
 const SINV_COLS = ['id','date','invoiceNo','seller','clientKey','clientName','clientGstin','clientPhone','locationId','locationName','subtotal','tax','freight','total','images','notes','by','createdAt','linesJson','stockOutJson','company'];
@@ -120,6 +128,7 @@ function out_(o, cb) {
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
 }
 function handle_(p, isPost) {
+  P_MEMO = null; SS_MEMO = null; APPSS_MEMO = null; ROWS_MEMO = null;   // fresh for every request
   const cb = p.callback;
   try {
     const a = p.action || 'all';
