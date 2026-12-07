@@ -3280,6 +3280,23 @@ const _actVoice=act;act=async function(a,p,m){const r=await _actVoice.apply(this
   if((a==='adjust')&&r&&SNAPVOICE.length&&p&&p.id){const list=SNAPVOICE.slice();SNAPVOICE=[];setTimeout(async()=>{for(const v of list)await uploadVoice(p.id,v.blob,v.text,v.secs)},600)}
   return r};
 const _newSnapV=newSnap;newSnap=function(){SNAPVOICE=[];SNAPVID=null;return _newSnapV.apply(this,arguments)};
+
+/* ================= VOICE NOTES AS MP3: plays on every phone, computer and in Google Drive ================= */
+const _toWavV=toWav16k;toWav16k=async function(b){const w=await _toWavV.apply(this,arguments);MIC.lastWav=w;return w};
+let LAME=null;
+function loadLame(){if(window.lamejs)return Promise.resolve(window.lamejs);if(LAME)return LAME;
+  LAME=new Promise((res,rej)=>{const s=document.createElement('script');s.src='lame.min.js';s.onload=()=>window.lamejs?res(window.lamejs):rej(new Error('no encoder'));s.onerror=()=>{LAME=null;rej(new Error('encoder did not load'))};document.head.appendChild(s)});return LAME}
+async function wavToMp3(wav){const L=await loadLame();const ab=await wav.arrayBuffer(),dv=new DataView(ab);const rate=dv.getUint32(24,true)||16000;
+  const pcm=new Int16Array(ab.slice(44));const enc=new L.Mp3Encoder(1,rate,32),out=[];
+  for(let i=0;i<pcm.length;i+=1152){const b=enc.encodeBuffer(pcm.subarray(i,i+1152));if(b.length)out.push(new Uint8Array(b))}
+  const f=enc.flush();if(f.length)out.push(new Uint8Array(f));return new Blob(out,{type:'audio/mpeg'})}
+/* keep the converted copy with each note */
+const _micDoneM=micDone;micDone=async function(text){const w=MIC.lastWav;MIC.lastWav=null;
+  if(w&&MIC.lastBlob){MIC.lastBlob=w}            // the 16 kHz WAV: every device can decode it; it becomes MP3 when saved
+  return _micDoneM.apply(this,arguments)};
+const _uploadVoiceM=uploadVoice;uploadVoice=async function(itemId,blob,text,secs){let b=blob;
+  try{if(/wav/.test(blob.type))b=await wavToMp3(blob)}catch(e){b=blob}   // if MP3 fails, the WAV still plays everywhere
+  return _uploadVoiceM.call(this,itemId,b,text,secs)};
 </script>
 </body>
 
