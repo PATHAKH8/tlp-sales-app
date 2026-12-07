@@ -169,6 +169,12 @@ function handle_(p, isPost) {
       if (a === 'keys') return out_({ ok: true, data: keys_(br) }, cb);
       if (a === 'cats') return out_({ ok: true, data: catsPayload_(me, admin) }, cb);
       if (a === 'demand') return out_({ ok: true, data: demand_() }, cb);
+      if (a === 'voiceData') {   // the recording itself, so phones play it without depending on Drive's player
+        const it = toItem_(findItem_(String(p.id || ''))); if (br && String(it.locationId) !== br) throw new Error('Not at your branch');
+        const v = it.voice[+p.ix || 0]; if (!v) throw new Error('Voice note not found');
+        const fid = (String(v.u).match(/\/d\/([\w-]{20,})/) || [])[1]; const b = DriveApp.getFileById(fid).getBlob();
+        return out_({ ok: true, data: { mime: b.getContentType() || 'audio/webm', b64: Utilities.base64Encode(b.getBytes()) } }, cb);
+      }
       if (a === 'perf' && admin) { PERF_T = {}; const t = Date.now(); state_(cost, br, me); PERF_T.total = Date.now() - t; return out_({ ok: true, data: PERF_T }, cb); }
       return out_({ ok: false, error: 'Unknown action' }, cb);
     }
@@ -1594,6 +1600,7 @@ function voiceNote_(id, p, by) {
 }
 function removeVoice_(id, ix, by) {
   const r = findItem_(id), it = toItem_(r); if (!it.voice[ix]) return {};
-  it.voice.splice(ix, 1); it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  const gone = it.voice.splice(ix, 1)[0]; it.updatedAt = Date.now(); it.updatedBy = by; writeItem_(r._row, it);
+  log_({ by: by, action: 'edit', itemId: it.id, itemName: it.name, from: it.locationId, note: ('Voice note removed: ' + (gone.en || '')).slice(0, 300) });
   return { voice: it.voice.length };
 }
