@@ -1435,7 +1435,7 @@
             // Product image is visible on the home catalog; media/resource links stay inside Live Portal.
             if (viewMode === 'list') {
                 grid.className = "col-span-full space-y-2.5";
-                grid.innerHTML = filteredProducts.map(p => {
+                grid.innerHTML = tlpPageOf(filteredProducts).map(p => {
                     const specs = getDifferentiatingSpecs(p, 6);
                     return `
                         <div class="bg-white rounded-2xl p-4 border border-slate-200 hover:shadow-md transition">
@@ -1472,7 +1472,7 @@
                 }).join('');
             } else {
                 grid.className = "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6";
-                grid.innerHTML = filteredProducts.map(p => {
+                grid.innerHTML = tlpPageOf(filteredProducts).map(p => {
                     const specs = getDifferentiatingSpecs(p, 6);
                     return `
                         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-4 flex flex-col min-h-[230px]">
@@ -10454,6 +10454,60 @@ let tlpApiAlone = null;
         });
     };
 })();
+
+/* ---------- a screenful at a time ----------
+   The catalogue grid wrote every product card in one go — 856 of them, built
+   before anyone had even signed in. It now draws a screenful and adds the next
+   as you reach the bottom. Nothing is hidden: the same products, in the same
+   order, just not all built at once. */
+
+const TLP_GRID_PAGE = 48;
+let tlpShownCount = TLP_GRID_PAGE, tlpPageRest = 0, tlpAskedForMore = false;
+
+function tlpPageOf(list) {
+    tlpPageRest = Math.max(0, list.length - tlpShownCount);
+    return tlpPageRest ? list.slice(0, tlpShownCount) : list;
+}
+function tlpShowMoreProducts() {
+    tlpShownCount += TLP_GRID_PAGE;
+    tlpAskedForMore = true;
+    if (typeof renderCatalog === 'function') renderCatalog();
+}
+function tlpAddMoreMark() {
+    const grid = document.getElementById('products-catalog-grid');
+    if (!grid) return;
+    const old = document.getElementById('tlp-more-mark');
+    if (old) old.remove();
+    if (!tlpPageRest) return;
+    const mark = document.createElement('div');
+    mark.id = 'tlp-more-mark';
+    mark.className = 'col-span-full py-4 text-center';
+    mark.innerHTML = `<button type="button" onclick="tlpShowMoreProducts()" class="text-[12px] font-bold text-slate-500 bg-white border border-slate-300 rounded-xl px-4 py-2">Show ${Math.min(TLP_GRID_PAGE, tlpPageRest)} more of ${tlpPageRest}</button>`;
+    grid.appendChild(mark);
+    if (typeof IntersectionObserver === 'function') {
+        const watch = new IntersectionObserver(es => {
+            if (es.some(e => e.isIntersecting)) { watch.disconnect(); tlpShowMoreProducts(); }
+        }, { rootMargin: '600px 0px' });
+        watch.observe(mark);
+    }
+}
+(function tlpInstallPaging() {
+    if (typeof renderCatalog !== 'function') { setTimeout(tlpInstallPaging, 300); return; }
+    const drawAll = renderCatalog;
+    renderCatalog = function () {
+        if (!tlpAskedForMore) tlpShownCount = TLP_GRID_PAGE;   // a new search or filter starts again
+        tlpAskedForMore = false;
+        const out = drawAll.apply(this, arguments);
+        try { tlpAddMoreMark(); } catch (e) {}
+        return out;
+    };
+})();
+
+// This module is injected into its own script block, so a top-level const here is
+// not visible to the app's own code. The two names its markup calls are attached
+// to the window by hand.
+window.tlpPageOf = tlpPageOf;
+window.tlpShowMoreProducts = tlpShowMoreProducts;
 
 // ---------- Price Book card (buying rates → Quote at / Lowest) ----------
 // Read from the stock app's Price Book. The server sends buying rates only to admins and
