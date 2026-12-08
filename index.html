@@ -5762,7 +5762,7 @@ async function clickSyncButton() {
     // Quote "made by", remembered settings, editing a saved quotation, clients screen, access to parts, text reader
     // =====================================================================================================
     let tlpProfile = null, tlpTeamList = [], tlpPrefs = {};
-    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients'], ['stock', 'Stock Live']];   // 'stock' is read by Stock Live: without it there the person cannot sign in to the stock app
+    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients'], ['stock', 'Stock Live']];
     // Which parts this login may open. A blank list means all of them; administrators always see everything.
     function tlpCan(part) {
         if (!currentUser) return false;
@@ -7458,62 +7458,6 @@ function tlpSetValue(key) {
         if (v) await tlpAddLog(L, 'worth', '₹' + v.toLocaleString('en-IN'));
         tlpRenderWork();
     };
-}
-
-// ---------- the modules, on the home screen ----------
-// Eight doors, each showing what is waiting behind it. The counts come from what is
-// already loaded, so this costs nothing to draw.
-function tlpModulesHTML() {
-    const leads = (typeof tlpAllLeads === 'function') ? tlpAllLeads() : [];
-    const open = leads.filter(L => typeof tlpOpenLead === 'function' && tlpOpenLead(L));
-    const pool = open.filter(L => !L.owner).length;
-    const late = open.filter(L => tlpDueState(L) === 'late').length;
-    const money = open.filter(L => L.owner).reduce((a, L) => a + tlpValueOf(L), 0);
-    const toConfirm = (typeof tlpStockMap === 'object' && tlpStockMap && tlpStockMap.unconfirmed) || 0;
-    const tile = (letter, colour, name, sub, badge, go) => `<button type="button" onclick="${go}" class="relative bg-white border border-slate-200 rounded-2xl p-3 text-left">
-        ${badge ? `<span class="absolute top-2.5 right-2.5 bg-red-600 text-white text-[10px] font-black rounded-full px-1.5 py-0.5">${badge}</span>` : ''}
-        <span class="w-8 h-8 rounded-[10px] grid place-items-center text-white text-[15px] font-black" style="background:${colour}">${letter}</span>
-        <p class="text-[13px] font-black text-slate-900 mt-2">${name}</p>
-        <p class="text-[10.5px] text-slate-500 leading-snug mt-0.5">${sub}</p></button>`;
-    return `<div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
-        <p class="text-[9.5px] font-black tracking-[.09em] text-slate-500">TODAY</p>
-        <div class="flex gap-2 mt-2">
-            <div class="flex-1 bg-rose-50 rounded-xl px-2.5 py-2"><p class="text-[17px] font-black text-rose-800">${late}</p><p class="text-[10px] text-rose-700">late jobs</p></div>
-            <div class="flex-1 bg-blue-50 rounded-xl px-2.5 py-2"><p class="text-[17px] font-black text-slate-900">${pool}</p><p class="text-[10px] text-slate-600">waiting for an owner</p></div>
-            <div class="flex-1 bg-emerald-50 rounded-xl px-2.5 py-2"><p class="text-[17px] font-black text-emerald-800">${money ? tlpMoneyShort(money) : '—'}</p><p class="text-[10px] text-emerald-700">in the pipe</p></div>
-        </div>
-        <div class="grid grid-cols-2 gap-2 mt-3">
-            ${tile('L', '#2563eb', 'Leads', 'IndiaMART, website, WhatsApp, walk-in', open.length || '', "showTab('leads');tlpGoWork('home')")}
-            ${tile('P', '#714b67', 'Pipeline', 'Move a deal from stage to stage', '', "showTab('leads');tlpGoWork('pipeline')")}
-            ${tile('₹', '#d7262e', 'Price list', 'Selling price, cost, suggested range', '', "showTab('prices')")}
-            ${tile('S', '#16a34a', 'Stock', 'What is on the floor, branch by branch', toConfirm || '', "window.open('./stock/','_blank')")}
-            ${tile('P', '#1d4f9c', 'Price Book', 'Quote at and lowest price, from every supplier rate', '', "window.open('./prices/','_blank')")}
-            ${tile('Q', '#0b1f3a', 'Quotations', 'Make, send and track quotations', '', "showTab('finder')")}
-            ${tile('R', '#475569', 'Reports', 'Won, lost, why, and by whom', '', "showTab('leads');tlpGoWork('reports')")}
-        </div>
-    </div>`;
-}
-function tlpInstallModules() {
-    const tab = document.getElementById('tab-dashboard'); if (!tab) return;
-    let box = document.getElementById('tlp-modules');
-    if (!box) { box = document.createElement('div'); box.id = 'tlp-modules'; tab.insertBefore(box, tab.firstChild); }
-    box.innerHTML = tlpModulesHTML();
-}
-const tlpShowTabModulesBase = (typeof showTab === 'function') ? showTab : null;
-if (tlpShowTabModulesBase) {
-    showTab = function (t) {
-        tlpShowTabModulesBase(t);
-        if (t === 'dashboard') setTimeout(tlpInstallModules, 60);
-    };
-}
-
-// Fills the "on the floor" line of the deal page once the stock answers.
-async function tlpFillFloor(key, L) {
-    const el = document.getElementById('flr-' + key); if (!el) return;
-    const p = tlpDealProduct(L);
-    if (!p) { el.textContent = 'machine not matched'; el.className = 'text-[12px] text-slate-400'; return; }
-    if (typeof tlpFloorInto === 'function') { tlpFloorInto('flr-' + key, p); return; }
-    el.textContent = '—';
 }
 /* ===================== LEADS: ONE LIST, THREE WAYS TO SEE IT =====================
    A strip of numbers so you know what needs doing before reading a row. A bar that
