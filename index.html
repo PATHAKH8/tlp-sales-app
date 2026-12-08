@@ -10316,7 +10316,7 @@ document.addEventListener('input', e => { if (e.target && e.target.closest && e.
    and the real call still goes out behind it; if anything has changed the screen
    updates itself a second later. Nothing is ever only from the cache. */
 
-const TLP_KEEP_FOR = { prices: 30, clients: 120, companies: 360, teamlist: 360, quotes: 10 }; // minutes
+const TLP_KEEP_FOR = { prices: 30, clients: 120, companies: 360, teamlist: 360, quotes: 10, leadsteps: 5 }; // minutes
 const TLP_KEEP_MAX = 900000; // ~900 KB, well under what a browser will hold
 
 function tlpKeepKey(name) {
@@ -10509,6 +10509,47 @@ function tlpAddMoreMark() {
 // to the window by hand.
 window.tlpPageOf = tlpPageOf;
 window.tlpShowMoreProducts = tlpShowMoreProducts;
+
+/* ---------- leads on screen at once ----------
+   Leads live on the Lead Hub, a different server, so the sales server has to go
+   and ask it: two waits, one after the other. This phone already keeps a copy of
+   the last list it saw — it was only ever used when the network failed. Now it is
+   drawn straight away, and the real list is fetched behind it and swapped in if
+   anything has changed. */
+
+(function tlpInstallFastLeads() {
+    if (typeof tlpLoadHubLeads !== 'function' || typeof tlpHub !== 'object') { setTimeout(tlpInstallFastLeads, 400); return; }
+    const askTheHub = tlpLoadHubLeads;
+    tlpLoadHubLeads = async function (quiet) {
+        let painted = false;
+        if (!(tlpHub.leads || []).length) {
+            try {
+                const key = 'tlp_hub_cache_' + ((currentUser && currentUser.email) || 'x');
+                const c = JSON.parse(localStorage.getItem(key) || 'null');
+                if (c && c.leads && c.leads.length) {
+                    tlpHub.leads = c.leads;
+                    tlpHub.at = c.at || 0;
+                    tlpHub.fromCopy = true;
+                    painted = true;
+                    if (!quiet && typeof tlpRenderWork === 'function') tlpRenderWork();
+                }
+            } catch (e) {}
+        }
+        const before = painted ? (tlpHub.leads || []).length : -1;
+        const out = await askTheHub.apply(this, arguments);
+        tlpHub.fromCopy = false;
+        // Redraw only when the real list turned out to differ from the copy.
+        if (painted && (tlpHub.leads || []).length !== before && typeof tlpRenderWork === 'function') tlpRenderWork();
+        return out;
+    };
+
+    if (typeof tlpLoadSteps === 'function') {
+        tlpOpenFast('leadsteps', 'tlpLoadSteps',
+            () => (typeof tlpSteps !== 'undefined' ? tlpSteps : null),
+            d => { tlpSteps = d; },
+            () => { if (typeof tlpRenderWork === 'function') tlpRenderWork(); });
+    }
+})();
 
 // ---------- Price Book card (buying rates → Quote at / Lowest) ----------
 // Read from the stock app's Price Book. The server sends buying rates only to admins and
