@@ -4554,7 +4554,7 @@ async function clickSyncButton() {
                 const r = await tlpApi({ action: 'login', email, password });
                 if (r.error) return r;
                 localStorage.setItem(TLP_TOKEN_KEY, r.data.token);
-                return { data: { user: r.data.user }, error: null };
+                return { data: { user: r.data.user, profile: r.data.profile || null }, error: null };
             },
             async signUp({ email, password, options }) {
                 return tlpApi({ action: 'register', email, password, name: options?.data?.full_name || '' });
@@ -4850,7 +4850,8 @@ async function clickSyncButton() {
         try {
             const {data,error}=await dataClient.auth.signInWithPassword({email,password});
             if(error) throw error;
-            const {data:profile,error:pError}=await dataClient.from('profiles').select('*').eq('id',data.user.id).single();
+            // The sign-in now brings the profile with it; older backends still get asked.
+            const {data:profile,error:pError}= data.profile ? {data:data.profile,error:null} : await dataClient.from('profiles').select('*').eq('id',data.user.id).single();
             if(pError) throw new Error('User profile not found. Ask the administrator to create/approve your profile.');
             if(!profile.approved){await dataClient.auth.signOut();throw new Error('Your account is awaiting administrator approval.');}
             await enterApplication(profile); showNotification(`Welcome back, ${profile.full_name||email}!`);
