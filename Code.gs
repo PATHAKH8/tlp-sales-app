@@ -187,7 +187,11 @@ function login_(req) {
     throw new Error('Wrong email or password.');
   }
   cache.remove(failKey);
-  return { data: { token: makeToken_(user.id), user: { id: user.id, email: user.email } }, error: null };
+  // The profile is already in hand here. Sending it with the sign-in saves the app
+  // a second round trip, and one round trip is about 1.7 seconds.
+  var profile = {};
+  for (var k in user) if (k !== 'password_hash' && k !== 'salt') profile[k] = user[k];
+  return { data: { token: makeToken_(user.id), user: { id: user.id, email: user.email }, profile: profile }, error: null };
 }
 
 function me_(req) {
