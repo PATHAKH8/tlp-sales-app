@@ -113,7 +113,7 @@ tr.wait{background:#FFF7ED}
    and an admin Settings page. It keeps no data of its own: users and access live in the
    sales app's Users tab, and the home-screen choices in its Company tab (home_json). */
 const TOKEN_KEY = 'tlp_session_token';
-const PARTS = ['finder', 'quotes', 'prices', 'leads', 'clients', 'stock'];   // same list as the sales app
+const PARTS = ['finder', 'quotes', 'prices', 'leads', 'clients', 'stock', 'billing'];   // same list as the sales app
 const SALES_PARTS = ['finder', 'quotes', 'leads', 'clients'];
 const LOCK_REMOVES = { sales: SALES_PARTS, stock: ['stock', 'prices'], prices: ['prices'] };   // "Admin only" takes these away from the team (Price List runs on the Stock login)
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -131,6 +131,7 @@ const IC = {
   play: '<path d="M4 6h16v12H4z"/><path d="M10 9.5v5l4.5-2.5z"/>',
   gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.link}</svg>`;
@@ -139,7 +140,8 @@ const BUILTIN = [
   { id: 'sales', name: 'Sales', desc: 'Quotes and customers', url: '../', color: '#1B8ACE', icon: 'doc', parts: SALES_PARTS },
   { id: 'stock', name: 'Stock', desc: 'Every showroom, live', url: '../stock/', color: '#0F766E', icon: 'box', parts: ['stock'] },
   { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '../leadhub/', color: '#C2410C', icon: 'funnel', adminOnly: true },
-  { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] }
+  { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] },
+  { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] }
 ];
 function defaultHome() {
   return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [
@@ -346,6 +348,7 @@ function settingsBody() {
       <a class="card" href="../"><strong>Sales</strong><span>Team, companies, quotation designs, catalogue sheets.</span></a>
       <a class="card" href="../stock/"><strong>Stock</strong><span>Branches, who can confirm machines, who sees which bills, alerts.</span></a>
       <a class="card" href="../prices/"><strong>Price List</strong><span>Markups, lowest price, freight table, suppliers, approvals.</span></a>
+      <a class="card" href="../billing/"><strong>Billing</strong><span>Companies, GST portal provider, who may bill, numbering, invoice design.</span></a>
       ${hub ? `<a class="card" href="${esc(hub)}"><strong>Lead Hub</strong><span>Auto-assign rules, automations, IndiaMART accounts.</span></a>` : `<a class="card" href="#/settings/apps"><strong>Lead Hub</strong><span>Paste the Lead Hub link under Apps first.</span></a>`}
     </div></div>`;
   }
@@ -364,12 +367,12 @@ function usersBody() {
       ${box(u, 'approved', !wait, self, 'Active')}
       <td><select class="in" data-u="${esc(u.id)}" data-k="role" aria-label="Role, ${esc(u.full_name || u.email)}"${self ? ' disabled' : ''}><option value="sales"${adm ? '' : ' selected'}>Team member</option><option value="admin"${adm ? ' selected' : ''}>Admin</option></select></td>
       <td><select class="in" data-u="${esc(u.id)}" data-k="company_id" aria-label="Company, ${esc(u.full_name || u.email)}"><option value="">Not set</option>${cos.map(c => `<option value="${esc(c.id)}"${String(c.id) === String(u.company_id) ? ' selected' : ''}>${esc(c.name)}${c.branch ? ' — ' + esc(c.branch) : ''}</option>`).join('')}</select></td>
-      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm || lk.sales, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm || lk.stock, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm || lk.prices, 'Price List')}${hubCol ? box(u, 'hub', adm || S.home.hubUsers.indexOf(String(u.id)) !== -1, adm, 'Lead Hub') : ''}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
+      ${box(u, 'app:sales', adm || hasAny(u, SALES_PARTS), adm || lk.sales, 'Sales')}${box(u, 'app:stock', adm || has(u, 'stock'), adm || lk.stock, 'Stock')}${box(u, 'app:prices', adm || has(u, 'prices'), adm || lk.prices, 'Price List')}${box(u, 'app:billing', adm || has(u, 'billing'), adm, 'Billing')}${hubCol ? box(u, 'hub', adm || S.home.hubUsers.indexOf(String(u.id)) !== -1, adm, 'Lead Hub') : ''}${extra.map(c => box(u, 'tile:' + c.id, adm || (S.home.hidden[c.id] || []).indexOf(String(u.id)) === -1, adm, c.name)).join('')}
       ${box(u, 'can_view_cost', adm || u.can_view_cost === true, adm, 'Buying prices')}${box(u, 'can_see_all_quotes', adm || u.can_see_all_quotes === true, adm, 'Sees all quotes and leads')}</tr>`;
   }).join('');
   return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app, and one column for each app on the home screen: tick who sees it. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
-    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th>${hubCol ? '<th scope="col" class="c">Lead Hub</th>' : ''}${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint" style="padding-bottom:16px">${hubCol ? 'Lead Hub opens only for the people ticked here, and they get all of it, settings included.' : 'Lead Hub is admin-only; the team gets its leads inside Sales.'} Price List runs on the Stock login, so ticking it also turns Stock on. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
+    <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th><th scope="col" class="c">Billing</th>${hubCol ? '<th scope="col" class="c">Lead Hub</th>' : ''}${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint" style="padding-bottom:16px">${hubCol ? 'Lead Hub opens only for the people ticked here, and they get all of it, settings included.' : 'Lead Hub is admin-only; the team gets its leads inside Sales.'} Price List runs on the Stock login, so ticking it also turns Stock on. What each person may do in Billing (which companies, cancel, e-way bills) is set in Billing › Settings. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
     <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
       <label>Full name<input class="in" name="name" required maxlength="60"></label>
       <label>Email<input class="in" name="email" type="email" required></label>
@@ -508,6 +511,7 @@ function setApp(id, app, on) {   // writes the same "access" list the sales app 
   if (app === 'sales') SALES_PARTS.forEach(on ? add : drop);
   if (app === 'stock') { if (on) add('stock'); else { drop('stock'); drop('prices'); } }
   if (app === 'prices') { if (on) { add('prices'); add('stock'); } else drop('prices'); }
+  if (app === 'billing') { if (on) add('billing'); else drop('billing'); }
   list = PARTS.filter(p => list.indexOf(p) !== -1);
   return setUser(id, 'access', list.length === PARTS.length ? '' : (list.join(',') || 'none'));
 }
