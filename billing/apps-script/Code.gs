@@ -58,10 +58,12 @@ var ACTIONS = {
     var companies = getState_('companies');
     if (!companies || !companies.length) { companies = salesCompanies_(); if (companies.length) setState_('companies', companies); }
     companies = companies.map(function (c) { c.portalPassSet = !!PROPS.getProperty('PORTAL_' + c.id); return c; });
-    return { companies: companies, users: billingUsers_(), me: u.id, settings: st, invoices: listInvoices_(u) };
+    return { companies: companies, users: billingUsers_(), me: u.id, settings: st, invoices: listInvoices_(u), parties: getState_('parties') || [], items: getState_('items') || [] };
   },
   saveState: function (d, u) {
-    need_(u, 'settings');
+    try { if (d.parties) setState_('parties', d.parties.slice(-250)); } catch (e) {}   // anyone who bills may add parties and items
+    try { if (d.items) setState_('items', d.items.slice(-300)); } catch (e) {}
+    if (u.role !== 'Admin' && (u.perms || []).indexOf('settings') < 0) return true;
     if (d.companies) setState_('companies', d.companies.map(function (c) { delete c.portalPassSet; return c; }));
     if (d.users) { var map = {}; d.users.forEach(function (x) { if (x.role !== 'Admin') map[x.id] = { role: x.role, companies: x.companies || [], perms: x.perms || [], limit: Number(x.limit) || 0 }; }); setState_('billingUsers', map); }
     if (d.settings) { delete d.settings.apiKey; setState_('settings', d.settings); }
@@ -77,6 +79,10 @@ var ACTIONS = {
   },
   saveInvoice: function (inv, u) { canCompany_(u, inv.companyId); upsertInvoice_(inv, u); return true; },
   listClients: function () { return salesClients_(); },
+  listItems: function () {
+    return rows_('Prices').map(function (o) { return { desc: str_(o.name), hsn: '', unit: (str_(o.unit) || 'NOS').toUpperCase().slice(0, 3), rate: Number(o.price) || 0, gst: 18 }; })
+      .filter(function (x) { return x.desc; }).slice(0, 2000);
+  },
   salesCompanies: function (d, u) { need_(u, 'settings'); return salesCompanies_(); },
   listQuotes: function () { return salesQuotes_(); },
   gstinLookup: function (d) { return Provider.gstin(d.gstin); },
