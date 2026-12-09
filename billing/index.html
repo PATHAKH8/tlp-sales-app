@@ -149,6 +149,42 @@ textarea.in{height:auto;padding:8px 10px;resize:vertical}
 .t-compact{gap:8px;padding:26px 30px}.t-compact .d-tbl{border-radius:0}.t-compact .d-tbl th{background:#fff;color:#141B2D;border-bottom:1.5px solid #141B2D}
 .t-compact .d-irn{background:#fff;border:1px solid #E2E7F0}.t-compact .d-t{font-size:1.4em}
 @media (max-width:420px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ---------- laptop / desktop ---------- */
+#side,.side-col{display:none}
+.split2{display:flex;flex-direction:column;gap:12px}
+@media (min-width:1024px){
+  body{background:#EEF1F6}
+  .shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+  #side:not([hidden]){display:flex;flex-direction:column;gap:6px;background:var(--blue);color:#fff;padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+  #side .brand{display:flex;flex-direction:column;gap:2px;padding:0 6px 10px}
+  #side .brand small{opacity:.8;font-size:12px}#side .brand b{font-size:22px;font-weight:800}#side .brand .mode{align-self:flex-start;margin-top:4px}
+  #side .coswitch{margin-bottom:8px}
+  .slbl{font-size:11px;font-weight:700;letter-spacing:.06em;opacity:.7;padding:10px 8px 2px}
+  .snav{display:flex;flex-direction:column;gap:2px}
+  .snav button,.snav-home{display:flex;align-items:center;gap:10px;height:40px;border:none;border-radius:10px;background:transparent;color:#fff;padding:0 10px;font-weight:600;text-align:left;text-decoration:none;font-size:14px}
+  .snav button:hover,.snav-home:hover{background:rgba(255,255,255,.12)}
+  .snav button.on{background:#fff;color:var(--blue)}
+  .snav-home{margin-top:auto;opacity:.85}
+  #app{max-width:1240px;width:100%;margin:0;padding-bottom:24px}
+  .hero{padding:22px 32px;border-radius:0 0 18px 18px}.hero>.row,.hero .coswitch{display:none}
+  .stats{max-width:680px}
+  .bar{padding:14px 32px}.pad{padding:18px 32px}
+  .tilegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .act{position:sticky;bottom:0;left:auto;right:auto;max-width:none;margin:0;padding:12px 32px;justify-content:flex-end}
+  .act .btn{flex:none;min-width:180px}.act.col{flex-direction:row;flex-wrap:wrap;align-items:center}.act.col .row{flex:none}
+  #app{padding-bottom:0}
+  .split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
+  .split>.pad:first-child{padding-right:12px}
+  .side-col{display:block;position:sticky;top:70px;padding-left:12px}
+  .side-col .docwrap{max-height:calc(100vh - 170px);overflow:auto}
+  .split2{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}
+  .dside{position:sticky;top:70px}
+  .docwrap{max-width:860px}
+  .sheet-card{bottom:auto;top:50%;transform:translateY(-50%);border-radius:18px;max-width:560px;left:250px}
+  #toast{left:calc(50% + 125px);bottom:28px}
+  .tabs{padding:0 32px}
+}
+@media (min-width:1440px){.tilegrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media print{
   @page{size:A4;margin:0}
   body{background:#fff}
@@ -162,7 +198,7 @@ textarea.in{height:auto;padding:8px 10px;resize:vertical}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div class="shell"><aside id="side" hidden></aside><main id="app"></main></div>
 <div id="sheet" hidden></div>
 <div id="toast" hidden role="status"></div>
 <script>
@@ -659,8 +695,29 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (api.live() && !signedIn() && view !== 'settings') view = 'login';
     var fn = { login: vLogin, home: vHome, edit: vEdit, review: vReview, doc: vDoc, ewb: vEwb, settings: vSettings, list: vList }[view] || vHome;
     app.innerHTML = fn();
+    var side = $('#side');
+    if (side) { side.innerHTML = view === 'login' ? '' : sideNav(); side.hidden = view === 'login'; bindSide(); }
     bind[view] && bind[view]();
     fitDocs();
+  }
+  function sideNav() {
+    var nav = [['home', 'Home', ICON.home], ['list', 'All bills', ICON.list], ['ewb', 'E-way bills', ICON.truck]];
+    if (can('settings')) nav.push(['settings', 'Settings', ICON.gear]);
+    var news = [['B2B', 'b2b', 'Tax invoice (B2B)'], ['B2C', 'b2c', 'Unregistered buyer'], ['EXP', 'exp', 'Export'], ['CRN', 'crn', 'Credit / debit note'], ['CHL', 'chl', 'Challan / transfer']]
+      .filter(function (t) { return can(t[1]); });
+    return '<div class="brand"><small>TL Pathak Group</small><b>Billing</b>' + modeBadge() + '</div>' +
+      '<select id="coSwitch2" class="coswitch" aria-label="Company">' + myCompanies().map(function (c) {
+        return '<option value="' + c.id + '"' + (c.id === S.companyId ? ' selected' : '') + '>' + h(c.name) + (c.city ? ' · ' + h(c.city) : '') + '</option>'; }).join('') + '</select>' +
+      '<nav class="snav">' + nav.map(function (n) { return '<button data-go="' + n[0] + '" class="' + (view === n[0] || (n[0] === 'home' && view === 'doc') ? 'on' : '') + '">' + n[2] + n[1] + '</button>'; }).join('') + '</nav>' +
+      (news.length ? '<small class="slbl">NEW</small><nav class="snav">' + news.map(function (n) { return '<button data-new="' + n[0] + '" class="' + (view === 'edit' && S.draft && S.draft.type === n[0] ? 'on' : '') + '">+ ' + n[2] + '</button>'; }).join('') + '</nav>' : '') +
+      '<a class="snav-home" href="' + h(S.settings.homeUrl || '../home/') + '">' + ICON.home + 'All TL Pathak apps</a>';
+  }
+  function bindSide() {
+    var sw = $('#coSwitch2'); if (sw) sw.onchange = function () { S.companyId = this.value; save(); if (view === 'home' || view === 'list') render(); else go('home'); };
+  }
+  function livePreview() {
+    var box = $('#livePrev'); if (!box || !S.draft || box.offsetParent === null) return;
+    box.innerHTML = '<div>' + docHtml(S.draft, co(S.draft.companyId)) + '</div>'; fitDocs();
   }
   function modeBadge() {
     return '<span class="mode ' + (api.live() ? (S.settings.testMode ? 'amber' : 'green') : 'grey') + '">' + (api.live() ? (S.settings.testMode ? 'Live · sandbox' : 'Live') : 'Demo') + '</span>';
@@ -709,7 +766,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="' + (expiring ? 'hot' : '') + '"><small>EWB expiring</small><b>' + expiring + '</b></div></div></header>' +
       (low ? '<div class="warn">Provider credits low (' + S.settings.credits + '). Top up before they run out.</div>' : '') +
       (!c.gstin ? '<div class="warn">Add the GSTIN for ' + h(c.name) + ' in Settings › Companies before making bills.</div>' : '') +
-      '<section class="pad"><h2 class="lbl">CREATE</h2><div class="grid2">' + tiles.map(function (t) {
+      '<section class="pad"><h2 class="lbl">CREATE</h2><div class="grid2 tilegrid">' + tiles.map(function (t) {
         return '<button class="tile" data-new="' + t[0] + '"><span class="tag ' + t[2] + '">' + t[3] + '</span><b>' + t[4] + '</b><small>' + t[5] + '</small></button>';
       }).join('') + '</div>' +
       '<div class="row g8 mt10"><button class="btn line f1" data-go="ewb">' + ICON.truck + ' E-way bills</button><button class="btn line f1" data-go="list">' + ICON.list + ' All bills</button></div></section>' +
@@ -760,7 +817,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
     var kindTxt = { INTER: 'IGST (inter-state: ' + c.stcd + ' → ' + (d.pos || b.stcd) + ')', INTRA: 'CGST + SGST (same state ' + c.stcd + ')', NONE: 'No GST (export / SEZ without payment)' }[t.kind];
     return header(spec.label, d.no + ' · ' + c.name, 'home', '<button class="btn sm line" id="pickQuote">' + ICON.down + ' Sales app</button>') +
-      '<section class="pad col g12">' +
+      '<div class="split"><section class="pad col g12">' +
       '<div class="seg">' + typeTabs.map(function (k) { return '<button data-type="' + k + '" class="' + (k === d.type ? 'on' : '') + '">' + k + '</button>'; }).join('') + '</div>' +
       '<div class="card col g8"><div class="grid2">' +
       field('Bill no.', '<input class="in" id="f_no" value="' + h(d.no) + '" maxlength="16">') +
@@ -817,7 +874,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<small class="ok">● Tax set automatically: ' + h(kindTxt) + '</small>' +
       (C.ewbNeeded(d, t) ? '<small class="amb">● Goods over ₹50,000 — an e-way bill will be needed</small>' : '') + '</div>' +
       field('Notes on bill', '<input class="in" id="f_notes" value="' + h(d.notes) + '" placeholder="PO no., delivery terms…">') +
-      '</section><footer class="act"><button class="btn line f1" id="saveDraft">Save draft</button><button class="btn red f2" id="toReview">' +
+      '</section><aside class="side-col pad"><h2 class="lbl">LIVE PREVIEW</h2><div class="docwrap" id="livePrev"></div></aside></div><footer class="act"><button class="btn line f1" id="saveDraft">Save draft</button><button class="btn red f2" id="toReview">' +
       (spec.irn ? 'Review & get IRN →' : 'Review & save →') + '</button></footer>';
   }
   function field(label, inner) { return '<label class="fld"><span>' + label + '</span>' + inner + '</label>'; }
@@ -831,7 +888,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var manual = S.settings.provider === 'manual';
     var withEwbAllowed = can('ewb');
     return header('Review & generate', d.no + ' · ₹' + C.fmtINR(t.total), 'edit') +
-      '<section class="pad col g12"><div class="card col g6"><h2 class="lbl">CHECKS BEFORE THE PORTAL</h2>' +
+      '<div class="split"><section class="pad col g12"><div class="card col g6"><h2 class="lbl">CHECKS BEFORE THE PORTAL</h2>' +
       chk.map(function (x) { return '<div class="row between chkrow"><span>' + h(x.text) + '</span><b class="' + (x.ok ? 'ok' : 'bad') + '">' + (x.ok ? '✓' : '✕') + '</b></div>'; }).join('') + '</div>' +
       (withEwbAllowed && (need || d.type === 'CHL' || tr.withEwb) ? '<div class="card col g8"><div class="row between"><h2 class="lbl">E-WAY BILL · PART B</h2>' +
         '<label class="chk"><input type="checkbox" id="t_with"' + (tr.withEwb ? ' checked' : '') + '> ' + (spec.irn ? 'With IRN' : 'Make e-way bill') + '</label></div>' +
@@ -848,7 +905,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (manual && spec.irn ? '<div class="card col g8"><h3>Paste from portal</h3>' + field('IRN', '<input class="in" id="m_irn" value="">') +
         '<div class="grid2">' + field('Ack no.', '<input class="in" id="m_ack">') + field('E-way bill no.', '<input class="in" id="m_ewb">') + '</div>' +
         field('Signed QR code text', '<textarea class="in" id="m_qr" rows="2"></textarea>') + '</div>' : '') +
-      '</section><footer class="act col g8">' +
+      '</section><aside class="side-col pad"><h2 class="lbl">HOW THE BILL WILL LOOK</h2><div class="docwrap" id="livePrev"></div></aside></div><footer class="act col g8">' +
       (spec.irn && !manual ? '<button class="btn red" id="gen"' + (allOk ? '' : ' disabled') + '>Generate IRN' + (tr.withEwb && withEwbAllowed ? ' + E-way bill' : '') + '</button>' : '') +
       (!spec.irn ? '<button class="btn red" id="saveNoIrn"' + (allOk ? '' : ' disabled') + '>Save bill' + (tr.withEwb && withEwbAllowed && !manual ? ' + make e-way bill' : '') + '</button>' : '') +
       (manual && spec.irn ? '<button class="btn red" id="saveManual">Save with pasted IRN</button>' : '') +
@@ -1063,7 +1120,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function sDesign() {
     var c = co(viewArg && viewArg.co ? viewArg.co : S.companyId), d = c.design;
     var sample = sampleInvoice(c);
-    return '<select class="in" id="dPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select>' +
+    return '<div class="split2"><div class="col g12"><select class="in" id="dPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select>' +
       '<div class="card col g8" id="dForm" data-id="' + c.id + '"><h3>Layout</h3><div class="seg three">' + [['classic', 'Classic'], ['modern', 'Modern'], ['compact', 'Compact']].map(function (x) {
         return '<button data-tpl="' + x[0] + '" class="' + (d.template === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
@@ -1080,7 +1137,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       field('Signatory', '<input class="in" data-d="signatory" value="' + h(d.signatory) + '">') +
       field('Footer line', '<input class="in" data-d="footer" value="' + h(d.footer) + '">') +
       '<div class="row g8"><button class="btn line f1" id="dReset">Reset</button><button class="btn blue f1" id="dSave">Save design</button></div></div>' +
-      '<h2 class="lbl">LIVE PREVIEW</h2><div class="docwrap" id="dPrev"><div>' + docHtml(sample, c, d) + '</div></div>';
+      '</div><aside class="col g8 dside"><h2 class="lbl">LIVE PREVIEW</h2><div class="docwrap" id="dPrev"><div>' + docHtml(sample, c, d) + '</div></div></aside></div>';
   }
 
   function sampleInvoice(c) {
@@ -1216,14 +1273,18 @@ if (typeof module !== 'undefined') module.exports = Core;
   var bind = {
     home: function () {
       var sw = $('#coSwitch'); if (sw) sw.onchange = function () { S.companyId = this.value; save(); render(); };
-      $$('[data-new]').forEach(function (b) { b.onclick = function () { S.draft = newDraft(b.dataset.new); go('edit'); }; });
       bindOpen();
     },
     list: function () { var q = $('#q'); q.oninput = function () { var v = q.value; viewArg = v; render(); var n = $('#q'); n.focus(); n.setSelectionRange(v.length, v.length); }; bindOpen(); },
     edit: function () {
       var d = S.draft;
       $$('.edit-live input, .edit-live select');
-      $('#app').oninput = function (e) { if (e.target.matches('[data-k="rate"],[data-k="qty"],[data-k="disc"]')) { readEdit(); refreshTotals(); } };
+      var pt = 0;
+      $('#app').oninput = function (e) {
+        if (e.target.matches('[data-k="rate"],[data-k="qty"],[data-k="disc"]')) { readEdit(); refreshTotals(); }
+        clearTimeout(pt); pt = setTimeout(function () { readEdit(); livePreview(); }, 300);
+      };
+      livePreview();
       $('#app').onchange = function (e) { if (e.target.matches('[data-k="gst"], #b_stcd')) { readEdit(); render(); } };
       $$('[data-type]').forEach(function (b) {
         b.onclick = function () {
@@ -1264,6 +1325,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     review: function () {
       var d = S.draft, c = co(d.companyId);
       $('#app').onchange = function (e) { if (e.target.id === 't_with') { readReview(); render(); } };
+      livePreview();
       var g = $('#gen'); if (g) g.onclick = function () { readReview(); runGenerate('irn'); };
       var s = $('#saveNoIrn');
       if (s) s.onclick = function () {
@@ -1510,6 +1572,8 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* global clicks */
   document.addEventListener('click', function (e) {
+    var nw = e.target.closest('[data-new]');
+    if (nw) { e.preventDefault(); S.draft = newDraft(nw.dataset.new); go('edit'); return; }
     var g = e.target.closest('[data-go]');
     if (g) { e.preventDefault(); if (view === 'edit' && S.draft) readEdit(); go(g.dataset.go); }
   });
