@@ -8,7 +8,7 @@
 <meta name="claude:search" content="A phone-first billing app for making GST tax invoices, e-invoices with IRN and QR code, and e-way bills across several companies. Users pick a quote, review tax, generate the IRN, print the bill and track e-way bills. It has settings for companies, users, numbering, GST provider and an invoice designer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif:wght@400;700&family=Roboto:wght@400;500;700&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 :root{--blue:#12357A;--blue2:#0B2457;--red:#D7262E;--ink:#141B2D;--mut:#5B6478;--line:#DCE2EE;--soft:#EEF1F6;--bg:#F4F6FA;--ok:#0F6B4E;--amb:#8A4B00;--bad:#A3161D}
 *{box-sizing:border-box}
@@ -280,7 +280,7 @@ details.mcardw summary{font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<main id="app"><div style="min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;font:600 17px system-ui,sans-serif;color:#344054"><div>Loading Billing…</div><small id="bootNote" style="font-weight:400;font-size:14px;color:#667085"></small></div></main>
 <div id="sheet" hidden></div>
 <div id="toast" hidden role="status"></div>
 <script>
@@ -2188,14 +2188,18 @@ if (typeof module !== 'undefined') module.exports = Core;
       var sales = j && String(j.apiUrl || '').trim();
       if (!sales) return 'open';
       if (!tok) return 'signin';
-      return fetch(sales, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      var stop = window.AbortController ? new AbortController() : null, slow = false;
+      var note = setTimeout(function () { var n = document.getElementById('bootNote'); if (n) n.textContent = 'Checking your login with the server…'; }, 3000);
+      var limit = setTimeout(function () { slow = true; if (stop) stop.abort(); }, 20000);
+      var done = function (v) { clearTimeout(note); clearTimeout(limit); return v; };
+      return fetch(sales, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: stop ? stop.signal : undefined,
         body: JSON.stringify({ action: 'batch', token: tok, calls: [{ action: 'me' }, { action: 'db', table: 'profiles', op: 'select' }] }) })
         .then(function (r) { return r.json(); }).then(function (o) {
           var l = (o && o.data) || [], id = l[0] && l[0].data && l[0].data.user && l[0].data.user.id;
           var u = ((l[1] && l[1].data) || []).filter(function (x) { return String(x.id) === String(id); })[0];
-          if (!u) return 'signin';
-          return String(u.role).toLowerCase() === 'admin' && u.approved === true ? 'open' : 'notyet';
-        });
+          if (!u) return done('signin');
+          return done(String(u.role).toLowerCase() === 'admin' && u.approved === true ? 'open' : 'notyet');
+        }).catch(function (e) { done(); if (slow) return 'slow'; throw e; });
     }).catch(function () { return 'open'; });
   }
   fetch('config.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; })
@@ -2204,7 +2208,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     .then(function (g) {
       if (g === 'open') return boot();
       view = 'login';
-      viewArg = { msg: g === 'signin' ? 'Please sign in' : 'Billing is being set up — the admin will switch it on soon' };
+      viewArg = { msg: g === 'signin' ? 'Please sign in' : g === 'slow' ? 'The server is taking too long to answer. Check your internet and open Billing again.' : 'Billing is being set up — the admin will switch it on soon' };
       render();
     });
 })();
