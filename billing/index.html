@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12357A">
+<title>TL Pathak Billing</title>
+<meta name="claude:search" content="A phone-first billing app for making GST tax invoices, e-invoices with IRN and QR code, and e-way bills across several companies. Users pick a quote, review tax, generate the IRN, print the bill and track e-way bills. It has settings for companies, users, numbering, GST provider and an invoice designer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif:wght@400;700&family=Roboto:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--blue:#12357A;--blue2:#0B2457;--red:#D7262E;--ink:#141B2D;--mut:#5B6478;--line:#DCE2EE;--soft:#EEF1F6;--bg:#F4F6FA;--ok:#0F6B4E;--amb:#8A4B00;--bad:#A3161D}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:760px;margin:0 auto;min-height:100vh;padding-bottom:110px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3{margin:0}
+h3{font-size:14px;font-weight:700}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.wrap{flex-wrap:wrap}
+.between{justify-content:space-between}.f1{flex:1}.f2{flex:2}.c{text-align:center;align-self:center}
+.g6{gap:6px}.g8{gap:8px}.g10{gap:10px}.g12{gap:12px}.mt6{margin-top:6px}.mt10{margin-top:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pad{padding:14px 16px}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.amb{color:var(--amb)}.bad{color:var(--bad)}.mono{font-variant-numeric:tabular-nums}
+small{font-size:12px}
+.lbl{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.06em}
+.hero{background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.hero h1{font-size:21px;font-weight:800}.hero small{opacity:.85}
+.coswitch{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;height:40px;padding:0 10px;font-weight:600}
+.coswitch option{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:rgba(255,255,255,.12);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column}
+.stats small{font-size:11px}.stats b{font-size:17px;font-weight:800}.stats .hot{background:var(--red)}
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+.bar .ttl{flex:1;min-width:0;display:flex;flex-direction:column}.bar h1{font-size:17px;font-weight:800}
+.bar .ttl span{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:40px;height:40px;border-radius:10px;border:none;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.ic.sm{width:36px;height:36px}.ic.light{background:rgba(255,255,255,.15);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.card.empty{color:var(--mut);text-align:center;padding:20px}
+.card.list{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:none;border-bottom:1px solid var(--soft);background:#fff;text-align:left;width:100%}
+.li:last-child{border-bottom:none}.li b{font-size:13px}.li small{color:var(--mut)}
+.grid2 .tile{min-width:0}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:5px;text-align:left}
+.tile b{font-size:14px}.tile small{color:var(--mut);font-size:11px}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;align-self:flex-start}
+.tag.blue{color:var(--blue);background:#E6EDFB}.tag.amber{color:var(--amb);background:#FDF0DD}.tag.green{color:var(--ok);background:#DFF4EC}
+.tag.teal{color:#0B5E6B;background:#DDF2F5}.tag.purple{color:#5B2A86;background:#EFE5F8}.tag.red{color:var(--bad);background:#FBE5E6}
+.chip{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.chip.green{color:var(--ok);background:#DFF4EC}.chip.amber{color:var(--amb);background:#FDF0DD}.chip.grey{color:#3D4659;background:var(--soft)}.chip.red{color:#fff;background:var(--red)}
+.btn{height:46px;border-radius:12px;border:none;padding:0 14px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sm{height:36px;font-size:12px;padding:0 10px;border-radius:10px}
+.btn.red{background:var(--red);color:#fff}.btn.blue{background:var(--blue);color:#fff}
+.btn.line{background:#fff;border:1px solid var(--line);color:var(--ink)}.btn.line.bad{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lnk{background:none;border:none;color:var(--blue);font-weight:600;font-size:13px;padding:6px 0}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}.fld>span{font-size:11px;color:var(--mut);font-weight:500}
+.in{height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;width:100%;min-width:0;font-size:14px}
+textarea.in{height:auto;padding:8px 10px;resize:vertical}
+.in:focus{outline:2px solid #9DB4E8;border-color:var(--blue)}
+.in:disabled{background:var(--soft);color:var(--mut)}
+.col-in{padding:2px;height:42px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px}.chk input{width:18px;height:18px;margin:0;accent-color:var(--blue)}
+.sw{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px solid var(--soft)}
+.sw input{width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.seg{display:flex;gap:4px;background:#E4E8F1;border-radius:12px;padding:4px;overflow-x:auto}
+.seg button{flex:1;min-width:52px;height:36px;border:none;border-radius:9px;background:transparent;color:#3D4659;font-size:12px;font-weight:600}
+.seg button.on{background:var(--blue);color:#fff;font-weight:700}
+.pill{height:34px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:0 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;cursor:pointer}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.item{border-top:1px dashed var(--line);padding-top:10px}
+.sub{background:#F8F9FC;border-radius:10px;padding:10px}
+.tot{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.tot div{display:flex;justify-content:space-between}.tot span{color:var(--mut)}
+.tot .big{font-size:16px}.tot .big b{color:var(--blue);font-weight:800}
+.chkrow{font-size:13px;padding:3px 0}
+.info{background:#E6EDFB;color:var(--blue);border-radius:12px;padding:12px;font-size:13px}
+.warn{background:#FDF0DD;color:var(--amb);padding:10px 16px;font-size:13px;font-weight:600}
+.act{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;max-width:760px;margin:0 auto}
+.act.col{flex-direction:column}
+.tabs{display:flex;gap:16px;background:#fff;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:none;background:none;padding:12px 0 10px;font-weight:600;color:var(--mut);white-space:nowrap;border-bottom:2.5px solid transparent}
+.tabs button.on{color:var(--blue);border-color:var(--blue)}
+.radio{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer}
+.radio.on{border-color:var(--blue);background:#F3F6FD}.radio input{margin-top:3px;accent-color:var(--blue)}
+.radio small{color:var(--mut)}
+.adv summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:13px;padding:6px 0}
+.steps{margin:6px 0 0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.logo-prev{width:90px;height:56px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);overflow:hidden;background:#fff}
+.logo-prev img{max-width:100%;max-height:100%}
+.hotb{border:1.5px solid var(--red)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:30;max-width:90vw}
+#sheet{position:fixed;inset:0;z-index:20}
+.sheet-bg{position:absolute;inset:0;background:rgba(20,27,45,.45)}
+.sheet-card{position:absolute;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;background:#fff;border-radius:18px 18px 0 0;padding:16px;max-height:85vh;display:flex;flex-direction:column;gap:10px}
+.sheet-body{overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:env(safe-area-inset-bottom)}
+.mode{font-size:10px;font-weight:700;border-radius:999px;padding:2px 8px;vertical-align:middle;letter-spacing:.02em}
+.mode.grey{background:#fff;color:var(--mut);border:1px solid var(--line)}.mode.amber{background:#FDF0DD;color:var(--amb)}.mode.green{background:#DFF4EC;color:var(--ok)}
+.docwrap{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto}
+/* ---------- printed document ---------- */
+.doc{width:794px;min-height:1050px;padding:34px 38px;background:#fff;color:#141B2D;position:relative;display:flex;flex-direction:column;gap:14px;line-height:1.35}
+.doc small{font-size:.78em;color:#5B6478;font-weight:700;letter-spacing:.05em;display:block}
+.d-head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
+.d-seller{display:flex;gap:12px;align-items:flex-start}
+.d-logo{width:84px;max-height:64px;object-fit:contain}
+.d-name{font-size:1.5em;font-weight:800;color:var(--a)}
+.d-title{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.d-t{font-size:1.8em;font-weight:800;letter-spacing:.04em;color:var(--a2)}
+.d-pill{font-size:.85em;font-weight:700;color:var(--a);border:1px solid var(--a);border-radius:6px;padding:1px 8px}
+.d-copy{font-size:.85em;color:#5B6478}
+.d-irn{display:flex;gap:14px;background:#F4F6FA;border-radius:10px;padding:12px;align-items:center}
+.d-qr{width:110px;height:110px;flex:none;background:#fff;padding:4px}.d-qr svg{width:100%;height:100%}
+.d-irnf{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.d-irnf code{font-size:.85em;word-break:break-all}
+.d-g2{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.d-parties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.d-parties b{display:block}
+.d-note{font-weight:700;color:var(--a)}
+.d-tbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #C9D1E0;border-radius:8px;overflow:hidden}
+.d-tbl th{background:var(--a);color:#fff;font-weight:600;text-align:left;padding:7px 8px}
+.d-tbl td{padding:7px 8px;border-top:1px solid #E2E7F0;vertical-align:top}
+.d-tbl .r{text-align:right}
+.d-hsn th{background:#F4F6FA;color:#141B2D}
+.d-mid{display:flex;gap:16px;align-items:flex-start}
+.d-tot{width:250px;display:flex;flex-direction:column;gap:4px}
+.d-tot div{display:flex;justify-content:space-between}
+.d-grand{background:#F4F6FA;padding:8px;border-radius:6px;font-size:1.15em;font-weight:800}.d-grand b{color:var(--a)}
+.d-words{margin-top:8px}
+.d-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.d-box{border:1px solid #E2E7F0;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.d-box .pre{white-space:pre-line;color:#3D4659}
+.d-sign{align-items:flex-end;justify-content:space-between;min-height:120px;text-align:right}
+.d-dec{font-size:.85em;color:#5B6478;text-align:left}
+.d-sig{display:flex;flex-direction:column;align-items:flex-end}
+.d-foot{margin-top:auto;border-top:2px solid var(--a2);padding-top:8px;display:flex;justify-content:space-between;gap:10px;color:#5B6478;font-size:.9em}
+.d-void,.d-test{position:absolute;top:44%;left:0;right:0;text-align:center;font-weight:800;transform:rotate(-18deg);pointer-events:none}
+.d-void{font-size:90px;color:rgba(215,38,46,.18)}.d-test{font-size:30px;color:rgba(138,75,0,.25)}
+/* modern: colour band header */
+.t-modern .d-head{background:var(--a);color:#fff;margin:-34px -38px 0;padding:24px 38px;border-bottom:6px solid var(--a2)}
+.t-modern .d-name,.t-modern .d-t{color:#fff}.t-modern .d-pill{color:#fff;border-color:#fff}.t-modern .d-copy{color:#E6EDFB}
+.t-modern .d-tbl th{background:#F4F6FA;color:var(--a);border-bottom:2px solid var(--a)}
+/* compact: tighter, plain lines */
+.t-compact{gap:8px;padding:26px 30px}.t-compact .d-tbl{border-radius:0}.t-compact .d-tbl th{background:#fff;color:#141B2D;border-bottom:1.5px solid #141B2D}
+.t-compact .d-irn{background:#fff;border:1px solid #E2E7F0}.t-compact .d-t{font-size:1.4em}
+@media (max-width:420px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;zoom:1!important}
+  .docwrap{border:none;overflow:visible}
+  .doc{min-height:1123px}
+  .d-tbl th,.d-grand,.d-irn,.t-modern .d-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="sheet" hidden></div>
+<div id="toast" hidden role="status"></div>
+<script>
+/* TL Pathak Billing — core logic (tax, totals, government JSON). No DOM here. */
+var Core = (function () {
+  var STATES = {
+    '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand',
+    '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim',
+    '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya',
+    '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh',
+    '24': 'Gujarat', '26': 'Dadra & Nagar Haveli and Daman & Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa',
+    '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar',
+    '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '96': 'Foreign Country', '97': 'Other Territory'
+  };
+
+  var DOC_TYPES = {
+    B2B: { label: 'Tax invoice (B2B)', irn: true, nicDoc: 'INV', supTyp: 'B2B' },
+    B2C: { label: 'Tax invoice (unregistered buyer)', irn: false, nicDoc: 'INV' },
+    EXP: { label: 'Export invoice', irn: true, nicDoc: 'INV' },
+    SEZ: { label: 'SEZ invoice', irn: true, nicDoc: 'INV' },
+    CRN: { label: 'Credit note', irn: true, nicDoc: 'CRN', supTyp: 'B2B' },
+    DBN: { label: 'Debit note', irn: true, nicDoc: 'DBN', supTyp: 'B2B' },
+    CHL: { label: 'Delivery challan / branch transfer', irn: false, nicDoc: 'CHL' }
+  };
+
+  var GSTIN_RE = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+  function r2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+
+  function validGstin(g) {
+    if (!g) return false;
+    g = String(g).toUpperCase().trim();
+    if (!GSTIN_RE.test(g)) return false;
+    // checksum (mod 36)
+    var chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', sum = 0;
+    for (var i = 0; i < 14; i++) {
+      var v = chars.indexOf(g[i]) * (i % 2 === 0 ? 1 : 2);
+      sum += Math.floor(v / 36) + (v % 36);
+    }
+    var check = chars[(36 - (sum % 36)) % 36];
+    return check === g[14];
+  }
+
+  function stateFromGstin(g) { return g && /^[0-9]{2}/.test(g) ? g.slice(0, 2) : ''; }
+
+  /* Decide tax kind: 'INTRA' (CGST+SGST), 'INTER' (IGST) or 'NONE' (export/SEZ without payment) */
+  function taxKind(inv, company) {
+    if (inv.type === 'EXP' || inv.type === 'SEZ') return inv.withPay ? 'INTER' : 'NONE';
+    if (inv.type === 'CHL' && !inv.chlTaxable) return 'NONE';
+    var pos = inv.pos || (inv.buyer && inv.buyer.stcd);
+    return pos && pos === company.stcd ? 'INTRA' : 'INTER';
+  }
+
+  function computeTotals(inv, company) {
+    var kind = taxKind(inv, company);
+    var lines = (inv.items || []).map(function (it, i) {
+      var qty = Number(it.qty) || 0, rate = Number(it.rate) || 0, disc = Number(it.disc) || 0;
+      var gross = r2(qty * rate);
+      var taxable = r2(gross - disc);
+      var gst = Number(it.gst);
+      if (isNaN(gst)) gst = 18;
+      var igst = 0, cgst = 0, sgst = 0;
+      if (kind === 'INTER') igst = r2(taxable * gst / 100);
+      else if (kind === 'INTRA') { cgst = r2(taxable * gst / 200); sgst = cgst; }
+      return {
+        sl: i + 1, desc: it.desc || '', hsn: String(it.hsn || ''), qty: qty, unit: it.unit || 'NOS', rate: rate,
+        gross: gross, disc: disc, taxable: taxable, gst: gst, igst: igst, cgst: cgst, sgst: sgst,
+        total: r2(taxable + igst + cgst + sgst), isService: String(it.hsn || '').indexOf('99') === 0
+      };
+    });
+    var sum = function (k) { return r2(lines.reduce(function (a, l) { return a + l[k]; }, 0)); };
+    var taxable = sum('taxable'), igst = sum('igst'), cgst = sum('cgst'), sgst = sum('sgst');
+    var exact = r2(taxable + igst + cgst + sgst);
+    var rounded = inv.noRound ? exact : Math.round(exact);
+    var hsn = {};
+    lines.forEach(function (l) {
+      var k = l.hsn + '|' + l.gst;
+      if (!hsn[k]) hsn[k] = { hsn: l.hsn, gst: l.gst, taxable: 0, igst: 0, cgst: 0, sgst: 0 };
+      ['taxable', 'igst', 'cgst', 'sgst'].forEach(function (f) { hsn[k][f] = r2(hsn[k][f] + l[f]); });
+    });
+    return {
+      kind: kind, lines: lines, taxable: taxable, igst: igst, cgst: cgst, sgst: sgst,
+      roundOff: r2(rounded - exact), total: r2(rounded), hsnSummary: Object.keys(hsn).map(function (k) { return hsn[k]; })
+    };
+  }
+
+  /* e-way bill is needed for goods over ₹50,000 (consignment value) */
+  function ewbNeeded(inv, totals) {
+    var goods = totals.lines.some(function (l) { return !l.isService; });
+    return goods && totals.total > 50000;
+  }
+
+  function fmtINR(n, dec) {
+    if (dec === undefined) dec = 2;
+    var neg = n < 0; n = Math.abs(Number(n) || 0);
+    var parts = n.toFixed(dec).split('.');
+    var x = parts[0], last3 = x.slice(-3), rest = x.slice(0, -3);
+    if (rest) last3 = ',' + last3;
+    var out = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + last3;
+    return (neg ? '-' : '') + out + (dec ? '.' + parts[1] : '');
+  }
+
+  function words(n) {
+    var a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+      'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    var b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    function two(x) { return x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : ''); }
+    function three(x) { var h = Math.floor(x / 100), r = x % 100; return (h ? a[h] + ' Hundred' + (r ? ' ' : '') : '') + (r ? two(r) : ''); }
+    function conv(x) {
+      if (x === 0) return 'Zero';
+      var out = [], cr = Math.floor(x / 10000000); x %= 10000000;
+      var lk = Math.floor(x / 100000); x %= 100000;
+      var th = Math.floor(x / 1000); x %= 1000;
+      if (cr) out.push(conv(cr) + ' Crore');
+      if (lk) out.push(two(lk) + ' Lakh');
+      if (th) out.push(two(th) + ' Thousand');
+      if (x) out.push(three(x));
+      return out.join(' ');
+    }
+    n = Math.abs(Number(n) || 0);
+    var rupees = Math.floor(n), paise = Math.round((n - rupees) * 100);
+    return 'Rupees ' + conv(rupees) + (paise ? ' and ' + two(paise) + ' Paise' : '') + ' Only';
+  }
+
+  function dmy(iso) { // 2026-12-09 -> 09/12/2026
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+
+  function addrLines(addr) { // split a long address into Addr1 / Addr2 (max 100 chars each)
+    addr = String(addr || '').replace(/\s+/g, ' ').trim();
+    if (addr.length < 3) addr = addr + '   ';
+    return [addr.slice(0, 100), addr.length > 100 ? addr.slice(100, 200) : undefined];
+  }
+
+  function supTyp(inv) {
+    if (inv.type === 'EXP') return inv.withPay ? 'EXPWP' : 'EXPWOP';
+    if (inv.type === 'SEZ') return inv.withPay ? 'SEZWP' : 'SEZWOP';
+    return 'B2B';
+  }
+
+  /* Government e-invoice JSON (schema version 1.1) */
+  function buildEinvoice(inv, company) {
+    var t = computeTotals(inv, company);
+    var sa = addrLines(company.addr), b = inv.buyer || {}, ba = addrLines(b.addr);
+    var isExp = inv.type === 'EXP';
+    var j = {
+      Version: '1.1',
+      TranDtls: { TaxSch: 'GST', SupTyp: supTyp(inv), RegRev: inv.reverseCharge ? 'Y' : 'N', IgstOnIntra: 'N' },
+      DocDtls: { Typ: DOC_TYPES[inv.type] ? DOC_TYPES[inv.type].nicDoc : 'INV', No: inv.no, Dt: dmy(inv.date) },
+      SellerDtls: {
+        Gstin: company.gstin, LglNm: company.legalName || company.name, TrdNm: company.name,
+        Addr1: sa[0], Addr2: sa[1], Loc: company.city, Pin: Number(company.pin), Stcd: company.stcd,
+        Ph: company.phone ? String(company.phone).replace(/\D/g, '').slice(-10) : undefined, Em: company.email || undefined
+      },
+      BuyerDtls: {
+        Gstin: isExp ? 'URP' : String(b.gstin || '').toUpperCase(), LglNm: b.name, Pos: isExp ? '96' : (inv.pos || b.stcd),
+        Addr1: ba[0], Addr2: ba[1], Loc: b.city, Pin: isExp ? 999999 : Number(b.pin), Stcd: isExp ? '96' : b.stcd,
+        Ph: b.phone ? String(b.phone).replace(/\D/g, '').slice(-10) : undefined
+      },
+      ItemList: t.lines.map(function (l) {
+        return {
+          SlNo: String(l.sl), PrdDesc: l.desc.slice(0, 300), IsServc: l.isService ? 'Y' : 'N', HsnCd: l.hsn,
+          Qty: l.qty, Unit: l.isService ? undefined : l.unit, UnitPrice: l.rate, TotAmt: l.gross, Discount: l.disc,
+          AssAmt: l.taxable, GstRt: t.kind === 'NONE' ? 0 : l.gst, IgstAmt: l.igst, CgstAmt: l.cgst, SgstAmt: l.sgst,
+          TotItemVal: l.total
+        };
+      }),
+      ValDtls: { AssVal: t.taxable, CgstVal: t.cgst, SgstVal: t.sgst, IgstVal: t.igst, RndOffAmt: t.roundOff, TotInvVal: t.total }
+    };
+    if (inv.ship && !inv.ship.same) {
+      var sh = addrLines(inv.ship.addr);
+      j.ShipDtls = {
+        Gstin: inv.ship.gstin || 'URP', LglNm: inv.ship.name || b.name, Addr1: sh[0], Addr2: sh[1],
+        Loc: inv.ship.city, Pin: Number(inv.ship.pin), Stcd: inv.ship.stcd
+      };
+    }
+    if (isExp) {
+      j.ExpDtls = { ShipBNo: inv.exp && inv.exp.sbNo || undefined, Port: inv.exp && inv.exp.port || undefined,
+        CntCode: inv.exp && inv.exp.country || undefined, ForCur: inv.exp && inv.exp.currency || undefined };
+    }
+    if (inv.refDoc && (inv.type === 'CRN' || inv.type === 'DBN')) {
+      j.RefDtls = { PrecDocDtls: [{ InvNo: inv.refDoc.no, InvDt: dmy(inv.refDoc.date) }] };
+    }
+    var tr = inv.transport || {};
+    if (tr.withEwb && !t.lines.every(function (l) { return l.isService; })) {
+      j.EwbDtls = {
+        TransId: tr.transId || undefined, TransName: tr.transName || undefined, Distance: Number(tr.distance) || 0,
+        TransMode: tr.vehicle ? (tr.mode || '1') : undefined, VehNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined,
+        VehType: tr.vehicle ? 'R' : undefined
+      };
+    }
+    return clean(j);
+  }
+
+  /* Standalone e-way bill JSON (for B2C bills, challans, branch transfers, or when IRN isn't used) */
+  function buildEwb(inv, company) {
+    var t = computeTotals(inv, company), b = inv.buyer || {}, tr = inv.transport || {};
+    var to = inv.ship && !inv.ship.same ? inv.ship : b;
+    var sub = inv.type === 'CHL' ? (inv.chlReason || '8') : (inv.type === 'EXP' ? '3' : '1');
+    var j = {
+      supplyType: 'O', subSupplyType: sub, subSupplyDesc: sub === '8' ? (inv.chlDesc || 'Branch transfer') : undefined,
+      docType: inv.type === 'CHL' ? 'CHL' : (inv.type === 'B2C' || inv.type === 'B2B' || inv.type === 'EXP' || inv.type === 'SEZ' ? 'INV' : 'OTH'),
+      docNo: inv.no, docDate: dmy(inv.date),
+      fromGstin: company.gstin, fromTrdName: company.name, fromAddr1: addrLines(company.addr)[0], fromPlace: company.city,
+      fromPincode: Number(company.pin), fromStateCode: Number(company.stcd), actFromStateCode: Number(company.stcd),
+      toGstin: b.gstin && validGstin(b.gstin) ? b.gstin.toUpperCase() : 'URP', toTrdName: b.name,
+      toAddr1: addrLines(to.addr)[0], toPlace: to.city, toPincode: Number(to.pin),
+      toStateCode: Number(inv.type === 'EXP' ? 99 : (inv.pos || b.stcd)), actToStateCode: Number(to.stcd || b.stcd),
+      transactionType: inv.ship && !inv.ship.same ? 2 : 1,
+      totalValue: t.taxable, cgstValue: t.cgst, sgstValue: t.sgst, igstValue: t.igst, cessValue: 0,
+      otherValue: t.roundOff, totInvValue: t.total,
+      transMode: tr.vehicle ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
+      transporterId: tr.transId || undefined, transporterName: tr.transName || undefined,
+      vehicleNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined, vehicleType: tr.vehicle ? 'R' : undefined,
+      itemList: t.lines.map(function (l) {
+        return {
+          productName: l.desc.slice(0, 100), productDesc: l.desc.slice(0, 100), hsnCode: Number(l.hsn), quantity: l.qty,
+          qtyUnit: l.unit, taxableAmount: l.taxable,
+          cgstRate: t.kind === 'INTRA' ? l.gst / 2 : 0, sgstRate: t.kind === 'INTRA' ? l.gst / 2 : 0,
+          igstRate: t.kind === 'INTER' ? l.gst : 0, cessRate: 0
+        };
+      })
+    };
+    return clean(j);
+  }
+
+  /* Checks before sending to the portal. Returns a list of {ok, text}. */
+  function checks(inv, company, existingNos) {
+    var t = computeTotals(inv, company), out = [];
+    var spec = DOC_TYPES[inv.type] || {};
+    out.push({ ok: validGstin(company.gstin), text: 'Seller GSTIN valid (' + (company.gstin || 'missing') + ')' });
+    if (spec.irn && inv.type !== 'EXP') out.push({ ok: validGstin(inv.buyer && inv.buyer.gstin), text: 'Buyer GSTIN valid' });
+    if (inv.type === 'B2B' && inv.buyer && inv.buyer.gstin && company.gstin)
+      out.push({ ok: inv.buyer.gstin.toUpperCase() !== company.gstin.toUpperCase(), text: 'Buyer is not the seller' });
+    out.push({ ok: t.lines.length > 0 && t.lines.every(function (l) { return l.desc && l.qty > 0; }), text: 'Every item has a name and quantity' });
+    out.push({ ok: t.lines.every(function (l) { return /^[0-9]{4}([0-9]{2})?([0-9]{2})?$/.test(l.hsn) && (company.hsnDigits || 6) <= l.hsn.length; }),
+      text: 'HSN codes have ' + (company.hsnDigits || 6) + '+ digits' });
+    out.push({ ok: !!inv.no && String(inv.no).length <= 16 && /^[A-Za-z1-9][A-Za-z0-9\/-]*$/.test(inv.no), text: 'Invoice no. ≤16 chars, starts with letter or 1-9' });
+    out.push({ ok: !(existingNos || []).some(function (n) { return String(n).toLowerCase() === String(inv.no).toLowerCase(); }), text: 'Invoice no. unique this FY' });
+    var b = inv.buyer || {};
+    if (inv.type !== 'EXP') out.push({ ok: /^[1-9][0-9]{5}$/.test(String(b.pin || '')), text: 'Buyer PIN code valid' });
+    var age = (Date.now() - new Date(inv.date).getTime()) / 864e5;
+    if (spec.irn) out.push({ ok: age <= 30, text: 'Within 30-day reporting window (day ' + Math.max(0, Math.floor(age)) + ')' });
+    var tr = inv.transport || {};
+    if (tr.withEwb && tr.vehicle) out.push({ ok: /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/.test(tr.vehicle.replace(/\s/g, '').toUpperCase()), text: 'Vehicle no. format' });
+    if (tr.withEwb) out.push({ ok: Number(tr.distance) >= 0 && Number(tr.distance) <= 4000, text: 'Distance 0–4000 km' });
+    return out;
+  }
+
+  function clean(o) { // drop undefined/empty for the strict government schema
+    if (Array.isArray(o)) return o.map(clean);
+    if (o && typeof o === 'object') {
+      var r = {};
+      Object.keys(o).forEach(function (k) {
+        var v = clean(o[k]);
+        if (v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return;
+        if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0) return;
+        r[k] = v;
+      });
+      return r;
+    }
+    return o;
+  }
+
+  /* Next number from prefix/series, e.g. "PIK/26-27/" + 0419 */
+  function fy(dateIso) {
+    var d = dateIso ? new Date(dateIso) : new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
+    var s = m >= 4 ? y : y - 1;
+    return String(s).slice(2) + '-' + String(s + 1).slice(2);
+  }
+  function nextNo(company, type, dateIso) {
+    var series = (company.series && company.series[type]) || { prefix: (company.prefix || 'INV') + '/{FY}/', next: 1, pad: 4 };
+    var pre = series.prefix.replace('{FY}', fy(dateIso));
+    return pre + String(series.next).padStart(series.pad || 4, '0');
+  }
+
+  /* E-way bill validity: 1 day per 200 km (20 km for over-dimensional cargo) */
+  function ewbValidDays(km, odc) { km = Number(km) || 0; var per = odc ? 20 : 200; return Math.max(1, Math.ceil(km / per)); }
+
+  return {
+    STATES: STATES, DOC_TYPES: DOC_TYPES, r2: r2, validGstin: validGstin, stateFromGstin: stateFromGstin,
+    taxKind: taxKind, computeTotals: computeTotals, ewbNeeded: ewbNeeded, fmtINR: fmtINR, words: words, dmy: dmy,
+    buildEinvoice: buildEinvoice, buildEwb: buildEwb, checks: checks, nextNo: nextNo, fy: fy, ewbValidDays: ewbValidDays
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+
+</script>
+<script>
+/* TL Pathak Billing — app UI */
+(function () {
+  var C = Core;
+  var LS = 'tlp_billing_v1';
+  var TOKEN_KEY = 'tlp_session_token';   // the one sign-in shared with Sales, Stock and the app home
+  var serverUrl = '';                    // from billing/config.json
+  var VERSION = '1.0.0';
+
+  /* ---------- default data (major details pre-filled) ---------- */
+  var DEFAULT_DESIGN = {
+    template: 'classic', accent: '#12357A', accent2: '#D7262E', font: 'Inter', fontSize: 12,
+    show: { logo: true, qr: true, ewb: true, hsnSummary: true, bank: true, terms: true, signature: true, words: true, footerCities: true },
+    title: 'TAX INVOICE', copies: ['Original for recipient'],
+    terms: '1. Goods once sold will not be taken back.\n2. Warranty as per our quotation and the manufacturer\'s terms.\n3. Interest @18% p.a. on payments delayed beyond the due date.\n4. Subject to Howrah jurisdiction.',
+    declaration: 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',
+    footer: 'TL Pathak Group · Machines for Future · Think Machines, Think Us.',
+    signatory: 'Authorised signatory'
+  };
+
+  function defaultCompanies() {
+    return [
+      {
+        id: 'pik', name: 'Pathak Industries Kol', legalName: 'Pathak Industries Kol', gstin: '', stcd: '19',
+        addr: '116, 117 G.T. Road, Salkia', city: 'Howrah', pin: '711106', phone: '+91 9681929247', email: 'info@pathak.in',
+        bank: { name: 'ICICI Bank', branch: 'Salkia', acct: '', ifsc: '' }, prefix: 'PIK', hsnDigits: 6, einvoice: true,
+        portalUser: '', logo: '', jurisdiction: 'Howrah',
+        series: {
+          B2B: { prefix: 'PIK/{FY}/', next: 1, pad: 4 }, B2C: { prefix: 'PIKB/{FY}/', next: 1, pad: 4 },
+          EXP: { prefix: 'PIKE/{FY}/', next: 1, pad: 3 }, SEZ: { prefix: 'PIKS/{FY}/', next: 1, pad: 3 },
+          CRN: { prefix: 'PIKC/{FY}/', next: 1, pad: 3 }, DBN: { prefix: 'PIKD/{FY}/', next: 1, pad: 3 },
+          CHL: { prefix: 'PIKT/{FY}/', next: 1, pad: 4 }
+        },
+        design: JSON.parse(JSON.stringify(DEFAULT_DESIGN))
+      },
+      {
+        id: 'pe-blr', name: 'Pathak Engineers', legalName: 'Pathak Engineers', gstin: '', stcd: '29',
+        addr: '', city: 'Bengaluru', pin: '', phone: '', email: 'info@pathak.in',
+        bank: { name: '', branch: '', acct: '', ifsc: '' }, prefix: 'PEB', hsnDigits: 6, einvoice: true,
+        portalUser: '', logo: '', jurisdiction: 'Bengaluru',
+        series: {
+          B2B: { prefix: 'PEB/{FY}/', next: 1, pad: 4 }, B2C: { prefix: 'PEBB/{FY}/', next: 1, pad: 4 },
+          EXP: { prefix: 'PEBE/{FY}/', next: 1, pad: 3 }, SEZ: { prefix: 'PEBS/{FY}/', next: 1, pad: 3 },
+          CRN: { prefix: 'PEBC/{FY}/', next: 1, pad: 3 }, DBN: { prefix: 'PEBD/{FY}/', next: 1, pad: 3 },
+          CHL: { prefix: 'PEBT/{FY}/', next: 1, pad: 4 }
+        },
+        design: Object.assign(JSON.parse(JSON.stringify(DEFAULT_DESIGN)), { terms: DEFAULT_DESIGN.terms.replace('Howrah', 'Bengaluru') })
+      }
+    ];
+  }
+
+  var PERMS = [
+    ['b2b', 'B2B tax invoice + IRN'], ['b2c', 'Unregistered buyer invoice'], ['exp', 'Export / SEZ invoice'],
+    ['crn', 'Credit / debit notes'], ['chl', 'Delivery challan / branch transfer'], ['ewb', 'Make / update e-way bill'],
+    ['cancel', 'Cancel IRN / e-way bill'], ['editPrice', 'Edit price / discount on bill'], ['allBranches', "See all branches' bills"],
+    ['settings', 'Open billing settings']
+  ];
+  var ROLES = {
+    Admin: PERMS.map(function (p) { return p[0]; }),
+    Accounts: ['b2b', 'b2c', 'exp', 'crn', 'chl', 'ewb', 'cancel', 'editPrice'],
+    Sales: ['b2c', 'ewb'],
+    Dispatch: ['chl', 'ewb'],
+    'View only': []
+  };
+
+  var PROVIDERS = {
+    gstinapi: { name: 'gstinapi.in', note: 'Pay per document (≈₹1.20, 3 credits). E-invoice + e-way bill on one key. Free sandbox.', perDoc: 3 },
+    apisathi: { name: 'APISathi', note: 'Prepaid wallet, ≈₹1.30 per e-way bill action. Fill in their endpoint paths under Advanced.', perDoc: 1 },
+    custom: { name: 'Other GSP (custom)', note: 'Any GSP with a REST API. Set the base URL and paths under Advanced.', perDoc: 1 },
+    manual: { name: 'Free — JSON upload', note: 'No provider. The app makes the government JSON; upload it on the portal and paste the IRN back.', perDoc: 0 }
+  };
+
+  function demoClients() {
+    return [
+      { name: 'Sri Balaji Engineering Works', gstin: '29ABCFS1234K1Z3', addr: 'Plot 42, Peenya Industrial Area', city: 'Bengaluru', pin: '560058', stcd: '29', phone: '9845000000' },
+      { name: 'Rajan Tools', gstin: '33AAKFR4421M1Z2', addr: '14, Avinashi Road', city: 'Coimbatore', pin: '641018', stcd: '33', phone: '9443000000' },
+      { name: 'Ludhiana Auto Components', gstin: '03AACCL7781K1Z8', addr: 'Focal Point Phase 7', city: 'Ludhiana', pin: '141010', stcd: '03', phone: '9815000000' }
+    ];
+  }
+  function demoQuotes() {
+    return [
+      { ref: 'TLP-Q-2611', date: '2026-12-02', client: 0, items: [{ desc: 'All geared lathe machine, 6 ft (Indie-Turn series)', hsn: '845811', qty: 1, unit: 'NOS', rate: 340000, gst: 18 }, { desc: 'Transportation charges', hsn: '996511', qty: 1, unit: 'OTH', rate: 9153, gst: 18 }] },
+      { ref: 'TLP-Q-2598', date: '2026-11-28', client: 1, items: [{ desc: 'Horizontal bandsaw machine 10"', hsn: '846130', qty: 1, unit: 'NOS', rate: 158050, gst: 18 }] },
+      { ref: 'TLP-Q-2590', date: '2026-11-25', client: 2, items: [{ desc: 'Radial drill machine 40 mm (Indie-Drill series)', hsn: '845929', qty: 2, unit: 'NOS', rate: 212000, gst: 18 }] }
+    ];
+  }
+
+  /* ---------- state ---------- */
+  var S = load() || {
+    settings: { backendUrl: '', provider: 'gstinapi', testMode: true, credits: 0, lowCredit: 150, advanced: { baseUrl: '', paths: {} } },
+    companies: defaultCompanies(), companyId: 'pik', invoices: [], users: [
+      { id: 'u1', name: 'Hitesh', email: 'pathakh@gmail.com', role: 'Admin', companies: ['pik', 'pe-blr'], perms: ROLES.Admin.slice(), limit: 0 }
+    ], session: { userId: 'u1' }, draft: null
+  };
+  var view = 'home', viewArg = null, settingsTab = 'companies', remote = { clients: null, quotes: null };
+
+  function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
+  function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Could not save on this device'); } }
+
+  function me() { return S.users.find(function (u) { return u.id === S.session.userId; }) || S.users[0]; }
+  function can(p) { var u = me(); return u && (u.role === 'Admin' || u.perms.indexOf(p) >= 0); }
+  function co(id) { return S.companies.find(function (c) { return c.id === (id || S.companyId); }) || S.companies[0]; }
+  function myCompanies() { var u = me(); return S.companies.filter(function (c) { return u.role === 'Admin' || u.companies.indexOf(c.id) >= 0; }); }
+
+  /* ---------- backend (Google Apps Script) or demo ---------- */
+  var api = {
+    live: function () { return !!(serverUrl || S.settings.backendUrl); },
+    call: function (action, data) {
+      if (!api.live()) return Promise.reject(new Error('demo'));
+      var tok = ''; try { tok = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+      return fetch(serverUrl || S.settings.backendUrl, {
+        method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, token: tok, data: data || {} })
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) throw new Error(j.error || 'Server error');
+        return j.data;
+      });
+    },
+    clients: function () { return api.live() ? api.call('listClients') : Promise.resolve(demoClients()); },
+    quotes: function () { return api.live() ? api.call('listQuotes') : Promise.resolve(demoQuotes()); },
+    gstin: function (g) {
+      if (api.live()) return api.call('gstinLookup', { gstin: g });
+      var c = demoClients().find(function (x) { return x.gstin === g; });
+      return c ? Promise.resolve(c) : Promise.reject(new Error('Demo mode: lookup works after the backend is connected'));
+    },
+    generate: function (inv, payload, kind) {
+      if (api.live()) return api.call('generate', { invoice: inv, kind: kind, payload: payload });
+      return new Promise(function (res) { setTimeout(function () { res(mockGenerate(inv, kind)); }, 700); });
+    },
+    ewbAction: function (inv, act, extra) {
+      if (api.live()) return api.call('ewbAction', { invoiceId: inv.id, ewbNo: inv.ewbNo, companyId: inv.companyId, act: act, extra: extra || {} });
+      return Promise.resolve(mockEwbAction(inv, act, extra));
+    },
+    cancelIrn: function (inv, reason) {
+      if (api.live()) return api.call('cancelIrn', { invoiceId: inv.id, irn: inv.irn, companyId: inv.companyId, reason: reason });
+      return Promise.resolve({ cancelled: true, at: new Date().toISOString() });
+    },
+    saveAll: function () {
+      save();
+      if (api.live()) return api.call('saveState', { companies: S.companies, users: S.users, settings: publicSettings() }).catch(function (e) { toast('Not synced: ' + e.message); });
+      return Promise.resolve();
+    },
+    saveInvoice: function (inv) { save(); if (api.live()) api.call('saveInvoice', inv).catch(function (e) { toast('Not synced: ' + e.message); }); }
+  };
+  function publicSettings() { var s = JSON.parse(JSON.stringify(S.settings)); delete s.apiKey; return s; }
+
+  function hex(n) { var s = ''; while (s.length < n) s += Math.random().toString(16).slice(2); return s.slice(0, n); }
+  function digits(n) { var s = '9'; while (s.length < n) s += Math.floor(Math.random() * 10); return s; }
+  function mockGenerate(inv, kind) {
+    var out = { test: true };
+    if (kind === 'irn') {
+      out.irn = hex(64); out.ackNo = digits(15); out.ackDt = new Date().toISOString();
+      out.signedQr = 'TEST|' + inv.no + '|' + out.irn;
+      if (inv.transport && inv.transport.withEwb) { out.ewbNo = digits(14); out.ewbValidTill = validTill(inv); }
+    } else { out.ewbNo = digits(14); out.ewbValidTill = validTill(inv); }
+    return out;
+  }
+  function validTill(inv) {
+    var d = new Date(); d.setDate(d.getDate() + C.ewbValidDays(inv.transport && inv.transport.distance)); d.setHours(23, 59, 0, 0);
+    return inv.transport && inv.transport.vehicle ? d.toISOString() : '';
+  }
+  function mockEwbAction(inv, act, extra) {
+    if (act === 'extend') { var d = new Date(); d.setDate(d.getDate() + C.ewbValidDays(extra.remainingKm)); d.setHours(23, 59, 0, 0); return { ewbValidTill: d.toISOString() }; }
+    if (act === 'vehicle') return { ewbValidTill: inv.ewbValidTill || validTill(Object.assign({}, inv, { transport: Object.assign({}, inv.transport, { vehicle: extra.vehicle }) })) };
+    return { ok: true };
+  }
+
+  /* ---------- helpers ---------- */
+  function h(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function today() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function uid() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function toast(msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 3200); }
+  function stateOpts(sel) { return Object.keys(C.STATES).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + k + ' · ' + h(C.STATES[k]) + '</option>'; }).join(''); }
+  function fmtDT(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }); }
+  function visibleInvoices() {
+    var u = me();
+    return S.invoices.filter(function (i) { return can('allBranches') || u.companies.indexOf(i.companyId) >= 0; });
+  }
+  function statusChip(inv) {
+    if (inv.cancelled) return '<span class="chip grey">Cancelled</span>';
+    var spec = C.DOC_TYPES[inv.type];
+    if (spec.irn && !inv.irn) return '<span class="chip amber">IRN pending</span>';
+    var bits = [];
+    if (inv.irn) bits.push('IRN ✓');
+    if (inv.ewbNo) bits.push('EWB ✓');
+    if (!bits.length) return '<span class="chip grey">' + (inv.status === 'draft' ? 'Draft' : 'Saved') + '</span>';
+    return '<span class="chip green">' + bits.join(' ') + '</span>';
+  }
+  function ewbState(inv) {
+    if (!inv.ewbNo || inv.ewbClosed || inv.ewbCancelled) return null;
+    if (!inv.ewbValidTill) return { k: 'partb', label: 'Part B pending' };
+    var hrs = (new Date(inv.ewbValidTill) - Date.now()) / 36e5;
+    if (hrs < 0) return { k: 'expired', label: 'Expired' };
+    if (hrs < 24) return { k: 'expiring', label: 'Expires ' + fmtDT(inv.ewbValidTill) };
+    return { k: 'active', label: 'Valid till ' + fmtDT(inv.ewbValidTill) };
+  }
+
+  /* ---------- render ---------- */
+  function go(v, arg) { view = v; viewArg = arg; render(); window.scrollTo(0, 0); }
+  function render() {
+    var app = $('#app');
+    if (api.live() && !signedIn() && view !== 'settings') view = 'login';
+    var fn = { login: vLogin, home: vHome, edit: vEdit, review: vReview, doc: vDoc, ewb: vEwb, settings: vSettings, list: vList }[view] || vHome;
+    app.innerHTML = fn();
+    bind[view] && bind[view]();
+    fitDocs();
+  }
+  function modeBadge() {
+    return '<span class="mode ' + (api.live() ? (S.settings.testMode ? 'amber' : 'green') : 'grey') + '">' + (api.live() ? (S.settings.testMode ? 'Live · sandbox' : 'Live') : 'Demo') + '</span>';
+  }
+  function fitDocs() {
+    $$('.docwrap').forEach(function (w) {
+      var inner = w.firstElementChild; if (!inner) return;
+      inner.style.zoom = Math.min(1, (w.clientWidth - 2) / 794);
+    });
+  }
+  window.addEventListener('resize', fitDocs);
+
+  function header(title, sub, back, right) {
+    return '<header class="bar"><button class="ic" data-go="' + (back || 'home') + '" aria-label="Back">' + ICON.back + '</button>' +
+      '<div class="ttl"><h1>' + h(title) + '</h1>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</div>' + (right || '') + '</header>';
+  }
+
+  function companySwitch() {
+    return '<select id="coSwitch" class="coswitch" aria-label="Company">' + myCompanies().map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === S.companyId ? ' selected' : '') + '>' + h(c.name) + (c.city ? ' · ' + h(c.city) : '') + '</option>';
+    }).join('') + '</select>';
+  }
+
+  function vHome() {
+    var c = co(), invs = visibleInvoices().filter(function (i) { return i.companyId === c.id; });
+    var t0 = today(), billed = invs.filter(function (i) { return i.date === t0 && !i.cancelled && i.status !== 'draft'; })
+      .reduce(function (a, i) { return a + (i.total || 0); }, 0);
+    var pending = invs.filter(function (i) { return C.DOC_TYPES[i.type].irn && !i.irn && !i.cancelled && i.status !== 'draft'; }).length;
+    var expiring = invs.filter(function (i) { var e = ewbState(i); return e && (e.k === 'expiring' || e.k === 'expired'); }).length;
+    var low = S.settings.provider !== 'manual' && api.live() && S.settings.creditsSet && S.settings.credits < S.settings.lowCredit;
+    var tiles = [
+      ['B2B', 'b2b', 'blue', 'B2B · IRN', 'Tax invoice (e-invoice)', 'GST client, IRN + QR'],
+      ['B2C', 'b2c', 'amber', 'B2C', 'Unregistered buyer', 'No GSTIN, no IRN needed'],
+      ['EXP', 'exp', 'green', 'EXPORT', 'Export invoice', 'With / without IGST (LUT)'],
+      ['SEZ', 'exp', 'teal', 'SEZ', 'SEZ invoice', 'With / without payment'],
+      ['CRN', 'crn', 'purple', 'NOTE', 'Credit / debit note', 'Against an old invoice'],
+      ['CHL', 'chl', 'red', 'EWB', 'Challan / branch transfer', 'E-way bill without sale']
+    ].filter(function (t) { return can(t[1]); });
+    return '<header class="hero"><div class="row between"><div class="row g10">' +
+      '<a class="ic light" href="' + h(S.settings.homeUrl || '../home/') + '" aria-label="App home">' + ICON.home + '</a>' +
+      '<div class="col"><small>TL Pathak Group</small><h1>Billing ' + modeBadge() + '</h1></div></div>' +
+      (can('settings') ? '<button class="ic light" data-go="settings" aria-label="Settings">' + ICON.gear + '</button>' : '') + '</div>' +
+      companySwitch() +
+      '<div class="stats"><div><small>Billed today</small><b>₹' + C.fmtINR(billed, 0) + '</b></div>' +
+      '<div><small>IRN pending</small><b>' + pending + '</b></div>' +
+      '<div class="' + (expiring ? 'hot' : '') + '"><small>EWB expiring</small><b>' + expiring + '</b></div></div></header>' +
+      (low ? '<div class="warn">Provider credits low (' + S.settings.credits + '). Top up before they run out.</div>' : '') +
+      (!c.gstin ? '<div class="warn">Add the GSTIN for ' + h(c.name) + ' in Settings › Companies before making bills.</div>' : '') +
+      '<section class="pad"><h2 class="lbl">CREATE</h2><div class="grid2">' + tiles.map(function (t) {
+        return '<button class="tile" data-new="' + t[0] + '"><span class="tag ' + t[2] + '">' + t[3] + '</span><b>' + t[4] + '</b><small>' + t[5] + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="row g8 mt10"><button class="btn line f1" data-go="ewb">' + ICON.truck + ' E-way bills</button><button class="btn line f1" data-go="list">' + ICON.list + ' All bills</button></div></section>' +
+      '<section class="pad"><div class="row between"><h2 class="lbl">RECENT</h2></div>' + listHtml(invs.slice(-8).reverse()) + '</section>';
+  }
+
+  function listHtml(invs) {
+    if (!invs.length) return '<div class="card empty">No bills yet. Start one above.</div>';
+    return '<div class="card list">' + invs.map(function (i) {
+      return '<button class="li" data-open="' + i.id + '"><div class="col"><b>' + h(i.no) + ' · ' + h((i.buyer && i.buyer.name) || '—') + '</b>' +
+        '<small>' + h(C.DOC_TYPES[i.type].label) + ' · ₹' + C.fmtINR(i.total || 0) + ' · ' + C.dmy(i.date) + '</small></div>' + statusChip(i) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function vList() {
+    var invs = visibleInvoices().slice().reverse(), q = (viewArg || '').toLowerCase();
+    if (q) invs = invs.filter(function (i) { return (i.no + ' ' + (i.buyer && i.buyer.name) + ' ' + (i.buyer && i.buyer.gstin)).toLowerCase().indexOf(q) >= 0; });
+    return header('All bills', invs.length + ' bills') + '<section class="pad"><input id="q" class="in" placeholder="Search number, client or GSTIN" value="' + h(viewArg || '') + '">' +
+      '<div class="mt10">' + listHtml(invs) + '</div></section>';
+  }
+
+  function signedIn() { try { return !!localStorage.getItem(TOKEN_KEY); } catch (e) { return false; } }
+  function vLogin() {
+    return '<header class="hero"><div class="col"><small>TL Pathak Group</small><h1>Billing</h1></div></header>' +
+      '<section class="pad col g12"><div class="card col g8"><h3>' + h(viewArg && viewArg.msg || 'Please sign in') + '</h3>' +
+      '<small class="mut">Billing uses the same login as Sales, Stock and the app home.</small>' +
+      '<a class="btn blue" href="' + h(S.settings.homeUrl || '../home/') + '">Go to app home</a></div></section>';
+  }
+
+  /* ---- new / edit invoice ---- */
+  function newDraft(type) {
+    var c = co();
+    return {
+      id: uid(), companyId: c.id, type: type, no: C.nextNo(c, type, today()), date: today(), status: 'draft',
+      buyer: { name: '', gstin: '', addr: '', city: '', pin: '', stcd: type === 'EXP' ? '96' : c.stcd, phone: '' },
+      pos: type === 'EXP' ? '96' : '', ship: { same: true }, items: [{ desc: '', hsn: '', qty: 1, unit: 'NOS', rate: 0, disc: 0, gst: 18 }],
+      withPay: false, exp: { country: '', currency: 'USD', port: '', sbNo: '' }, refDoc: { no: '', date: '' },
+      transport: { withEwb: true, mode: '1', distance: '', vehicle: '', transId: '', transName: '' },
+      quoteRef: '', notes: '', createdBy: me().name, createdAt: new Date().toISOString()
+    };
+  }
+
+  function vEdit() {
+    var d = S.draft, c = co(d.companyId), t = C.computeTotals(d, c), spec = C.DOC_TYPES[d.type];
+    var b = d.buyer, isExp = d.type === 'EXP', needG = spec.irn && !isExp, editPrice = can('editPrice') || !d.quoteRef;
+    var typeTabs = ['B2B', 'B2C', 'EXP', 'SEZ', 'CRN', 'DBN', 'CHL'].filter(function (k) {
+      return can({ B2B: 'b2b', B2C: 'b2c', EXP: 'exp', SEZ: 'exp', CRN: 'crn', DBN: 'crn', CHL: 'chl' }[k]);
+    });
+    var kindTxt = { INTER: 'IGST (inter-state: ' + c.stcd + ' → ' + (d.pos || b.stcd) + ')', INTRA: 'CGST + SGST (same state ' + c.stcd + ')', NONE: 'No GST (export / SEZ without payment)' }[t.kind];
+    return header(spec.label, d.no + ' · ' + c.name, 'home', '<button class="btn sm line" id="pickQuote">' + ICON.down + ' Sales app</button>') +
+      '<section class="pad col g12">' +
+      '<div class="seg">' + typeTabs.map(function (k) { return '<button data-type="' + k + '" class="' + (k === d.type ? 'on' : '') + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<div class="card col g8"><div class="grid2">' +
+      field('Bill no.', '<input class="in" id="f_no" value="' + h(d.no) + '" maxlength="16">') +
+      field('Date', '<input class="in" type="date" id="f_date" value="' + h(d.date) + '">') + '</div>' +
+      (d.quoteRef ? '<small class="ok">↙ From Sales app quote ' + h(d.quoteRef) + '</small>' : '') + '</div>' +
+      '<div class="card col g8"><div class="row between"><h3>' + (d.type === 'CHL' ? 'Send to' : 'Bill to') + '</h3>' +
+      '<button class="lnk" id="pickClient">Choose client</button></div>' +
+      field((needG ? 'GSTIN *' : 'GSTIN (if any)'), '<div class="row g8"><input class="in f1" id="b_gstin" value="' + h(b.gstin) + '" maxlength="15" placeholder="' + (isExp ? 'Not needed for export' : '15-digit GSTIN') + '"' + (isExp ? ' disabled' : '') + '>' +
+        (isExp ? '' : '<button class="btn sm line" id="gstinFetch">Fetch</button>') + '</div>') +
+      '<div id="gstinMsg"></div>' +
+      field('Name *', '<input class="in" id="b_name" value="' + h(b.name) + '">') +
+      field('Address *', '<input class="in" id="b_addr" value="' + h(b.addr) + '">') +
+      '<div class="grid2">' + field('City *', '<input class="in" id="b_city" value="' + h(b.city) + '">') +
+      field(isExp ? 'Postal code' : 'PIN *', '<input class="in" id="b_pin" value="' + h(b.pin) + '" inputmode="numeric" maxlength="6">') + '</div>' +
+      (isExp ? '' : field('State / place of supply *', '<select class="in" id="b_stcd">' + stateOpts(d.pos || b.stcd) + '</select>')) +
+      field('Phone', '<input class="in" id="b_phone" value="' + h(b.phone) + '" inputmode="tel">') +
+      '<label class="chk"><input type="checkbox" id="shipDiff"' + (d.ship.same ? '' : ' checked') + '> Ship to a different address / GSTIN</label>' +
+      (d.ship.same ? '' : '<div class="sub col g8">' + field('Ship-to GSTIN', '<input class="in" id="s_gstin" value="' + h(d.ship.gstin) + '" maxlength="15">') +
+        field('Ship-to name', '<input class="in" id="s_name" value="' + h(d.ship.name) + '">') +
+        field('Ship-to address', '<input class="in" id="s_addr" value="' + h(d.ship.addr) + '">') +
+        '<div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(d.ship.city) + '">') + field('PIN', '<input class="in" id="s_pin" value="' + h(d.ship.pin) + '" maxlength="6">') + '</div>' +
+        field('State', '<select class="in" id="s_stcd">' + stateOpts(d.ship.stcd || b.stcd) + '</select>') + '</div>') +
+      '</div>' +
+      (isExp || d.type === 'SEZ' ? '<div class="card col g8"><h3>' + (isExp ? 'Export details' : 'SEZ') + '</h3>' +
+        '<div class="seg two"><button data-pay="0" class="' + (!d.withPay ? 'on' : '') + '">Without IGST (LUT)</button><button data-pay="1" class="' + (d.withPay ? 'on' : '') + '">With IGST paid</button></div>' +
+        (isExp ? '<div class="grid2">' + field('Country code', '<input class="in" id="x_country" value="' + h(d.exp.country) + '" placeholder="AE" maxlength="2">') +
+          field('Currency', '<input class="in" id="x_cur" value="' + h(d.exp.currency) + '" maxlength="3">') +
+          field('Port code', '<input class="in" id="x_port" value="' + h(d.exp.port) + '" placeholder="INCCU1">') +
+          field('Shipping bill no.', '<input class="in" id="x_sb" value="' + h(d.exp.sbNo) + '">') + '</div>' : '') + '</div>' : '') +
+      (d.type === 'CRN' || d.type === 'DBN' ? '<div class="card col g8"><h3>Against invoice</h3><div class="grid2">' +
+        field('Original invoice no.', '<input class="in" id="r_no" value="' + h(d.refDoc.no) + '">') +
+        field('Original date', '<input class="in" type="date" id="r_date" value="' + h(d.refDoc.date) + '">') + '</div></div>' : '') +
+      (d.type === 'CHL' ? '<div class="card col g8"><h3>Reason</h3><select class="in" id="chlReason">' +
+        [['8', 'Branch / stock transfer'], ['4', 'Job work'], ['10', 'Line sales'], ['5', 'For own use'], ['11', 'Recipient not known'], ['12', 'Exhibition or fairs']]
+          .map(function (o) { return '<option value="' + o[0] + '"' + (d.chlReason === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<label class="chk"><input type="checkbox" id="chlTax"' + (d.chlTaxable ? ' checked' : '') + '> Show GST on the challan</label></div>' : '') +
+      '<div class="card col g8"><div class="row between"><h3>Items</h3><button class="lnk" id="addItem">+ Add line</button></div>' +
+      d.items.map(function (it, i) {
+        return '<div class="item col g6" data-i="' + i + '"><div class="row g8"><input class="in f1" data-k="desc" value="' + h(it.desc) + '" placeholder="Description">' +
+          '<button class="ic sm" data-del="' + i + '" aria-label="Remove line">' + ICON.x + '</button></div>' +
+          '<div class="grid4">' + field('HSN/SAC', '<input class="in" data-k="hsn" value="' + h(it.hsn) + '" inputmode="numeric" maxlength="8">') +
+          field('Qty', '<input class="in" data-k="qty" value="' + h(it.qty) + '" inputmode="decimal">') +
+          field('Unit', '<select class="in" data-k="unit">' + ['NOS', 'SET', 'PCS', 'KGS', 'MTR', 'BOX', 'OTH'].map(function (u) { return '<option' + (u === it.unit ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select>') +
+          field('GST %', '<select class="in" data-k="gst">' + [0, 5, 12, 18, 28].map(function (g) { return '<option value="' + g + '"' + (Number(it.gst) === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select>') + '</div>' +
+          '<div class="grid2">' + field('Rate ₹', '<input class="in" data-k="rate" value="' + h(it.rate) + '" inputmode="decimal"' + (editPrice ? '' : ' disabled') + '>') +
+          field('Discount ₹', '<input class="in" data-k="disc" value="' + h(it.disc || 0) + '" inputmode="decimal"' + (editPrice ? '' : ' disabled') + '>') + '</div>' +
+          '<small class="mut">Taxable ₹' + C.fmtINR(t.lines[i] ? t.lines[i].taxable : 0) + '</small></div>';
+      }).join('') +
+      '<div class="tot"><div><span>Taxable value</span><b>₹' + C.fmtINR(t.taxable) + '</b></div>' +
+      (t.kind === 'INTRA' ? '<div><span>CGST</span><b>₹' + C.fmtINR(t.cgst) + '</b></div><div><span>SGST</span><b>₹' + C.fmtINR(t.sgst) + '</b></div>' : '') +
+      (t.kind === 'INTER' ? '<div><span>IGST</span><b>₹' + C.fmtINR(t.igst) + '</b></div>' : '') +
+      '<div><span>Round off</span><b>' + C.fmtINR(t.roundOff) + '</b></div>' +
+      '<div class="big"><span>Total</span><b>₹' + C.fmtINR(t.total) + '</b></div></div>' +
+      '<small class="ok">● Tax set automatically: ' + h(kindTxt) + '</small>' +
+      (C.ewbNeeded(d, t) ? '<small class="amb">● Goods over ₹50,000 — an e-way bill will be needed</small>' : '') + '</div>' +
+      field('Notes on bill', '<input class="in" id="f_notes" value="' + h(d.notes) + '" placeholder="PO no., delivery terms…">') +
+      '</section><footer class="act"><button class="btn line f1" id="saveDraft">Save draft</button><button class="btn red f2" id="toReview">' +
+      (spec.irn ? 'Review & get IRN →' : 'Review & save →') + '</button></footer>';
+  }
+  function field(label, inner) { return '<label class="fld"><span>' + label + '</span>' + inner + '</label>'; }
+
+  /* ---- review & generate ---- */
+  function vReview() {
+    var d = S.draft, c = co(d.companyId), spec = C.DOC_TYPES[d.type], t = C.computeTotals(d, c);
+    var nos = S.invoices.filter(function (i) { return i.id !== d.id && i.companyId === d.companyId && C.fy(i.date) === C.fy(d.date); }).map(function (i) { return i.no; });
+    var chk = C.checks(d, c, nos), need = C.ewbNeeded(d, t), tr = d.transport;
+    var allOk = chk.every(function (x) { return x.ok; });
+    var manual = S.settings.provider === 'manual';
+    var withEwbAllowed = can('ewb');
+    return header('Review & generate', d.no + ' · ₹' + C.fmtINR(t.total), 'edit') +
+      '<section class="pad col g12"><div class="card col g6"><h2 class="lbl">CHECKS BEFORE THE PORTAL</h2>' +
+      chk.map(function (x) { return '<div class="row between chkrow"><span>' + h(x.text) + '</span><b class="' + (x.ok ? 'ok' : 'bad') + '">' + (x.ok ? '✓' : '✕') + '</b></div>'; }).join('') + '</div>' +
+      (withEwbAllowed && (need || d.type === 'CHL' || tr.withEwb) ? '<div class="card col g8"><div class="row between"><h2 class="lbl">E-WAY BILL · PART B</h2>' +
+        '<label class="chk"><input type="checkbox" id="t_with"' + (tr.withEwb ? ' checked' : '') + '> ' + (spec.irn ? 'With IRN' : 'Make e-way bill') + '</label></div>' +
+        (need ? '' : '<small class="mut">Not required under ₹50,000 — optional.</small>') +
+        '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode">' + [['1', 'Road'], ['2', 'Rail'], ['3', 'Air'], ['4', 'Ship']].map(function (m) { return '<option value="' + m[0] + '"' + (tr.mode === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>') +
+        field('Distance km *', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto (PIN to PIN)">') +
+        field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '" placeholder="WB11C4521">') +
+        field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '" maxlength="15">') + '</div>' +
+        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+        '<small class="mut">Leave the vehicle blank to add Part B later from the e-way bill screen.</small></div>' : '') +
+      (spec.irn ? '<div class="info">' + (manual ? 'Free mode: download the JSON, upload it on einvoice1.gst.gov.in (Bulk upload), then paste the IRN and Ack no. back here.' :
+        'One tap sends the bill through ' + h(PROVIDERS[S.settings.provider].name) + '. You get the IRN, QR code and ack no.' + (tr.withEwb ? ' The e-way bill is made in the same call.' : '')) +
+        (S.settings.testMode && !manual ? ' <b>Sandbox is on — nothing is filed.</b>' : '') + '</div>' : '') +
+      (manual && spec.irn ? '<div class="card col g8"><h3>Paste from portal</h3>' + field('IRN', '<input class="in" id="m_irn" value="">') +
+        '<div class="grid2">' + field('Ack no.', '<input class="in" id="m_ack">') + field('E-way bill no.', '<input class="in" id="m_ewb">') + '</div>' +
+        field('Signed QR code text', '<textarea class="in" id="m_qr" rows="2"></textarea>') + '</div>' : '') +
+      '</section><footer class="act col g8">' +
+      (spec.irn && !manual ? '<button class="btn red" id="gen"' + (allOk ? '' : ' disabled') + '>Generate IRN' + (tr.withEwb && withEwbAllowed ? ' + E-way bill' : '') + '</button>' : '') +
+      (!spec.irn ? '<button class="btn red" id="saveNoIrn"' + (allOk ? '' : ' disabled') + '>Save bill' + (tr.withEwb && withEwbAllowed && !manual ? ' + make e-way bill' : '') + '</button>' : '') +
+      (manual && spec.irn ? '<button class="btn red" id="saveManual">Save with pasted IRN</button>' : '') +
+      '<div class="row g8"><button class="btn line f1" id="dlEinv">' + (spec.irn ? 'Download e-invoice JSON' : 'E-way bill JSON') + '</button>' +
+      (spec.irn ? '<button class="btn line f1" id="dlEwb">E-way bill JSON</button>' : '') + '</div>' +
+      (!allOk ? '<small class="bad c">Fix the ✕ items first.</small>' : '') + '</footer>';
+  }
+
+  /* ---- printed document + designer ---- */
+  function docHtml(inv, c, design) {
+    var d = design || c.design || DEFAULT_DESIGN, s = d.show, t = C.computeTotals(inv, c), b = inv.buyer || {};
+    var spec = C.DOC_TYPES[inv.type];
+    var title = inv.type === 'B2B' || inv.type === 'B2C' ? d.title : ({ EXP: 'EXPORT INVOICE', SEZ: 'TAX INVOICE (SEZ)', CRN: 'CREDIT NOTE', DBN: 'DEBIT NOTE', CHL: 'DELIVERY CHALLAN' }[inv.type]);
+    var supplyNote = inv.type === 'EXP' ? (inv.withPay ? 'Supply meant for export on payment of IGST' : 'Supply meant for export under LUT without payment of IGST') :
+      inv.type === 'SEZ' ? (inv.withPay ? 'Supply to SEZ on payment of IGST' : 'Supply to SEZ under LUT without payment of IGST') : '';
+    var qr = '';
+    if (s.qr && inv.signedQr && window.qrcode) {
+      try { var q = window.qrcode(0, 'L'); q.addData(inv.signedQr); q.make(); qr = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch (e) { qr = ''; }
+    }
+    var cls = 'doc t-' + d.template;
+    var head = '<div class="d-head"><div class="d-seller">' + (s.logo && c.logo ? '<img class="d-logo" src="' + h(c.logo) + '" alt="">' : '') +
+      '<div><div class="d-name">' + h(c.legalName || c.name) + '</div><div>' + h(c.addr) + ', ' + h(c.city) + ' ' + h(c.pin) + '</div>' +
+      '<div>GSTIN: <b>' + h(c.gstin || '[GSTIN]') + '</b> · State: ' + h(C.STATES[c.stcd] || '') + ' (' + h(c.stcd) + ')</div>' +
+      '<div>' + [c.email, c.phone].filter(Boolean).map(h).join(' · ') + '</div></div></div>' +
+      '<div class="d-title"><div class="d-t">' + h(title) + '</div>' + (spec.irn ? '<span class="d-pill">e-Invoice</span>' : '') +
+      '<div class="d-copy">' + h((d.copies || ['Original for recipient'])[0]) + '</div></div></div>';
+    var irnBlock = inv.irn ? '<div class="d-irn">' + (qr ? '<div class="d-qr">' + qr + '</div>' : '') + '<div class="d-irnf">' +
+      '<div><small>IRN</small><code>' + h(inv.irn) + '</code></div><div class="d-g2"><div><small>Ack no. / date</small>' + h(inv.ackNo) + ' · ' + h(fmtDT(inv.ackDt)) + '</div>' +
+      (s.ewb && inv.ewbNo ? '<div><small>E-way bill no. / valid till</small>' + h(inv.ewbNo) + (inv.ewbValidTill ? ' · ' + h(fmtDT(inv.ewbValidTill)) : ' · Part B pending') + '</div>' : '') + '</div></div></div>' :
+      (s.ewb && inv.ewbNo ? '<div class="d-irn"><div class="d-irnf"><div><small>E-way bill no. / valid till</small>' + h(inv.ewbNo) + (inv.ewbValidTill ? ' · ' + h(fmtDT(inv.ewbValidTill)) : '') + '</div></div></div>' : '');
+    var ship = inv.ship && !inv.ship.same ? inv.ship : null;
+    var parties = '<div class="d-parties"><div><small>' + (inv.type === 'CHL' ? 'CONSIGNEE' : 'BILL TO') + '</small><b>' + h(b.name) + '</b><div>' + h(b.addr) + ', ' + h(b.city) + ' ' + h(b.pin) + '</div>' +
+      (b.gstin ? '<div>GSTIN: ' + h(b.gstin) + '</div>' : (inv.type === 'B2C' ? '<div>Unregistered</div>' : '')) + (b.phone ? '<div>Ph: ' + h(b.phone) + '</div>' : '') + '</div>' +
+      '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
+      '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
+      (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') + '</div>' +
+      '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
+      (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
+      '<div>Reverse charge: ' + (inv.reverseCharge ? 'Yes' : 'No') + '</div></div></div>';
+    var cols = t.kind === 'INTRA' ? ['CGST', 'SGST'] : t.kind === 'INTER' ? ['IGST'] : [];
+    var table = '<table class="d-tbl"><thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th class="r">Qty</th><th class="r">Rate ₹</th><th class="r">Disc ₹</th><th class="r">Taxable ₹</th>' +
+      (cols.length ? '<th class="r">GST %</th>' : '') + '</tr></thead><tbody>' + t.lines.map(function (l) {
+        return '<tr><td>' + l.sl + '</td><td>' + h(l.desc) + '</td><td>' + h(l.hsn) + '</td><td class="r">' + l.qty + ' ' + h(l.unit) + '</td><td class="r">' + C.fmtINR(l.rate) +
+          '</td><td class="r">' + (l.disc ? C.fmtINR(l.disc) : '—') + '</td><td class="r">' + C.fmtINR(l.taxable) + '</td>' + (cols.length ? '<td class="r">' + l.gst + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+    var totals = '<div class="d-tot"><div><span>Taxable value</span><b>' + C.fmtINR(t.taxable) + '</b></div>' +
+      (t.kind === 'INTRA' ? '<div><span>CGST</span><b>' + C.fmtINR(t.cgst) + '</b></div><div><span>SGST</span><b>' + C.fmtINR(t.sgst) + '</b></div>' : '') +
+      (t.kind === 'INTER' ? '<div><span>IGST</span><b>' + C.fmtINR(t.igst) + '</b></div>' : '') +
+      (t.roundOff ? '<div><span>Round off</span><b>' + C.fmtINR(t.roundOff) + '</b></div>' : '') +
+      '<div class="d-grand"><span>Total</span><b>₹' + C.fmtINR(t.total) + '</b></div></div>';
+    var hsnT = s.hsnSummary && cols.length ? '<table class="d-tbl d-hsn"><thead><tr><th>HSN/SAC</th><th class="r">Taxable ₹</th>' + cols.map(function (x) { return '<th class="r">' + x + ' ₹</th>'; }).join('') + '</tr></thead><tbody>' +
+      t.hsnSummary.map(function (r) { return '<tr><td>' + h(r.hsn) + ' @' + r.gst + '%</td><td class="r">' + C.fmtINR(r.taxable) + '</td>' + (t.kind === 'INTRA' ? '<td class="r">' + C.fmtINR(r.cgst) + '</td><td class="r">' + C.fmtINR(r.sgst) + '</td>' : '<td class="r">' + C.fmtINR(r.igst) + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '';
+    var bottom = '<div class="d-bottom"><div class="d-box">' +
+      (s.bank && c.bank && c.bank.name ? '<small>BANK DETAILS</small><div>' + h(c.bank.name) + (c.bank.branch ? ', ' + h(c.bank.branch) + ' branch' : '') + '</div><div>A/c: ' + h(c.bank.acct || '—') + ' · IFSC: ' + h(c.bank.ifsc || '—') + '</div>' : '') +
+      (s.terms && d.terms ? '<small class="mt6">TERMS</small><div class="pre">' + h(d.terms) + '</div>' : '') + '</div>' +
+      (s.signature ? '<div class="d-box d-sign"><b>For ' + h(c.legalName || c.name) + '</b><div class="d-dec">' + h(d.declaration) + '</div><div class="d-sig">' + (inv.irn ? '<small>e-Invoice signed by IRP · ' + h(fmtDT(inv.ackDt)) + '</small>' : '') + '<b>' + h(d.signatory) + '</b></div></div>' : '') + '</div>';
+    return '<div class="' + cls + '" style="--a:' + h(d.accent) + ';--a2:' + h(d.accent2) + ';font-family:' + h(d.font) + ',system-ui,sans-serif;font-size:' + Number(d.fontSize || 12) + 'px">' +
+      head + irnBlock + parties + (supplyNote ? '<div class="d-note">' + h(supplyNote) + '</div>' : '') + table + '<div class="d-mid"><div class="f1">' + hsnT +
+      (s.words ? '<div class="d-words"><b>Amount in words:</b> ' + h(C.words(t.total)) + '</div>' : '') + (inv.notes ? '<div class="d-words"><b>Notes:</b> ' + h(inv.notes) + '</div>' : '') +
+      '</div>' + totals + '</div>' + bottom +
+      (d.footer ? '<div class="d-foot"><span>' + h(d.footer) + '</span>' + (s.footerCities ? '<span>Howrah · Kolkata · Bengaluru · Coimbatore · Cuttack · Bhubaneswar · Ludhiana</span>' : '') + '</div>' : '') +
+      (inv.cancelled ? '<div class="d-void">CANCELLED</div>' : '') + (inv.test ? '<div class="d-test">SANDBOX — NOT A VALID TAX DOCUMENT</div>' : '') + '</div>';
+  }
+
+  function vDoc() {
+    var inv = S.invoices.find(function (i) { return i.id === viewArg; });
+    if (!inv) return header('Not found') + '<section class="pad">This bill was not found.</section>';
+    var c = co(inv.companyId), spec = C.DOC_TYPES[inv.type], e = ewbState(inv);
+    var irnAge = inv.ackDt ? (Date.now() - new Date(inv.ackDt)) / 36e5 : 99;
+    return header(inv.no, (inv.buyer && inv.buyer.name) || '', 'home', '<button class="btn sm line" id="printBtn">' + ICON.print + ' Print</button>') +
+      '<section class="pad col g10">' +
+      '<div class="row g8 wrap">' + statusChip(inv) + (e ? '<span class="chip ' + (e.k === 'active' ? 'green' : 'amber') + '">' + h(e.label) + '</span>' : '') + '</div>' +
+      '<div class="docwrap"><div id="printArea">' + docHtml(inv, c) + '</div></div>' +
+      '<div class="row g8 wrap">' +
+      '<button class="btn line f1" id="waShare">' + ICON.wa + ' WhatsApp</button>' +
+      (inv.status === 'draft' ? '<button class="btn line f1" id="editInv">Edit draft</button>' : '') +
+      (spec.irn && !inv.irn && !inv.cancelled && inv.status !== 'draft' ? '<button class="btn red f1" id="retry">Get IRN now</button>' : '') +
+      (!inv.ewbNo && can('ewb') && !inv.cancelled && inv.status !== 'draft' ? '<button class="btn line f1" id="mkEwb">Make e-way bill</button>' : '') +
+      (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && !inv.ewbNo ? '<button class="btn line bad f1" id="cxIrn">Cancel IRN (' + Math.floor(24 - irnAge) + ' h left)</button>' : '') +
+      (inv.irn && !inv.cancelled && can('crn') ? '<button class="btn line f1" id="mkNote">Credit note</button>' : '') +
+      '</div>' + (inv.irn && inv.ewbNo && irnAge < 24 ? '<small class="mut">To cancel this IRN, cancel its e-way bill first.</small>' : '') + '</section>';
+  }
+
+  /* ---- e-way bill tracker ---- */
+  function vEwb() {
+    var list = visibleInvoices().filter(function (i) { return i.ewbNo && !i.ewbClosed && !i.ewbCancelled; });
+    var f = viewArg || 'all';
+    var groups = { all: list, expiring: list.filter(function (i) { var e = ewbState(i); return e && (e.k === 'expiring' || e.k === 'expired'); }), partb: list.filter(function (i) { var e = ewbState(i); return e && e.k === 'partb'; }) };
+    var shown = groups[f] || list;
+    return header('E-way bills', list.length + ' active') +
+      '<section class="pad col g10"><div class="row g6 wrap">' +
+      [['all', 'Active ' + list.length], ['expiring', 'Expiring ' + groups.expiring.length], ['partb', 'Part B due ' + groups.partb.length]].map(function (x) {
+        return '<button class="pill ' + (f === x[0] ? 'on' : '') + '" data-f="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      (shown.length ? shown.map(function (i) {
+        var e = ewbState(i), c = co(i.companyId), hot = e.k === 'expiring' || e.k === 'expired';
+        var made = i.ewbAt ? (Date.now() - new Date(i.ewbAt)) / 36e5 : 99;
+        return '<div class="card col g8' + (hot ? ' hotb' : '') + '"><div class="row between"><b class="mono">EWB ' + h(String(i.ewbNo).replace(/(\d{2})(\d{4})(\d{4})(\d+)/, '$1 $2 $3 $4')) + '</b>' +
+          '<span class="chip ' + (hot ? 'red' : e.k === 'partb' ? 'amber' : 'green') + '">' + h(e.label) + '</span></div>' +
+          '<small>' + h(i.no) + ' · ' + h(c.city) + ' → ' + h((i.ship && !i.ship.same ? i.ship.city : i.buyer.city) || '') + (i.transport.vehicle ? ' · ' + h(i.transport.vehicle) : '') + '</small>' +
+          '<div class="row g8 wrap">' +
+          (e.k === 'partb' ? '<button class="btn sm blue f1" data-ewb="vehicle" data-id="' + i.id + '">Add vehicle (Part B)</button>' :
+            '<button class="btn sm line f1" data-ewb="vehicle" data-id="' + i.id + '">Change vehicle</button>') +
+          (hot ? '<button class="btn sm red f1" data-ewb="extend" data-id="' + i.id + '">Extend validity</button>' : '') +
+          '<button class="btn sm line f1" data-ewb="close" data-id="' + i.id + '">Mark delivered</button>' +
+          (made < 24 && can('cancel') ? '<button class="btn sm line bad f1" data-ewb="cancel" data-id="' + i.id + '">Cancel (' + Math.floor(24 - made) + ' h)</button>' : '') +
+          '</div></div>';
+      }).join('') : '<div class="card empty">Nothing here.</div>') + '</section>';
+  }
+
+  /* ---- settings ---- */
+  function vSettings() {
+    if (!can('settings')) return header('Settings') + '<section class="pad">Only the admin can open settings.</section>';
+    var tabs = [['companies', 'Companies'], ['provider', 'GST portal'], ['users', 'Users'], ['numbering', 'Numbering'], ['design', 'Invoice design']];
+    var body = { companies: sCompanies, provider: sProvider, users: sUsers, numbering: sNumbering, design: sDesign }[settingsTab]();
+    return header('Billing settings', 'Admin only') + '<nav class="tabs">' + tabs.map(function (t) {
+      return '<button data-tab="' + t[0] + '" class="' + (settingsTab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('') + '</nav><section class="pad col g12">' + body + '</section>';
+  }
+
+  function sCompanies() {
+    var c = co(viewArg && viewArg.co ? viewArg.co : S.companyId);
+    return '<div class="row g8"><select class="in f1" id="coPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + (x.city ? ' · ' + h(x.city) : '') + '</option>'; }).join('') +
+      '</select><button class="btn line sm" id="coAdd">+ Company</button></div>' +
+      (api.live() ? '<button class="btn line sm" id="coPull">' + ICON.down + ' Pull companies from Sales app</button>' : '') +
+      '<div class="card col g8" id="coForm" data-id="' + c.id + '"><h3>Company details</h3>' +
+      field('Trade name *', '<input class="in" data-c="name" value="' + h(c.name) + '">') +
+      field('Legal name (as on GST certificate) *', '<input class="in" data-c="legalName" value="' + h(c.legalName) + '">') +
+      field('GSTIN *', '<input class="in" data-c="gstin" value="' + h(c.gstin) + '" maxlength="15" placeholder="15-digit GSTIN">') +
+      '<div id="coGstMsg">' + (c.gstin ? (C.validGstin(c.gstin) ? '<small class="ok">✓ GSTIN checksum valid · state ' + h(C.stateFromGstin(c.gstin)) + '</small>' : '<small class="bad">✕ GSTIN looks wrong</small>') : '') + '</div>' +
+      field('Address *', '<input class="in" data-c="addr" value="' + h(c.addr) + '">') +
+      '<div class="grid2">' + field('City *', '<input class="in" data-c="city" value="' + h(c.city) + '">') + field('PIN *', '<input class="in" data-c="pin" value="' + h(c.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
+      field('State *', '<select class="in" data-c="stcd">' + stateOpts(c.stcd) + '</select>') +
+      '<div class="grid2">' + field('Phone', '<input class="in" data-c="phone" value="' + h(c.phone) + '">') + field('Email', '<input class="in" data-c="email" value="' + h(c.email) + '">') + '</div>' +
+      field('Court jurisdiction (for terms)', '<input class="in" data-c="jurisdiction" value="' + h(c.jurisdiction) + '">') +
+      '<label class="chk"><input type="checkbox" data-c="einvoice"' + (c.einvoice ? ' checked' : '') + '> E-invoicing applies to this GSTIN (turnover over ₹5 crore)</label>' +
+      field('HSN digits required', '<select class="in" data-c="hsnDigits"><option value="4"' + (c.hsnDigits == 4 ? ' selected' : '') + '>4 (turnover up to ₹5 crore)</option><option value="6"' + (c.hsnDigits == 6 ? ' selected' : '') + '>6 (over ₹5 crore)</option></select>') +
+      '<h3 class="mt6">Bank</h3><div class="grid2">' + field('Bank', '<input class="in" data-b="name" value="' + h(c.bank.name) + '">') + field('Branch', '<input class="in" data-b="branch" value="' + h(c.bank.branch) + '">') +
+      field('Account no.', '<input class="in" data-b="acct" value="' + h(c.bank.acct) + '">') + field('IFSC', '<input class="in" data-b="ifsc" value="' + h(c.bank.ifsc) + '" maxlength="11">') + '</div>' +
+      '<h3 class="mt6">Logo</h3><div class="row g8"><div class="logo-prev">' + (c.logo ? '<img src="' + h(c.logo) + '" alt="Logo">' : 'No logo') + '</div><label class="btn line sm">Upload<input type="file" id="logoUp" accept="image/*" hidden></label>' +
+      (c.logo ? '<button class="btn line sm" id="logoRm">Remove</button>' : '') + '</div>' +
+      field('…or logo link (https://…)', '<input class="in" data-c="logo" value="' + h(/^data:/.test(c.logo) ? '' : c.logo) + '" placeholder="https://cdn.shopify.com/…/logo.png">') +
+      '<div class="row g8 mt6"><button class="btn blue f1" id="coSave">Save company</button>' + (S.companies.length > 1 ? '<button class="btn line bad" id="coDel">Delete</button>' : '') + '</div></div>';
+  }
+
+  function sProvider() {
+    var st = S.settings, p = PROVIDERS[st.provider], adv = st.advanced || { paths: {} };
+    return '<div class="card col g8"><h3>Connection to your app server</h3>' +
+      (serverUrl ? '<small class="ok">✓ Connected through billing/config.json</small>' :
+        field('Backend URL (Google Apps Script web app)', '<input class="in" id="p_backend" value="' + h(st.backendUrl) + '" placeholder="https://script.google.com/macros/s/…/exec">') +
+        '<small class="mut">Empty = demo mode on this phone only. Best: put the URL in billing/config.json on GitHub so every phone gets it.</small>') +
+      field('App home link', '<input class="in" id="p_home" value="' + h(st.homeUrl || '../home/') + '">') + '</div>' +
+      '<div class="card col g8"><h3>GST portal provider</h3><div class="col g6">' + Object.keys(PROVIDERS).map(function (k) {
+        return '<label class="radio' + (st.provider === k ? ' on' : '') + '"><input type="radio" name="prov" value="' + k + '"' + (st.provider === k ? ' checked' : '') + '><div class="col"><b>' + h(PROVIDERS[k].name) + '</b><small>' + h(PROVIDERS[k].note) + '</small></div></label>';
+      }).join('') + '</div>' +
+      (st.provider !== 'manual' ? field('API key', '<input class="in" id="p_key" type="password" placeholder="' + (st.keySet ? '•••••• saved on server — type to replace' : 'Paste the key from your provider') + '">') +
+        '<small class="mut">The key is sent once to your server and stored there. Staff never see it.</small>' +
+        '<label class="chk"><input type="checkbox" id="p_test"' + (st.testMode ? ' checked' : '') + '> Sandbox / test mode (nothing is filed, nothing charged)</label>' +
+        '<div class="grid2">' + field('Credits left', '<input class="in" id="p_credits" value="' + h(st.credits) + '" inputmode="numeric">') + field('Warn me below', '<input class="in" id="p_low" value="' + h(st.lowCredit) + '" inputmode="numeric">') + '</div>' +
+        '<details class="adv"><summary>Advanced (for APISathi / other GSP)</summary><div class="col g8 mt6">' +
+        field('Base URL', '<input class="in" id="a_base" value="' + h(adv.baseUrl) + '" placeholder="' + (st.provider === 'gstinapi' ? 'https://www.gstinapi.in' : 'https://…') + '">') +
+        field('Auth header name', '<input class="in" id="a_hdr" value="' + h(adv.header || '') + '" placeholder="' + (st.provider === 'gstinapi' ? 'x-api-key' : 'Authorization') + '">') +
+        [['einvoice', 'Generate e-invoice path', '/v1/einvoice'], ['einvoiceCancel', 'Cancel e-invoice path', '/v1/einvoice/cancel'], ['ewb', 'Generate e-way bill path', '/v1/ewaybill'],
+          ['ewbVehicle', 'Update vehicle path', '/v1/ewaybill/update-vehicle'], ['ewbExtend', 'Extend path', '/v1/ewaybill/extend-validity'], ['ewbCancel', 'Cancel EWB path', '/v1/ewaybill/cancel'],
+          ['ewbClose', 'Close EWB path', '/v1/ewaybill/close'], ['gstin', 'GSTIN lookup path', '/v1/gstin/{gstin}']].map(function (x) {
+          return field(x[1], '<input class="in" data-path="' + x[0] + '" value="' + h((adv.paths || {})[x[0]] || '') + '" placeholder="' + x[2] + '">');
+        }).join('') + '</div></details>' : '') + '</div>' +
+      '<div class="card col g8"><h3>Portal API login for each GSTIN</h3>' + S.companies.map(function (c) {
+        return '<div class="col g6 sub"><b>' + h(c.name) + ' <small class="mut">' + h(c.gstin || 'GSTIN not set') + '</small></b><div class="grid2">' +
+          field('API username', '<input class="in" data-pu="' + c.id + '" value="' + h(c.portalUser) + '">') +
+          field('API password', '<input class="in" type="password" data-pp="' + c.id + '" placeholder="' + (c.portalPassSet ? '•••••• saved' : 'from the portal') + '">') + '</div></div>';
+      }).join('') + '<details class="adv"><summary>How to make the API username and password</summary><ol class="steps">' +
+      '<li>Log in at <b>einvoice1.gst.gov.in</b> with your e-way bill login and OTP.</li><li>API Registration › User Credentials › <b>Create API User</b>.</li>' +
+      '<li>Choose <b>Through GSP</b> and pick the GSP your provider uses (ask them which one).</li><li>Set a new username and password. Do the same on <b>ewaybillgst.gov.in</b> (Registration › For GSP).</li>' +
+      '<li>Enter them above. Repeat for every GSTIN.</li></ol></details></div>' +
+      '<div class="row g8"><button class="btn line f1" id="p_testBtn">Test connection</button><button class="btn blue f1" id="p_save">Save</button></div>' +
+      (p ? '' : '');
+  }
+
+  function sUsers() {
+    var sel = S.users.find(function (u) { return u.id === (viewArg && viewArg.user); }) || S.users[0];
+    return '<div class="row g8"><select class="in f1" id="uPick">' + S.users.map(function (u) { return '<option value="' + u.id + '"' + (u.id === sel.id ? ' selected' : '') + '>' + h(u.name) + ' · ' + h(u.role) + '</option>'; }).join('') +
+      '</select>' + (api.live() ? '' : '<button class="btn line sm" id="uAdd">+ User</button>') + '</div>' +
+      '<small class="mut">' + (api.live() ? 'Team list comes from the app home (Settings › Users &amp; access, Billing column). Here you set what each person may do in Billing.' : 'Demo: in live mode the team list comes from the app home.') + '</small>' +
+      '<div class="card col g8" id="uForm" data-id="' + sel.id + '"><div class="grid2">' + field('Name', '<input class="in" data-u="name" value="' + h(sel.name) + '">') +
+      field('Email', '<input class="in" data-u="email" value="' + h(sel.email) + '">') + '</div>' +
+      field('Role (fills the switches below)', '<select class="in" id="uRole">' + Object.keys(ROLES).map(function (r) { return '<option' + (r === sel.role ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>') +
+      '<h2 class="lbl">COMPANIES / GSTINS</h2><div class="row g6 wrap">' + S.companies.map(function (c) {
+        var on = sel.companies.indexOf(c.id) >= 0;
+        return '<label class="pill' + (on ? ' on' : '') + '"><input type="checkbox" data-uc="' + c.id + '"' + (on ? ' checked' : '') + ' hidden>' + (on ? '✓ ' : '+ ') + h(c.name) + (c.city ? ' (' + h(c.city) + ')' : '') + '</label>';
+      }).join('') + '</div>' +
+      '<h2 class="lbl">CAN DO</h2>' + PERMS.map(function (p) {
+        return '<label class="sw"><span>' + h(p[1]) + '</span><input type="checkbox" data-up="' + p[0] + '"' + (sel.perms.indexOf(p[0]) >= 0 || sel.role === 'Admin' ? ' checked' : '') + (sel.role === 'Admin' ? ' disabled' : '') + '></label>';
+      }).join('') +
+      field('Needs my approval above ₹ (0 = no limit)', '<input class="in" data-u="limit" value="' + h(sel.limit || 0) + '" inputmode="numeric">') +
+      '<div class="row g8"><button class="btn blue f1" id="uSave">Save for ' + h(sel.name) + '</button>' + (sel.id !== 'u1' && !api.live() ? '<button class="btn line bad" id="uDel">Remove</button>' : '') + '</div></div>';
+  }
+
+  function sNumbering() {
+    var c = co(viewArg && viewArg.co ? viewArg.co : S.companyId);
+    return '<select class="in" id="nPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select>' +
+      '<small class="mut">Each company and bill type has its own series. {FY} becomes the financial year (e.g. 26-27). Max 16 characters.</small>' +
+      '<div class="card col g8" id="nForm" data-id="' + c.id + '">' + Object.keys(C.DOC_TYPES).map(function (k) {
+        var s = c.series[k] || { prefix: c.prefix + '/{FY}/', next: 1, pad: 4 };
+        return '<div class="col g6 sub"><b>' + h(C.DOC_TYPES[k].label) + '</b><div class="grid3">' +
+          field('Prefix', '<input class="in" data-n="' + k + '" data-f="prefix" value="' + h(s.prefix) + '">') +
+          field('Next no.', '<input class="in" data-n="' + k + '" data-f="next" value="' + h(s.next) + '" inputmode="numeric">') +
+          field('Digits', '<input class="in" data-n="' + k + '" data-f="pad" value="' + h(s.pad) + '" inputmode="numeric">') + '</div><small class="mut">Next: ' + h(C.nextNo(c, k, today())) + '</small></div>';
+      }).join('') + '<button class="btn blue" id="nSave">Save numbering</button></div>';
+  }
+
+  function sDesign() {
+    var c = co(viewArg && viewArg.co ? viewArg.co : S.companyId), d = c.design;
+    var sample = sampleInvoice(c);
+    return '<select class="in" id="dPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select>' +
+      '<div class="card col g8" id="dForm" data-id="' + c.id + '"><h3>Layout</h3><div class="seg three">' + [['classic', 'Classic'], ['modern', 'Modern'], ['compact', 'Compact']].map(function (x) {
+        return '<button data-tpl="' + x[0] + '" class="' + (d.template === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="grid3">' + field('Main colour', '<input type="color" class="in col-in" data-d="accent" value="' + h(d.accent) + '">') + field('Highlight', '<input type="color" class="in col-in" data-d="accent2" value="' + h(d.accent2) + '">') +
+      field('Text size', '<select class="in" data-d="fontSize">' + [10, 11, 12, 13].map(function (n) { return '<option' + (Number(d.fontSize) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>') + '</div>' +
+      field('Font', '<select class="in" data-d="font">' + ['Inter', 'Roboto', 'Noto Serif', 'Arial'].map(function (f) { return '<option' + (d.font === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select>') +
+      field('Title on B2B / B2C bills', '<input class="in" data-d="title" value="' + h(d.title) + '">') +
+      field('Copy label', '<select class="in" data-d="copy">' + ['Original for recipient', 'Duplicate for transporter', 'Triplicate for supplier'].map(function (x) { return '<option' + ((d.copies || [])[0] === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>') +
+      '<h3 class="mt6">Show on bill</h3>' + [['logo', 'Logo'], ['qr', 'QR code'], ['ewb', 'E-way bill number'], ['hsnSummary', 'HSN tax summary'], ['words', 'Amount in words'], ['bank', 'Bank details'], ['terms', 'Terms'], ['signature', 'Signature box'], ['footerCities', 'Branch cities in footer']].map(function (x) {
+        return '<label class="sw"><span>' + x[1] + '</span><input type="checkbox" data-show="' + x[0] + '"' + (d.show[x[0]] ? ' checked' : '') + '></label>';
+      }).join('') +
+      field('Terms', '<textarea class="in" data-d="terms" rows="4">' + h(d.terms) + '</textarea>') +
+      field('Declaration', '<textarea class="in" data-d="declaration" rows="2">' + h(d.declaration) + '</textarea>') +
+      field('Signatory', '<input class="in" data-d="signatory" value="' + h(d.signatory) + '">') +
+      field('Footer line', '<input class="in" data-d="footer" value="' + h(d.footer) + '">') +
+      '<div class="row g8"><button class="btn line f1" id="dReset">Reset</button><button class="btn blue f1" id="dSave">Save design</button></div></div>' +
+      '<h2 class="lbl">LIVE PREVIEW</h2><div class="docwrap" id="dPrev"><div>' + docHtml(sample, c, d) + '</div></div>';
+  }
+
+  function sampleInvoice(c) {
+    var q = demoQuotes()[0], cl = demoClients()[0];
+    return { id: 'sample', companyId: c.id, type: 'B2B', no: C.nextNo(c, 'B2B', today()), date: today(), buyer: cl, pos: cl.stcd, ship: { same: true }, items: q.items,
+      transport: { vehicle: 'WB11C4521' }, quoteRef: q.ref, irn: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9', ackNo: '112610008423517', ackDt: new Date().toISOString(),
+      signedQr: 'SAMPLE-QR', ewbNo: '32100946230187', ewbValidTill: new Date(Date.now() + 864e6).toISOString() };
+  }
+
+  /* ---------- sheets (pickers & dialogs) ---------- */
+  function sheet(title, html, onBind) {
+    var el = $('#sheet');
+    el.innerHTML = '<div class="sheet-bg" data-close="1"></div><div class="sheet-card" role="dialog" aria-label="' + h(title) + '"><div class="row between"><h3>' + h(title) + '</h3><button class="ic sm" data-close="1" aria-label="Close">' + ICON.x + '</button></div><div class="sheet-body">' + html + '</div></div>';
+    el.hidden = false;
+    $$('[data-close]', el).forEach(function (b) { b.onclick = closeSheet; });
+    onBind && onBind(el);
+  }
+  function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+
+  function pickQuote() {
+    sheet('Pull from Sales app', '<div class="mut">Loading quotes…</div>');
+    Promise.all([api.quotes(), api.clients()]).then(function (r) {
+      remote.quotes = r[0]; remote.clients = r[1];
+      var html = r[0].map(function (q, i) {
+        var cl = typeof q.client === 'number' ? r[1][q.client] : q.client || {};
+        var tot = q.items.reduce(function (a, it) { return a + it.qty * it.rate; }, 0);
+        return '<button class="li" data-q="' + i + '"><div class="col"><b>' + h(q.ref) + ' · ' + h(cl.name) + '</b><small>' + h(q.items.map(function (x) { return x.desc; }).join(', ')).slice(0, 80) + ' · ₹' + C.fmtINR(tot, 0) + '</small></div><small>' + C.dmy(q.date) + '</small></button>';
+      }).join('');
+      sheet('Pull from Sales app', '<input class="in" id="qq" placeholder="Search quote or client"><div class="card list mt10" id="qlist">' + (html || '<div class="empty">No quotes</div>') + '</div>', function (el) {
+        $('#qq', el).oninput = function () { var v = this.value.toLowerCase(); $$('[data-q]', el).forEach(function (b) { b.hidden = b.textContent.toLowerCase().indexOf(v) < 0; }); };
+        $$('[data-q]', el).forEach(function (b) {
+          b.onclick = function () {
+            var q = r[0][Number(b.dataset.q)], cl = typeof q.client === 'number' ? r[1][q.client] : q.client;
+            var d = S.draft;
+            d.buyer = Object.assign({ name: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, cl);
+            if (!d.buyer.stcd && d.buyer.gstin) d.buyer.stcd = C.stateFromGstin(d.buyer.gstin);
+            d.pos = d.type === 'EXP' ? '96' : d.buyer.stcd;
+            d.items = q.items.map(function (x) { return Object.assign({ unit: 'NOS', disc: 0, gst: 18 }, x); });
+            d.quoteRef = q.ref; closeSheet(); render(); toast('Filled from ' + q.ref);
+          };
+        });
+      });
+    }).catch(function (e) { sheet('Pull from Sales app', '<div class="bad">' + h(e.message) + '</div>'); });
+  }
+
+  function pickClient() {
+    sheet('Choose client', '<div class="mut">Loading…</div>');
+    api.clients().then(function (list) {
+      sheet('Choose client', '<input class="in" id="cq" placeholder="Search name, GSTIN or city"><div class="card list mt10">' + list.map(function (c, i) {
+        return '<button class="li" data-c="' + i + '"><div class="col"><b>' + h(c.name) + '</b><small>' + h(c.gstin || 'Unregistered') + ' · ' + h(c.city) + '</small></div></button>';
+      }).join('') + '</div>', function (el) {
+        $('#cq', el).oninput = function () { var v = this.value.toLowerCase(); $$('[data-c]', el).forEach(function (b) { b.hidden = b.textContent.toLowerCase().indexOf(v) < 0; }); };
+        $$('[data-c]', el).forEach(function (b) {
+          b.onclick = function () {
+            var c = list[Number(b.dataset.c)], d = S.draft;
+            d.buyer = Object.assign({ name: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, c);
+            if (!d.buyer.stcd && d.buyer.gstin) d.buyer.stcd = C.stateFromGstin(d.buyer.gstin);
+            d.pos = d.type === 'EXP' ? '96' : d.buyer.stcd; closeSheet(); render();
+          };
+        });
+      });
+    }).catch(function (e) { sheet('Choose client', '<div class="bad">' + h(e.message) + '</div>'); });
+  }
+
+  /* ---------- bindings ---------- */
+  function readEdit() {
+    var d = S.draft; if (!d || view !== 'edit') return;
+    var v = function (id) { var el = $('#' + id); return el ? el.value : undefined; };
+    d.no = (v('f_no') || '').trim(); d.date = v('f_date'); d.notes = v('f_notes') || '';
+    ['gstin', 'name', 'addr', 'city', 'pin', 'phone'].forEach(function (k) { var x = v('b_' + k); if (x !== undefined) d.buyer[k] = k === 'gstin' ? x.toUpperCase().trim() : x; });
+    if ($('#b_stcd')) { d.buyer.stcd = v('b_stcd'); d.pos = v('b_stcd'); }
+    if (!d.ship.same) ['gstin', 'name', 'addr', 'city', 'pin', 'stcd'].forEach(function (k) { var x = v('s_' + k); if (x !== undefined) d.ship[k] = x; });
+    if ($('#x_country')) { d.exp = { country: v('x_country').toUpperCase(), currency: v('x_cur').toUpperCase(), port: v('x_port').toUpperCase(), sbNo: v('x_sb') }; }
+    if ($('#r_no')) d.refDoc = { no: v('r_no'), date: v('r_date') };
+    if ($('#chlReason')) { d.chlReason = v('chlReason'); d.chlTaxable = $('#chlTax').checked; }
+    $$('.item').forEach(function (row) {
+      var it = d.items[Number(row.dataset.i)];
+      $$('[data-k]', row).forEach(function (inp) { var k = inp.dataset.k; it[k] = ['qty', 'rate', 'disc', 'gst'].indexOf(k) >= 0 ? Number(String(inp.value).replace(/,/g, '')) || 0 : inp.value; });
+    });
+  }
+  function readReview() {
+    var d = S.draft, tr = d.transport; if (!$('#t_mode')) return;
+    tr.withEwb = $('#t_with').checked; tr.mode = $('#t_mode').value; tr.distance = $('#t_dist').value;
+    tr.vehicle = $('#t_veh').value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid').value.toUpperCase(); tr.transName = $('#t_tname').value;
+  }
+
+  function commitInvoice(extra) {
+    var d = S.draft, c = co(d.companyId);
+    var t = C.computeTotals(d, c);
+    Object.assign(d, { status: 'final', total: t.total, taxable: t.taxable }, extra || {});
+    var i = S.invoices.findIndex(function (x) { return x.id === d.id; });
+    var isNew = i < 0 || S.invoices[i].status === 'draft';
+    if (i >= 0) S.invoices[i] = d; else S.invoices.push(d);
+    if (isNew) { // advance the number series if this number came from it
+      var s = c.series[d.type];
+      if (s && C.nextNo(c, d.type, d.date) === d.no) s.next = Number(s.next) + 1;
+    }
+    api.saveInvoice(d); api.saveAll();
+    var id = d.id; S.draft = null; save(); go('doc', id);
+  }
+
+  function runGenerate(kind) {
+    var d = S.draft, c = co(d.companyId), btn = $('#gen') || $('#saveNoIrn');
+    var u = me();
+    var t = C.computeTotals(d, c);
+    if (u.limit && t.total > u.limit && u.role !== 'Admin') { toast('Above your ₹' + C.fmtINR(u.limit, 0) + ' limit — saved for admin approval'); d.status = 'draft'; d.needsApproval = true; saveDraftOnly(); return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    var payload = kind === 'irn' ? C.buildEinvoice(d, c) : C.buildEwb(d, c);
+    api.generate(d, payload, kind).then(function (r) {
+      var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, test: !!r.test };
+      if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); }
+      if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; } else if (!api.live()) S.settings.credits = Math.max(0, S.settings.credits - (PROVIDERS[S.settings.provider].perDoc || 0));
+      commitInvoice(extra); toast(kind === 'irn' ? 'IRN generated' : 'E-way bill generated');
+    }).catch(function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
+      sheet('Portal said no', '<div class="bad">' + h(e.message) + '</div><p class="mut">The bill is saved as a draft. Fix the issue and try again.</p>');
+      saveDraftOnly(true);
+    });
+  }
+  function saveDraftOnly(silent) {
+    var d = S.draft; d.status = 'draft';
+    var i = S.invoices.findIndex(function (x) { return x.id === d.id; });
+    if (i >= 0) S.invoices[i] = d; else S.invoices.push(d);
+    api.saveInvoice(d); if (!silent) toast('Draft saved');
+  }
+
+  function download(name, obj) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  var bind = {
+    home: function () {
+      var sw = $('#coSwitch'); if (sw) sw.onchange = function () { S.companyId = this.value; save(); render(); };
+      $$('[data-new]').forEach(function (b) { b.onclick = function () { S.draft = newDraft(b.dataset.new); go('edit'); }; });
+      bindOpen();
+    },
+    list: function () { var q = $('#q'); q.oninput = function () { var v = q.value; viewArg = v; render(); var n = $('#q'); n.focus(); n.setSelectionRange(v.length, v.length); }; bindOpen(); },
+    edit: function () {
+      var d = S.draft;
+      $$('.edit-live input, .edit-live select');
+      $('#app').oninput = function (e) { if (e.target.matches('[data-k="rate"],[data-k="qty"],[data-k="disc"]')) { readEdit(); refreshTotals(); } };
+      $('#app').onchange = function (e) { if (e.target.matches('[data-k="gst"], #b_stcd')) { readEdit(); render(); } };
+      $$('[data-type]').forEach(function (b) {
+        b.onclick = function () {
+          readEdit(); var old = d.type; d.type = b.dataset.type;
+          var c = co(d.companyId); if (C.nextNo(c, old, d.date) === d.no || !d.no) d.no = C.nextNo(c, d.type, d.date);
+          if (d.type === 'EXP') { d.pos = '96'; d.buyer.stcd = '96'; } else if (old === 'EXP') { d.pos = d.buyer.stcd = c.stcd; }
+          render();
+        };
+      });
+      $$('[data-pay]').forEach(function (b) { b.onclick = function () { readEdit(); d.withPay = b.dataset.pay === '1'; render(); }; });
+      $('#shipDiff').onchange = function () { readEdit(); d.ship.same = !this.checked; render(); };
+      $('#addItem').onclick = function () { readEdit(); d.items.push({ desc: '', hsn: '', qty: 1, unit: 'NOS', rate: 0, disc: 0, gst: 18 }); render(); };
+      $$('[data-del]').forEach(function (b) { b.onclick = function () { readEdit(); if (d.items.length > 1) d.items.splice(Number(b.dataset.del), 1); render(); }; });
+      $('#pickQuote').onclick = function () { readEdit(); pickQuote(); };
+      $('#pickClient').onclick = function () { readEdit(); pickClient(); };
+      var gf = $('#gstinFetch');
+      if (gf) gf.onclick = function () {
+        readEdit(); var g = d.buyer.gstin;
+        if (!C.validGstin(g)) { $('#gstinMsg').innerHTML = '<small class="bad">✕ This GSTIN is not valid</small>'; return; }
+        $('#gstinMsg').innerHTML = '<small class="mut">Looking up…</small>';
+        api.gstin(g).then(function (r) {
+          ['name', 'addr', 'city', 'pin', 'stcd'].forEach(function (k) { if (r[k]) d.buyer[k] = r[k]; });
+          d.pos = d.buyer.stcd || C.stateFromGstin(g); render();
+          $('#gstinMsg').innerHTML = '<small class="ok">✓ ' + h(r.status || 'Found') + '</small>';
+        }).catch(function (e) { $('#gstinMsg').innerHTML = '<small class="amb">' + h(e.message) + '</small>'; });
+      };
+      var bg = $('#b_gstin');
+      if (bg) bg.onblur = function () { var g = bg.value.toUpperCase().trim(); if (g.length === 15 && C.validGstin(g) && !$('#b_stcd').dataset.touched) { readEdit(); d.pos = d.buyer.stcd = C.stateFromGstin(g); render(); } };
+      $('#saveDraft').onclick = function () { readEdit(); saveDraftOnly(); save(); go('home'); };
+      $('#toReview').onclick = function () {
+        readEdit();
+        var t = C.computeTotals(d, co(d.companyId));
+        d.transport.withEwb = C.ewbNeeded(d, t) || d.type === 'CHL';
+        if (!d.transport.distance && d.transport.distance !== 0) d.transport.distance = '';
+        save(); go('review');
+      };
+    },
+    review: function () {
+      var d = S.draft, c = co(d.companyId);
+      $('#app').onchange = function (e) { if (e.target.id === 't_with') { readReview(); render(); } };
+      var g = $('#gen'); if (g) g.onclick = function () { readReview(); runGenerate('irn'); };
+      var s = $('#saveNoIrn');
+      if (s) s.onclick = function () {
+        readReview();
+        if (d.transport.withEwb && can('ewb') && S.settings.provider !== 'manual') runGenerate('ewb'); else commitInvoice();
+      };
+      var m = $('#saveManual');
+      if (m) m.onclick = function () {
+        readReview(); var irn = $('#m_irn').value.trim();
+        if (irn.length !== 64) { toast('IRN must be 64 characters'); return; }
+        var ewb = $('#m_ewb').value.replace(/\D/g, '');
+        commitInvoice({ irn: irn, ackNo: $('#m_ack').value.trim(), ackDt: new Date().toISOString(), signedQr: $('#m_qr').value.trim(),
+          ewbNo: ewb || undefined, ewbAt: ewb ? new Date().toISOString() : undefined, ewbValidTill: ewb ? validTill(d) : undefined });
+      };
+      $('#dlEinv').onclick = function () {
+        readReview(); var spec = C.DOC_TYPES[d.type];
+        if (spec.irn) download(d.no.replace(/\//g, '-') + '-einvoice.json', [C.buildEinvoice(d, c)]);
+        else download(d.no.replace(/\//g, '-') + '-ewaybill.json', { version: '1.0.0621', billLists: [C.buildEwb(d, c)] });
+      };
+      var de = $('#dlEwb'); if (de) de.onclick = function () { readReview(); download(d.no.replace(/\//g, '-') + '-ewaybill.json', { version: '1.0.0621', billLists: [C.buildEwb(d, c)] }); };
+    },
+    doc: function () {
+      var inv = S.invoices.find(function (i) { return i.id === viewArg; }); if (!inv) return;
+      $('#printBtn').onclick = function () { window.print(); };
+      $('#waShare').onclick = function () {
+        var c = co(inv.companyId);
+        var msg = c.name + '\n' + C.DOC_TYPES[inv.type].label + ' ' + inv.no + ' dt ' + C.dmy(inv.date) + '\nAmount: ₹' + C.fmtINR(inv.total) + (inv.irn ? '\nIRN: ' + inv.irn : '') + (inv.ewbNo ? '\nE-way bill: ' + inv.ewbNo : '') + '\nThank you — TL Pathak Group';
+        var ph = String(inv.buyer.phone || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
+        window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank');
+      };
+      var e = $('#editInv'); if (e) e.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); go('edit'); };
+      var r = $('#retry'); if (r) r.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); go('review'); };
+      var mk = $('#mkEwb');
+      if (mk) mk.onclick = function () {
+        S.draft = JSON.parse(JSON.stringify(inv)); S.draft.transport.withEwb = true; go('review');
+        toast('Add transport details, then make the e-way bill');
+      };
+      var cx = $('#cxIrn');
+      if (cx) cx.onclick = function () {
+        sheet('Cancel IRN', field('Reason', '<select class="in" id="cxr"><option value="1">Duplicate</option><option value="2">Data entry mistake</option><option value="3">Order cancelled</option><option value="4">Other</option></select>') +
+          field('Remarks', '<input class="in" id="cxm" maxlength="100">') + '<button class="btn red mt10" id="cxGo" style="width:100%">Cancel this IRN</button>', function (el) {
+          $('#cxGo', el).onclick = function () {
+            api.cancelIrn(inv, { code: $('#cxr').value, remark: $('#cxm').value || 'Cancelled' }).then(function () {
+              inv.cancelled = true; inv.cancelledAt = new Date().toISOString(); api.saveInvoice(inv); closeSheet(); render(); toast('IRN cancelled');
+            }).catch(function (er) { toast(er.message); });
+          };
+        });
+      };
+      var mn = $('#mkNote');
+      if (mn) mn.onclick = function () {
+        var n = newDraft('CRN'); n.companyId = inv.companyId; n.no = C.nextNo(co(inv.companyId), 'CRN', today());
+        n.buyer = JSON.parse(JSON.stringify(inv.buyer)); n.pos = inv.pos; n.items = JSON.parse(JSON.stringify(inv.items)); n.refDoc = { no: inv.no, date: inv.date };
+        S.draft = n; go('edit');
+      };
+    },
+    ewb: function () {
+      $$('[data-f]').forEach(function (b) { b.onclick = function () { go('ewb', b.dataset.f); }; });
+      $$('[data-ewb]').forEach(function (b) {
+        b.onclick = function () {
+          var inv = S.invoices.find(function (i) { return i.id === b.dataset.id; }), act = b.dataset.ewb;
+          var done = function (r, msg) { Object.assign(inv, r || {}); api.saveInvoice(inv); closeSheet(); render(); toast(msg); };
+          if (act === 'vehicle') {
+            sheet('Vehicle / Part B', field('Vehicle no.', '<input class="in" id="vv" value="' + h(inv.transport.vehicle) + '">') +
+              field('Reason', '<select class="in" id="vr"><option value="1">Breakdown</option><option value="2">Transhipment</option><option value="4">First time</option><option value="3">Others</option></select>') +
+              field('From place', '<input class="in" id="vp" value="' + h(co(inv.companyId).city) + '">') + '<button class="btn blue mt10" id="vGo" style="width:100%">Update</button>', function (el) {
+              $('#vGo', el).onclick = function () {
+                var v = $('#vv').value.replace(/\s/g, '').toUpperCase();
+                api.ewbAction(inv, 'vehicle', { vehicle: v, reason: $('#vr').value, place: $('#vp').value, stcd: co(inv.companyId).stcd }).then(function (r) {
+                  inv.transport.vehicle = v; done({ ewbValidTill: r.ewbValidTill || inv.ewbValidTill }, 'Vehicle updated');
+                }).catch(function (e) { toast(e.message); });
+              };
+            });
+          } else if (act === 'extend') {
+            sheet('Extend validity', field('Distance still to go (km)', '<input class="in" id="xk" inputmode="numeric">') + field('Current place', '<input class="in" id="xp">') +
+              field('Reason', '<select class="in" id="xr"><option value="1">Natural calamity</option><option value="2">Law and order</option><option value="4">Transhipment</option><option value="5">Accident</option><option value="99">Others</option></select>') +
+              '<small class="mut">Allowed from 8 hours before to 8 hours after expiry.</small><button class="btn red mt10" id="xGo" style="width:100%">Extend</button>', function (el) {
+              $('#xGo', el).onclick = function () {
+                api.ewbAction(inv, 'extend', { remainingKm: $('#xk').value, place: $('#xp').value, reason: $('#xr').value, vehicle: inv.transport.vehicle }).then(function (r) { done({ ewbValidTill: r.ewbValidTill }, 'Validity extended'); }).catch(function (e) { toast(e.message); });
+              };
+            });
+          } else if (act === 'close') {
+            api.ewbAction(inv, 'close', {}).then(function () { done({ ewbClosed: true }, 'Marked delivered'); }).catch(function (e) { toast(e.message); });
+          } else if (act === 'cancel') {
+            sheet('Cancel e-way bill', field('Reason', '<select class="in" id="er"><option value="1">Duplicate</option><option value="2">Order cancelled</option><option value="3">Data entry mistake</option><option value="4">Others</option></select>') +
+              '<button class="btn red mt10" id="eGo" style="width:100%">Cancel e-way bill</button>', function (el) {
+              $('#eGo', el).onclick = function () { api.ewbAction(inv, 'cancel', { reason: $('#er').value }).then(function () { done({ ewbCancelled: true }, 'E-way bill cancelled'); }).catch(function (e) { toast(e.message); }); };
+            });
+          }
+        };
+      });
+    },
+    settings: function () {
+      $$('[data-tab]').forEach(function (b) { b.onclick = function () { settingsTab = b.dataset.tab; viewArg = null; render(); }; });
+      ({ companies: bCompanies, provider: bProvider, users: bUsers, numbering: bNumbering, design: bDesign }[settingsTab] || function () {})();
+    }
+  };
+  function bindOpen() { $$('[data-open]').forEach(function (b) { b.onclick = function () { var i = S.invoices.find(function (x) { return x.id === b.dataset.open; }); if (i && i.status === 'draft') { S.draft = JSON.parse(JSON.stringify(i)); go('edit'); } else go('doc', b.dataset.open); }; }); }
+  function refreshTotals() {
+    var d = S.draft, c = co(d.companyId), t = C.computeTotals(d, c), box = $('.tot');
+    if (!box) return;
+    $$('.item').forEach(function (row, i) { var s = $('small.mut', row); if (s && t.lines[i]) s.textContent = 'Taxable ₹' + C.fmtINR(t.lines[i].taxable); });
+    var vals = box.querySelectorAll('b'), arr = [t.taxable].concat(t.kind === 'INTRA' ? [t.cgst, t.sgst] : t.kind === 'INTER' ? [t.igst] : [], [t.roundOff]);
+    arr.forEach(function (v, i) { vals[i].textContent = (i === arr.length - 1 ? '' : '₹') + C.fmtINR(v); });
+    vals[vals.length - 1].textContent = '₹' + C.fmtINR(t.total);
+  }
+
+  function bCompanies() {
+    var form = $('#coForm'), c = co(form.dataset.id);
+    $('#coPick').onchange = function () { viewArg = { co: this.value }; render(); };
+    $('#coAdd').onclick = function () {
+      var n = JSON.parse(JSON.stringify(defaultCompanies()[0]));
+      n.id = 'c' + Date.now().toString(36); n.name = 'New company'; n.legalName = ''; n.gstin = ''; n.addr = ''; n.city = ''; n.pin = ''; n.phone = ''; n.logo = '';
+      n.bank = { name: '', branch: '', acct: '', ifsc: '' }; n.prefix = 'NEW';
+      Object.keys(n.series).forEach(function (k) { n.series[k].prefix = 'NEW' + (k === 'B2B' ? '' : k[0]) + '/{FY}/'; n.series[k].next = 1; });
+      S.companies.push(n); me().companies.push(n.id); save(); viewArg = { co: n.id }; render();
+    };
+    var pull = $('#coPull');
+    if (pull) pull.onclick = function () {
+      api.call('salesCompanies', {}).then(function (list) {
+        var added = 0, updated = 0;
+        list.forEach(function (n) {
+          var ex = S.companies.find(function (x) { return x.salesId && x.salesId === n.salesId || x.gstin && x.gstin === n.gstin; });
+          if (ex) { ['legalName', 'gstin', 'addr', 'city', 'pin', 'stcd', 'phone', 'email', 'jurisdiction'].forEach(function (k) { if (n[k]) ex[k] = n[k]; });
+            ['name', 'branch', 'acct', 'ifsc'].forEach(function (k) { if (n.bank[k]) ex.bank[k] = n.bank[k]; }); ex.salesId = n.salesId; updated++; }
+          else { n.design = JSON.parse(JSON.stringify(DEFAULT_DESIGN)); S.companies.push(n); added++; }
+        });
+        api.saveAll(); render(); toast(added + ' added, ' + updated + ' updated from the Sales app');
+      }).catch(function (e) { toast(e.message); });
+    };
+    $('[data-c="gstin"]').oninput = function () {
+      var g = this.value.toUpperCase().trim(), m = $('#coGstMsg');
+      if (g.length < 15) { m.innerHTML = ''; return; }
+      m.innerHTML = C.validGstin(g) ? '<small class="ok">✓ GSTIN checksum valid · state ' + C.stateFromGstin(g) + '</small>' : '<small class="bad">✕ GSTIN looks wrong</small>';
+      if (C.validGstin(g)) $('[data-c="stcd"]').value = C.stateFromGstin(g);
+    };
+    $('#logoUp').onchange = function () {
+      var f = this.files[0]; if (!f) return;
+      if (f.size > 30000) { toast('Logo must be under 30 KB — or paste a logo link instead'); return; }
+      var r = new FileReader(); r.onload = function () { c.logo = r.result; save(); render(); }; r.readAsDataURL(f);
+    };
+    var lr = $('#logoRm'); if (lr) lr.onclick = function () { c.logo = ''; save(); render(); };
+    $('#coSave').onclick = function () {
+      $$('[data-c]', form).forEach(function (i) {
+        var k = i.dataset.c;
+        if (k === 'logo' && !i.value.trim() && /^data:/.test(c.logo || '')) return;
+        c[k] = i.type === 'checkbox' ? i.checked : (k === 'gstin' ? i.value.toUpperCase().trim() : i.value.trim());
+      });
+      c.hsnDigits = Number(c.hsnDigits);
+      $$('[data-b]', form).forEach(function (i) { c.bank[i.dataset.b] = i.dataset.b === 'ifsc' ? i.value.toUpperCase() : i.value; });
+      if (c.gstin && !C.validGstin(c.gstin)) toast('Saved — but check the GSTIN');
+      else toast('Company saved');
+      api.saveAll(); render();
+    };
+    var del = $('#coDel');
+    if (del) del.onclick = function () {
+      if (S.invoices.some(function (i) { return i.companyId === c.id; })) { toast('This company has bills — it cannot be deleted'); return; }
+      S.companies = S.companies.filter(function (x) { return x.id !== c.id; }); if (S.companyId === c.id) S.companyId = S.companies[0].id;
+      api.saveAll(); viewArg = null; render();
+    };
+  }
+
+  function bProvider() {
+    $$('input[name="prov"]').forEach(function (r) { r.onchange = function () { collectProvider(); S.settings.provider = r.value; save(); render(); }; });
+    $('#p_save').onclick = function () {
+      var secrets = collectProvider();
+      api.saveAll().then(function () {
+        if (api.live() && (secrets.apiKey || Object.keys(secrets.portal).length)) return api.call('saveSecrets', secrets).then(function () {
+          if (secrets.apiKey) S.settings.keySet = true;
+          Object.keys(secrets.portal).forEach(function (id) { var c = co(id); if (c) c.portalPassSet = true; });
+          save();
+        });
+        if (!api.live() && secrets.apiKey) toast('Demo mode: keys are only saved once the backend URL is set');
+      }).then(function () { toast('Saved'); render(); }).catch(function (e) { toast(e.message); });
+    };
+    $('#p_testBtn').onclick = function () {
+      collectProvider(); save();
+      if (!api.live()) { toast('Add the backend URL first'); return; }
+      api.call('ping', {}).then(function (r) { sheet('Connection test', '<div class="ok">✓ Server reached</div><div class="mut mt6">' + h(r.message || '') + '</div>'); })
+        .catch(function (e) { sheet('Connection test', '<div class="bad">✕ ' + h(e.message) + '</div>'); });
+    };
+  }
+  function collectProvider() {
+    var st = S.settings, secrets = { portal: {} };
+    var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : undefined; };
+    if (v('p_backend') !== undefined) st.backendUrl = v('p_backend');
+    if (v('p_home') !== undefined) st.homeUrl = v('p_home');
+    if ($('#p_test')) st.testMode = $('#p_test').checked;
+    if (v('p_credits') !== undefined) { st.credits = Number(v('p_credits')) || 0; if (v('p_credits') !== '' && v('p_credits') !== '0') st.creditsSet = true; }
+    if (v('p_low') !== undefined) st.lowCredit = Number(v('p_low')) || 0;
+    if (v('p_key')) secrets.apiKey = v('p_key');
+    st.advanced = st.advanced || { paths: {} };
+    if (v('a_base') !== undefined) { st.advanced.baseUrl = v('a_base'); st.advanced.header = v('a_hdr'); }
+    $$('[data-path]').forEach(function (i) { st.advanced.paths[i.dataset.path] = i.value.trim(); });
+    $$('[data-pu]').forEach(function (i) { var c = co(i.dataset.pu); if (c) c.portalUser = i.value.trim(); });
+    $$('[data-pp]').forEach(function (i) { if (i.value) secrets.portal[i.dataset.pp] = { user: co(i.dataset.pp).portalUser, pass: i.value }; });
+    return secrets;
+  }
+
+  function bUsers() {
+    var form = $('#uForm'), u = S.users.find(function (x) { return x.id === form.dataset.id; });
+    $('#uPick').onchange = function () { viewArg = { user: this.value }; render(); };
+    if ($('#uAdd')) $('#uAdd').onclick = function () {
+      var n = { id: 'u' + Date.now().toString(36), name: 'New user', email: '', role: 'Sales', companies: [S.companyId], perms: ROLES.Sales.slice(), limit: 0 };
+      S.users.push(n); save(); viewArg = { user: n.id }; render();
+    };
+    $('#uRole').onchange = function () { u.role = this.value; u.perms = ROLES[u.role].slice(); render(); };
+    $$('[data-uc]').forEach(function (i) { i.parentNode.onclick = function (e) { e.preventDefault(); var id = i.dataset.uc, k = u.companies.indexOf(id); if (k >= 0) u.companies.splice(k, 1); else u.companies.push(id); render(); }; });
+    $('#uSave').onclick = function () {
+      $$('[data-u]', form).forEach(function (i) { u[i.dataset.u] = i.dataset.u === 'limit' ? Number(i.value) || 0 : i.value; });
+      if (u.role !== 'Admin') u.perms = $$('[data-up]', form).filter(function (i) { return i.checked; }).map(function (i) { return i.dataset.up; });
+      api.saveAll(); toast('Saved for ' + u.name);
+    };
+    var d = $('#uDel'); if (d) d.onclick = function () { S.users = S.users.filter(function (x) { return x.id !== u.id; }); api.saveAll(); viewArg = null; render(); };
+  }
+
+  function bNumbering() {
+    var form = $('#nForm'), c = co(form.dataset.id);
+    $('#nPick').onchange = function () { viewArg = { co: this.value }; render(); };
+    $('#nSave').onclick = function () {
+      var bad = false;
+      $$('[data-n]', form).forEach(function (i) {
+        var k = i.dataset.n, f = i.dataset.f; c.series[k] = c.series[k] || {};
+        c.series[k][f] = f === 'prefix' ? i.value : Math.max(1, Number(i.value) || 1);
+      });
+      Object.keys(c.series).forEach(function (k) { if (C.nextNo(c, k, today()).length > 16) bad = true; });
+      api.saveAll(); render(); toast(bad ? 'Saved — some numbers are over 16 characters, shorten the prefix' : 'Numbering saved');
+    };
+  }
+
+  function bDesign() {
+    var form = $('#dForm'), c = co(form.dataset.id), d = JSON.parse(JSON.stringify(c.design));
+    var prev = function () { $('#dPrev').innerHTML = '<div>' + docHtml(sampleInvoice(c), c, d) + '</div>'; fitDocs(); };
+    $('#dPick').onchange = function () { viewArg = { co: this.value }; render(); };
+    $$('[data-tpl]').forEach(function (b) { b.onclick = function () { d.template = b.dataset.tpl; $$('[data-tpl]').forEach(function (x) { x.classList.toggle('on', x === b); }); prev(); }; });
+    form.oninput = form.onchange = function (e) {
+      var t = e.target;
+      if (t.dataset.d) { if (t.dataset.d === 'copy') d.copies = [t.value]; else d[t.dataset.d] = t.dataset.d === 'fontSize' ? Number(t.value) : t.value; }
+      if (t.dataset.show) d.show[t.dataset.show] = t.checked;
+      prev();
+    };
+    $('#dSave').onclick = function () { c.design = d; api.saveAll(); toast('Design saved for ' + c.name); };
+    $('#dReset').onclick = function () { c.design = JSON.parse(JSON.stringify(DEFAULT_DESIGN)); save(); render(); };
+  }
+
+  /* global clicks */
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]');
+    if (g) { e.preventDefault(); if (view === 'edit' && S.draft) readEdit(); go(g.dataset.go); }
+  });
+
+  var ICON = {
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    truck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>',
+    list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.5 8.5 0 1 1 21 11.5z"/></svg>'
+  };
+
+  /* migrate older saved data */
+  S.companies.forEach(function (c) { c.design = Object.assign(JSON.parse(JSON.stringify(DEFAULT_DESIGN)), c.design || {}); c.design.show = Object.assign({}, DEFAULT_DESIGN.show, c.design.show || {}); c.bank = c.bank || {}; c.series = c.series || {}; });
+  if (!S.companies.some(function (c) { return c.id === S.companyId; })) S.companyId = S.companies[0].id;
+
+  window.TLPBilling = { version: VERSION, state: function () { return S; } };
+  function boot() {
+  render();
+  if (api.live() && signedIn()) api.call('bootstrap', {}).then(function (r) {
+    if (r.companies && r.companies.length) S.companies = r.companies;
+    if (r.users && r.users.length) S.users = r.users;
+    if (r.me) S.session.userId = r.me;
+    if (r.settings) Object.assign(S.settings, r.settings);
+    if (r.invoices) S.invoices = r.invoices;
+    save(); render();
+  }).catch(function (e) {
+    if (/sign in|session|include Billing/i.test(e.message)) { view = 'login'; viewArg = { msg: e.message }; render(); return; }
+    toast('Server: ' + e.message);
+  });
+  }
+  /* On the real site with no billing server yet, only an admin may try the demo; the team sees a "being set up" note. */
+  function gate() {
+    var tok = ''; try { tok = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+    return fetch('../config.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var sales = j && String(j.apiUrl || '').trim();
+      if (!sales) return 'open';
+      if (!tok) return 'signin';
+      return fetch(sales, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'batch', token: tok, calls: [{ action: 'me' }, { action: 'db', table: 'profiles', op: 'select' }] }) })
+        .then(function (r) { return r.json(); }).then(function (o) {
+          var l = (o && o.data) || [], id = l[0] && l[0].data && l[0].data.user && l[0].data.user.id;
+          var u = ((l[1] && l[1].data) || []).filter(function (x) { return String(x.id) === String(id); })[0];
+          if (!u) return 'signin';
+          return String(u.role).toLowerCase() === 'admin' && u.approved === true ? 'open' : 'notyet';
+        });
+    }).catch(function () { return 'open'; });
+  }
+  fetch('config.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; })
+    .then(function (j) { serverUrl = String((j && j.apiUrl) || '').trim(); }).catch(function () {})
+    .then(function () { return serverUrl ? 'open' : gate(); })
+    .then(function (g) {
+      if (g === 'open') return boot();
+      view = 'login';
+      viewArg = { msg: g === 'signin' ? 'Please sign in' : 'Billing is being set up — the admin will switch it on soon' };
+      render();
+    });
+})();
+
+</script>
+</body>
+</html>
