@@ -299,6 +299,9 @@
                     <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="tag" class="mr-3 h-5 w-5"></i> Price list
                     </button>
+                    <button id="nav-plants" onclick="showTab('plants')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="factory" class="mr-3 h-5 w-5"></i> Turnkey Plants
+                    </button>
                     <button id="nav-clients" onclick="showTab('clients')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="users" class="mr-3 h-5 w-5"></i> Clients
                     </button>
@@ -538,6 +541,9 @@
                     <div id="client-form"></div>
                     <div id="clients-list"></div>
                 </section>
+
+                <!-- Tab: Turnkey Plants -->
+                <section id="tab-plants" class="hidden"></section>
 
                 <!-- Tab: Admin Panel -->
                 <section id="tab-admin" class="hidden space-y-4 sm:space-y-6">
@@ -1101,7 +1107,7 @@
         function showTab(tabId) {
             activeTab = tabId;
             
-            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'admin'].forEach(tab => {
+            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'plants', 'admin'].forEach(tab => {
                 const element = document.getElementById(`tab-${tab}`);
                 const navBtn = document.getElementById(`nav-${tab}`);
                 if (element) element.classList.add('hidden');
@@ -1121,7 +1127,7 @@
 
             const titleEl = document.getElementById('current-tab-title');
             if (titleEl) {
-                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : 'Admin';
+                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : tabId === 'plants' ? 'Turnkey Plants' : 'Admin';
             }
             document.getElementById('top-search-bar').classList.toggle('hidden', tabId !== 'dashboard');
 
@@ -1134,6 +1140,8 @@
                 tlpRenderPrices();
             } else if (tabId === 'leads') {
                 tlpRenderLeads();
+            } else if (tabId === 'plants') {
+                if (typeof tlpPlRender === 'function') tlpPlRender();
             } else if (tabId === 'admin') {
                 renderAdminCatalogList();
                 renderUploadedFilesList();
@@ -5763,7 +5771,7 @@ async function clickSyncButton() {
     // Quote "made by", remembered settings, editing a saved quotation, clients screen, access to parts, text reader
     // =====================================================================================================
     let tlpProfile = null, tlpTeamList = [], tlpPrefs = {};
-    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients'], ['stock', 'Stock Live'], ['billing', 'Billing']];
+    const TLP_PARTS = [['finder', 'Product finder'], ['quotes', 'Quotations'], ['prices', 'Price list'], ['leads', 'Leads'], ['clients', 'Clients'], ['plants', 'Turnkey Plants'], ['stock', 'Stock Live'], ['billing', 'Billing']];
     // Which parts this login may open. A blank list means all of them; administrators always see everything.
     function tlpCan(part) {
         if (!currentUser) return false;
@@ -5774,12 +5782,13 @@ async function clickSyncButton() {
     function tlpApplyAccess() {
         const show = (id, ok) => { const el = document.getElementById(id); if (el) el.style.display = ok ? '' : 'none'; };
         show('nav-finder', tlpCan('finder')); show('nav-leads', tlpCan('leads')); show('nav-clients', tlpCan('clients'));
+        show('nav-plants', tlpCan('plants'));
         show('nav-newquote', tlpCan('quotes')); show('nav-quotes', tlpCan('quotes')); show('tlp-quotes-bar', tlpCan('quotes'));
         document.querySelectorAll('#mobile-bottom-nav button[data-tab]').forEach(b => { const t = b.dataset.tab; if (t === 'finder' || t === 'leads' || t === 'clients') b.style.display = tlpCan(t) ? '' : 'none'; });
     }
     const tlpShowTabBase = showTab;
     showTab = function (tabId) {
-        if ((tabId === 'finder' || tabId === 'leads' || tabId === 'clients') && !tlpCan(tabId)) { showNotification('Your login does not have access to this part. Ask the administrator.', 'error'); return; }
+        if ((tabId === 'finder' || tabId === 'leads' || tabId === 'clients' || tabId === 'plants') && !tlpCan(tabId)) { showNotification('Your login does not have access to this part. Ask the administrator.', 'error'); return; }
         tlpShowTabBase(tabId);
         if (tabId === 'clients') tlpRenderClients();
     };
@@ -9372,6 +9381,7 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div><label class="qp-l" for="qp-specs">Extra specifications: parameter | value, one per line</label><textarea id="qp-specs" class="qp-in" placeholder="Table length | 3000 mm"></textarea></div>
                     <div><label class="qp-l" for="qp-features">Extra key features: title | text, one per line</label><textarea id="qp-features" class="qp-in"></textarea></div>
                     <div><label class="qp-l" for="qp-highlights">Highlight chips (detailed layout): value | label</label><textarea id="qp-highlights" class="qp-in" placeholder="100 Ton | Bending force"></textarea></div>
+                    <div><label class="qp-l" for="qp-payback">Payback working, one line each (printed on the details page — turnkey plants fill this in by themselves)</label><textarea id="qp-payback" class="qp-in" placeholder="Money back in 10.0 months at 60% of capacity"></textarea></div>
                     <div><label class="qp-l" for="qp-note">Highlight note</label><input id="qp-note" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-components">Components &amp; brands: component | make</label><textarea id="qp-components" class="qp-in" placeholder="Hydraulic pump | Bosch Rexroth"></textarea></div>
                     <div><label class="qp-l" for="qp-supply">Standard supply, one per line</label><textarea id="qp-supply" class="qp-in"></textarea></div>
@@ -9544,6 +9554,7 @@ function qpRead() {
         components: qpLines('qp-components'),
         supply: g('qp-supply').split('\n').map(s => s.trim()).filter(Boolean),
         site: g('qp-site').split('\n').map(s => s.trim()).filter(Boolean),
+        payback: g('qp-payback').split('\n').map(s => s.trim()).filter(Boolean),
         terms: qpLines('qp-terms'),
         desc: mainDesc,
         links: mainLinks,
@@ -10000,7 +10011,7 @@ async function generateQuotePdf() {
             para('Amount in words: ' + qpWords(v.grand), 7.8, { gap: 2 });
 
             // ---- Page B: Videos & documents, description, specifications ----
-            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note;
+            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note || v.payback.length;
             if (hasDetails) startPage('Technical', (v.specs.length || v.features.length) ? 'Specifications' : 'Machine Details', 'Videos, documents, description and key parameters of the offered machine');
             if (v.links.length) { section('Videos & Documents (tap to open)'); linkGrid(v.links); }
             if (v.desc) { section('Product Description'); describe(v.desc); }
@@ -10029,6 +10040,7 @@ async function generateQuotePdf() {
                 }
             }
             if (v.note) { y += 4; para('Highlight: ' + v.note, 7.6, { gap: 4 }); }
+            if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
 
             // ---- Page C: Terms ----
             startPage('Terms', 'Terms & Conditions', 'Components, supply scope, commercial terms and bank details');
@@ -10146,7 +10158,7 @@ async function generateQuotePdf() {
             y += 36;
 
             // Details page(s): each product with its videos, documents and full description
-            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length) {
+            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length || v.payback.length) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 catalogItems.forEach(it => {
                     if (!v.annex || (!it.links.length && !it.fullDesc)) return;
@@ -10159,6 +10171,7 @@ async function generateQuotePdf() {
                 if (v.components.length) { section('Components & Brands'); table([118, 124.5, 118, 124.5], [{ t: 'Component' }, { t: 'Make' }, { t: 'Component' }, { t: 'Make' }], pairRows(v.components), true); }
                 if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
+                if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
             }
         } else {
             // ---- One-page quotation: picture, description, every important specification, price, terms and bank on ONE page ----
@@ -10320,7 +10333,7 @@ async function generateQuotePdf() {
 
             // A second page is added only when asked for, or when something was typed for it
             const fullAnnex = v.annex || cut > 0;   // nothing is ever dropped silently: what did not fit is printed overleaf
-            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length) {
+            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length || v.payback.length) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 if (fullAnnex && v.desc) { section('Product Description'); describe(v.desc); }
                 if (fullAnnex && v.specs.length) { section('Technical Specifications'); table([118, 124.5, 118, 124.5], [{ t: 'Parameter' }, { t: 'Value' }, { t: 'Parameter' }, { t: 'Value' }], pairRows(v.specs), true); }
@@ -10329,6 +10342,7 @@ async function generateQuotePdf() {
                 if (v.components.length) { section('Components & Brands'); table([118, 124.5, 118, 124.5], [{ t: 'Component' }, { t: 'Make' }, { t: 'Component' }, { t: 'Make' }], pairRows(v.components), true); }
                 if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
+                if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
                 if (termsOver) { section('Commercial Terms & Conditions'); table([96, 389], null, terms.map(([l, t]) => ({ cells: [{ t: l, bold: true, color: C.navy }, { t }] }))); }
             }
         }
@@ -10851,6 +10865,1438 @@ function tlpMergeStockProducts() {
     setInterval(() => tlpLoadShared(false), 300000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tlpLoadShared(false); });
 })();
+
+</script>
+
+<!-- Turnkey Plants -->
+<script>
+// ===========================================================================
+// Turnkey plants — the starting book.
+//
+// Every figure here is a starting value, not a checked one. Each plant carries
+// checked:false and the screen says so in orange until an administrator opens
+// the plant, corrects the figures and saves. Once saved to the Plants tab the
+// saved copy is used and this seed is only a fallback for a first run.
+//
+// Nothing cost-side lives here. A rate in this file is a SELLING rate.
+// ===========================================================================
+
+var TLP_PL_INCLUDED = [
+    'Erection and commissioning at site',
+    'Operator training at site',
+    'Trial production run',
+    'Inter-machine electricals from the customer panel, cable tray and control panel',
+    'Fixtures, dies and the first tool set',
+    'Layout drawing, foundation drawing and utility schedule',
+    'Warranty 12 months from the date of commissioning'
+];
+var TLP_PL_EXCLUDED = [
+    'Shed, civil work and machine foundation',
+    'HT / LT power supply, transformer and DG set',
+    'Air compressor, receiver and air piping',
+    'Raw material beyond the trial lot',
+    'Water, drainage and effluent treatment',
+    'Freight, insurance and unloading at site',
+    'GST and any other statutory levy'
+];
+var TLP_PL_MILESTONES = [
+    [30, 'Advance with the purchase order'],
+    [50, 'Against proforma, before dispatch'],
+    [15, 'After erection at site'],
+    [5, 'After trial production and handover']
+];
+
+function tlpPlSeed() {
+    return [
+        // ------------------------------------------------------------------
+        {
+            id: 'seed-idler', slug: 'conveyor-idler', name: 'Conveyor Idler Plant',
+            product: 'Conveyor idlers', admin_only: false, active: true, sort_order: 1,
+            data: {
+                checked: false,
+                subtitle: 'Carrying, return and impact idlers · Ø 89–219 mm · CEMA / IS 8598',
+                unit: 'idlers', one: 'idler', period: 'shift',
+                makes: [['Carrying idler', 'Ø 89–159 mm'], ['Return idler', 'Ø 89–159 mm'],
+                        ['Impact idler', 'Ø 133–159 mm'], ['Garland set', '3-roll / 5-roll']],
+                included: TLP_PL_INCLUDED.slice(),
+                excluded: TLP_PL_EXCLUDED.concat(['Bearings, seals and shaft bar beyond the trial lot',
+                                                  'Painting job work if the paint booth is not taken']),
+                milestones: TLP_PL_MILESTONES.slice(),
+                roi: { sell: 850, material: 600, power: 28, labour: 60, overhead: 70, shifts: 1, days: 26, util: 60 },
+                tiers: [
+                    {
+                        key: 'starter', label: 'Starter', output: 400,
+                        shed: '7,000 sq ft · 6 m height', power: '95 kW', air: '15 CFM at 7 bar',
+                        manpower: '8 per shift', material: '55 T pipe + bar / month',
+                        layout: '90 ft × 70 ft', weeks: 12,
+                        phases: [['Week 1–6', 'Cutting and pipe preparation'], ['Week 7–10', 'Welding and shaft line'], ['Week 11–12', 'Assembly, trials and handover']],
+                        machines: [
+                            ['Pipe cut-off saw, semi-automatic', 'Indie-Turn PC-60', 1, 'Cutting', 420000, 1],
+                            ['Double-end facing and boring SPM', 'TLP DEF-160', 1, 'Pipe prep', 1250000, 1],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 1, 'Assembly', 425000, 1],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-2', 1, 'Welding', 760000, 1],
+                            ['CNC shaft turning centre', 'Indie-Turn CNC-200', 1, 'Shaft', 1250000, 1],
+                            ['Roller assembly press', 'TLP RAP-1', 1, 'Assembly', 480000, 1],
+                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 230000, 1],
+                            ['Dynamic balancing machine', 'TLP DBM-3', 1, 'Testing', 860000, 0],
+                            ['Paint booth, batch type', 'TLP PB-6', 1, 'Finishing', 640000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 12 days, 2 engineers', 240000],
+                            ['Operator training — 4 days, 3 operators', 60000],
+                            ['Trial production run — 250 idlers', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 260000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'standard', label: 'Standard', output: 900,
+                        shed: '10,000 sq ft · 6 m height', power: '185 kW', air: '25 CFM at 7 bar',
+                        manpower: '14 per shift', material: '120 T pipe + bar / month',
+                        layout: '120 ft × 85 ft', weeks: 16,
+                        phases: [['Week 1–8', 'Cutting and pipe preparation line'], ['Week 9–13', 'Welding and shaft line'], ['Week 14–16', 'Assembly, trial production, handover']],
+                        machines: [
+                            ['Pipe cut-off saw, automatic', 'Indie-Turn PC-90A', 1, 'Cutting', 740000, 1],
+                            ['Double-end facing and boring SPM', 'TLP DEF-220', 1, 'Pipe prep', 1890000, 1],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 2, 'Assembly', 425000, 1],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 2, 'Welding', 960000, 1],
+                            ['CNC shaft turning centre', 'Indie-Turn CNC-250', 2, 'Shaft', 1450000, 1],
+                            ['Roller assembly press with seal station', 'TLP RAP-2', 1, 'Assembly', 680000, 1],
+                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1],
+                            ['Material handling trolleys and bins (set)', 'TLP MH-SET', 1, 'Handling', 240000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 310000, 1],
+                            ['Dynamic balancing machine', 'TLP DBM-5', 1, 'Testing', 1120000, 0],
+                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 0],
+                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 395000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 18 days, 3 engineers', 360000],
+                            ['Operator training — 6 days, 4 operators', 90000],
+                            ['Trial production run — 500 idlers', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 420000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'fullauto', label: 'Full Auto', output: 1600,
+                        shed: '14,000 sq ft · 7 m height', power: '310 kW', air: '45 CFM at 7 bar',
+                        manpower: '18 per shift', material: '210 T pipe + bar / month',
+                        layout: '160 ft × 95 ft', weeks: 20,
+                        phases: [['Week 1–10', 'Cutting, pipe preparation and conveyors'], ['Week 11–16', 'Welding, shaft line and hardening'], ['Week 17–20', 'Balancing, paint line, trials, handover']],
+                        machines: [
+                            ['Pipe cut-off saw, automatic with bundle loader', 'Indie-Turn PC-120A', 2, 'Cutting', 1180000, 1],
+                            ['Double-end facing and boring SPM, twin', 'TLP DEF-220T', 2, 'Pipe prep', 2150000, 1],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 3, 'Assembly', 425000, 1],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 4, 'Welding', 960000, 1],
+                            ['CNC shaft turning centre with bar feeder', 'Indie-Turn CNC-250B', 3, 'Shaft', 1780000, 1],
+                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 1],
+                            ['Roller assembly press with seal station', 'TLP RAP-2', 2, 'Assembly', 680000, 1],
+                            ['Dynamic balancing machine', 'TLP DBM-5', 2, 'Testing', 1120000, 1],
+                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 1],
+                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1850000, 1],
+                            ['Concentricity and run-out gauge, automatic', 'TLP CG-3', 2, 'Testing', 320000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 540000, 1],
+                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0],
+                            ['Automatic packing and strapping line', 'TLP PK-2', 1, 'Packing', 1150000, 0],
+                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 620000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 28 days, 4 engineers', 760000],
+                            ['Operator training — 10 days, 6 operators', 180000],
+                            ['Trial production run — 1,000 idlers', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 780000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    }
+                ]
+            }
+        },
+        // ------------------------------------------------------------------
+        {
+            id: 'seed-cuplock', slug: 'cuplock-scaffolding', name: 'Cuplock Scaffolding Plant',
+            product: 'Cuplock scaffolding', admin_only: false, active: true, sort_order: 2,
+            data: {
+                checked: false,
+                subtitle: 'Cuplock standards, ledgers and props · IS 2750 / BS 1139',
+                unit: 'tonnes', one: 'tonne', period: 'month',
+                makes: [['Cuplock standard', '0.5 m – 3.0 m'], ['Cuplock ledger', '0.6 m – 2.5 m'],
+                        ['Adjustable prop', '2.0 m – 4.2 m'], ['Base jack and U-head', 'Ø 38 mm']],
+                included: TLP_PL_INCLUDED.slice(),
+                excluded: TLP_PL_EXCLUDED.concat(['Hot-dip galvanising — normally job work outside',
+                                                  'Welding wire, gas and consumables beyond the trial lot']),
+                milestones: TLP_PL_MILESTONES.slice(),
+                roi: { sell: 92000, material: 64000, power: 2200, labour: 3500, overhead: 4800, shifts: 1, days: 26, util: 60 },
+                tiers: [
+                    {
+                        key: 'starter', label: 'Starter', output: 60,
+                        shed: '6,000 sq ft · 6 m height', power: '85 kW', air: '20 CFM at 7 bar',
+                        manpower: '10 per shift', material: '65 T ERW pipe / month',
+                        layout: '100 ft × 60 ft', weeks: 12,
+                        phases: [['Week 1–5', 'Cutting and pipe preparation'], ['Week 6–10', 'Pressing and welding stations'], ['Week 11–12', 'Testing, trials and handover']],
+                        machines: [
+                            ['Pipe cut-off saw, automatic single head', 'Indie-Turn PC-1H', 1, 'Cutting', 580000, 1],
+                            ['Pipe end crimping and flattening press', 'TLP CF-40', 1, 'Pipe prep', 420000, 1],
+                            ['Top cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1],
+                            ['Cuplock welding SPM, rotary 2-station', 'TLP CW-2', 1, 'Welding', 820000, 1],
+                            ['Ledger blade welding fixture station', 'TLP LB-1', 1, 'Welding', 380000, 1],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-1', 1, 'Welding', 520000, 1],
+                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 260000, 1],
+                            ['Shot blasting cabinet', 'TLP SB-4', 1, 'Finishing', 760000, 0],
+                            ['Paint booth, batch type', 'TLP PB-8', 1, 'Finishing', 880000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 12 days, 2 engineers', 240000],
+                            ['Operator training — 4 days, 3 operators', 60000],
+                            ['Trial production run — 2 tonnes', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 240000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'standard', label: 'Standard', output: 130,
+                        shed: '9,000 sq ft · 6 m height', power: '165 kW', air: '35 CFM at 7 bar',
+                        manpower: '16 per shift', material: '140 T ERW pipe / month',
+                        layout: '130 ft × 70 ft', weeks: 16,
+                        phases: [['Week 1–7', 'Cutting and pipe preparation line'], ['Week 8–13', 'Pressing and welding lines'], ['Week 14–16', 'Testing, trial production, handover']],
+                        machines: [
+                            ['Pipe cut-off saw, automatic double head', 'Indie-Turn PC-2H', 1, 'Cutting', 980000, 1],
+                            ['Pipe end crimping and flattening press', 'TLP CF-60', 1, 'Pipe prep', 620000, 1],
+                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 1, 'Pressing', 1850000, 1],
+                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1],
+                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 2, 'Welding', 1280000, 1],
+                            ['Ledger blade welding fixture station', 'TLP LB-2', 2, 'Welding', 540000, 1],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 1, 'Welding', 720000, 1],
+                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 380000, 1],
+                            ['Shot blasting cabinet', 'TLP SB-8', 1, 'Finishing', 1240000, 0],
+                            ['Paint booth with oven', 'TLP PB-10', 1, 'Finishing', 1380000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 420000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 18 days, 3 engineers', 360000],
+                            ['Operator training — 6 days, 4 operators', 90000],
+                            ['Trial production run — 5 tonnes', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 420000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'fullauto', label: 'Full Auto', output: 250,
+                        shed: '12,000 sq ft · 7 m height', power: '280 kW', air: '60 CFM at 7 bar',
+                        manpower: '22 per shift', material: '265 T ERW pipe / month',
+                        layout: '160 ft × 80 ft', weeks: 20,
+                        phases: [['Week 1–9', 'Cutting, pipe preparation and conveyors'], ['Week 10–16', 'Pressing, welding and blasting'], ['Week 17–20', 'Paint line, testing, trials, handover']],
+                        machines: [
+                            ['Pipe cut-off saw, automatic double head with bundle loader', 'Indie-Turn PC-2HL', 2, 'Cutting', 1420000, 1],
+                            ['Pipe end crimping and flattening press', 'TLP CF-60', 2, 'Pipe prep', 620000, 1],
+                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 2, 'Pressing', 1850000, 1],
+                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 2, 'Pressing', 1150000, 1],
+                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 4, 'Welding', 1280000, 1],
+                            ['Ledger blade welding fixture station', 'TLP LB-2', 3, 'Welding', 540000, 1],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 2, 'Welding', 720000, 1],
+                            ['Shot blasting cabinet, conveyorised', 'TLP SB-C', 1, 'Finishing', 2850000, 1],
+                            ['Paint booth with curing oven, conveyorised', 'TLP PB-C', 1, 'Finishing', 2650000, 1],
+                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1650000, 1],
+                            ['Hydraulic test and load check rig', 'TLP LT-2', 1, 'Testing', 680000, 1],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 620000, 1],
+                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0],
+                            ['Automatic bundling and strapping line', 'TLP PK-4', 1, 'Packing', 1250000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 680000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 28 days, 4 engineers', 760000],
+                            ['Operator training — 10 days, 6 operators', 180000],
+                            ['Trial production run — 10 tonnes', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 760000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    }
+                ]
+            }
+        },
+        // ------------------------------------------------------------------
+        {
+            id: 'seed-almirah-semi', slug: 'almirah-semi-auto', name: 'Steel Almirah Plant — Semi Auto',
+            product: 'Steel almirahs and lockers', admin_only: false, active: true, sort_order: 3,
+            data: {
+                checked: false,
+                subtitle: 'Steel almirahs, lockers and cupboards · 0.8–1.2 mm CRCA',
+                unit: 'almirahs', one: 'almirah', period: 'day',
+                makes: [['Steel almirah, 2 door', '6 ft / 6.5 ft'], ['Locker, 6 and 9 compartment', 'CRCA 0.8 mm'],
+                        ['Office cupboard, sliding door', '4 ft / 5 ft'], ['Filing cabinet', '3 and 4 drawer']],
+                included: TLP_PL_INCLUDED.slice(),
+                excluded: TLP_PL_EXCLUDED.concat(['Powder, chemicals and consumables beyond the trial lot',
+                                                  'Locks, handles and bought-out hardware']),
+                milestones: TLP_PL_MILESTONES.slice(),
+                roi: { sell: 9500, material: 6100, power: 250, labour: 520, overhead: 700, shifts: 1, days: 26, util: 60 },
+                tiers: [
+                    {
+                        key: 'starter', label: 'Starter', output: 20,
+                        shed: '5,000 sq ft · 5 m height', power: '75 kW', air: '20 CFM at 7 bar',
+                        manpower: '12 per shift', material: '38 T CRCA / month',
+                        layout: '90 ft × 55 ft', weeks: 12,
+                        phases: [['Week 1–5', 'Shearing, notching and bending'], ['Week 6–9', 'Welding and assembly stations'], ['Week 10–12', 'Powder coating, trials, handover']],
+                        machines: [
+                            ['Hydraulic shearing machine 2500 × 4 mm', 'Indie-Shear HS-2504', 1, 'Cutting', 720000, 1],
+                            ['Hydraulic press brake 63T × 2500, NC', 'Indie-Bend PB-63', 1, 'Bending', 980000, 1],
+                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 1],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 2, 'Welding', 165000, 1],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 1, 'Welding', 125000, 1],
+                            ['Door and shutter assembly fixture station', 'TLP AF-1', 1, 'Assembly', 240000, 1],
+                            ['Batch powder coating booth with curing oven', 'TLP PC-B', 1, 'Finishing', 1180000, 1],
+                            ['Hardware fitting bench', 'TLP HB-2', 1, 'Assembly', 110000, 1],
+                            ['Tool kit, press-brake tooling and dies', '—', 1, 'Tooling', 340000, 1],
+                            ['Pneumatic riveting and clinching station', 'TLP RV-2', 1, 'Assembly', 280000, 0],
+                            ['Seven-tank pretreatment line', 'TLP PT-7', 1, 'Finishing', 1450000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 10 days, 2 engineers', 200000],
+                            ['Operator training — 4 days, 4 operators', 60000],
+                            ['Trial production run — 25 almirahs', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 220000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'standard', label: 'Standard', output: 40,
+                        shed: '7,500 sq ft · 5 m height', power: '135 kW', air: '35 CFM at 7 bar',
+                        manpower: '20 per shift', material: '75 T CRCA / month',
+                        layout: '120 ft × 65 ft', weeks: 16,
+                        phases: [['Week 1–7', 'Shearing, punching and bending'], ['Week 8–12', 'Welding and assembly lines'], ['Week 13–16', 'Pretreatment, powder coating, trials, handover']],
+                        machines: [
+                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1],
+                            ['CNC turret punch press, 20 station', 'Indie-Punch TP-20', 1, 'Punching', 4850000, 1],
+                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 2, 'Bending', 2250000, 1],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 3, 'Welding', 165000, 1],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 2, 'Welding', 125000, 1],
+                            ['Door and shutter assembly fixture station', 'TLP AF-2', 2, 'Assembly', 285000, 1],
+                            ['Seven-tank pretreatment with powder coating booth and oven', 'TLP PC-7T', 1, 'Finishing', 3850000, 1],
+                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 2, 'Assembly', 145000, 1],
+                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 680000, 1],
+                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 0],
+                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 0],
+                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 480000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 20 days, 3 engineers', 420000],
+                            ['Operator training — 8 days, 6 operators', 140000],
+                            ['Trial production run — 50 almirahs', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 480000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    },
+                    {
+                        key: 'fullline', label: 'Full Line', output: 70,
+                        shed: '9,000 sq ft · 6 m height', power: '195 kW', air: '50 CFM at 7 bar',
+                        manpower: '28 per shift', material: '130 T CRCA / month',
+                        layout: '140 ft × 75 ft', weeks: 18,
+                        phases: [['Week 1–8', 'Coil line, shearing, punching'], ['Week 9–13', 'Bending, welding and assembly'], ['Week 14–18', 'Conveyorised coating, trials, handover']],
+                        machines: [
+                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1],
+                            ['CNC turret punch press, 30 station', 'Indie-Punch TP-30', 1, 'Punching', 6200000, 1],
+                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 3, 'Bending', 2250000, 1],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 5, 'Welding', 165000, 1],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 3, 'Welding', 125000, 1],
+                            ['Door and shutter assembly fixture station', 'TLP AF-2', 3, 'Assembly', 285000, 1],
+                            ['Seven-tank pretreatment with conveyorised powder coating and oven', 'TLP PC-7C', 1, 'Finishing', 6400000, 1],
+                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 1],
+                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 3, 'Assembly', 145000, 1],
+                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 950000, 1],
+                            ['Robotic spot welding cell', 'TLP RSW-1', 1, 'Welding', 5400000, 0],
+                            ['Servo panel bender', 'TLP PBD-1', 1, 'Bending', 8900000, 0],
+                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 760000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 26 days, 4 engineers', 680000],
+                            ['Operator training — 10 days, 8 operators', 180000],
+                            ['Trial production run — 100 almirahs', 0],
+                            ['Inter-machine electricals, cable tray and control panel', 720000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    }
+                ]
+            }
+        },
+        // ------------------------------------------------------------------
+        {
+            id: 'seed-almirah-full', slug: 'almirah-full-auto', name: 'Steel Almirah Plant — Full Auto',
+            product: 'Steel almirahs and lockers', admin_only: false, active: true, sort_order: 4,
+            data: {
+                checked: false,
+                subtitle: 'Coil-fed automatic line · panel bending, robotic welding, conveyorised coating',
+                unit: 'almirahs', one: 'almirah', period: 'day',
+                makes: [['Steel almirah, 2 door', '6 ft / 6.5 ft'], ['Locker, 6 / 9 / 12 compartment', 'CRCA 0.8–1.0 mm'],
+                        ['Office cupboard, sliding door', '4 ft / 5 ft'], ['Modular storage panels', 'to drawing']],
+                included: TLP_PL_INCLUDED.concat(['Line integration, PLC and conveyor interlocks']),
+                excluded: TLP_PL_EXCLUDED.concat(['Powder, chemicals and consumables beyond the trial lot',
+                                                  'Locks, handles and bought-out hardware',
+                                                  'Compressed air drier and chiller']),
+                milestones: [[30, 'Advance with the purchase order'], [45, 'Against proforma, before dispatch'],
+                             [20, 'After erection at site'], [5, 'After trial production and handover']],
+                roi: { sell: 9500, material: 5800, power: 190, labour: 310, overhead: 640, shifts: 1, days: 26, util: 60 },
+                tiers: [
+                    {
+                        key: 'fullauto', label: 'Full Auto', output: 110,
+                        shed: '18,000 sq ft · 8 m height', power: '520 kW', air: '120 CFM at 7 bar',
+                        manpower: '22 per shift', material: '210 T CRCA coil / month',
+                        layout: '220 ft × 90 ft', weeks: 26,
+                        phases: [['Week 1–12', 'Coil line, punching and bending'], ['Week 13–20', 'Robotic welding and conveyors'], ['Week 21–26', 'Coating line, assembly, trials, handover']],
+                        machines: [
+                            ['Decoiler, straightener and servo feed line, 1250 mm', 'TLP CL-1250', 1, 'Coil line', 3850000, 1],
+                            ['CNC turret punch press, 32 station with auto load / unload', 'Indie-Punch TP-32A', 1, 'Punching', 9800000, 1],
+                            ['Servo panel bender', 'TLP PBD-2', 2, 'Bending', 8900000, 1],
+                            ['CNC press brake 135T × 3200', 'Indie-Bend PB-135', 1, 'Bending', 2850000, 1],
+                            ['Robotic spot welding cell, 6-axis', 'TLP RSW-2', 2, 'Welding', 5400000, 1],
+                            ['Conveyorised 7-tank pretreatment, powder coating and curing oven', 'TLP PC-7C', 1, 'Finishing', 9600000, 1],
+                            ['Overhead conveyor and transfer system', 'TLP OC-SET', 1, 'Handling', 2650000, 1],
+                            ['Automatic hardware fitting and assembly line', 'TLP AL-3', 1, 'Assembly', 3200000, 1],
+                            ['Packing and strapping line', 'TLP PK-3', 1, 'Packing', 1350000, 1],
+                            ['Tooling package — punch dies, brake tools, bender tools', '—', 1, 'Tooling', 2400000, 1],
+                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0],
+                            ['Fibre laser cutting machine 3 kW for prototypes', 'Indie-Laser FL-3K', 1, 'Cutting', 8500000, 0],
+                            ['Two-year spares package', '—', 1, 'Spares', 1850000, 0]
+                        ],
+                        charges: [
+                            ['Erection and commissioning at site — 45 days, 6 engineers', 1850000],
+                            ['Operator training — 15 days, 10 operators', 340000],
+                            ['Trial production run — 250 almirahs', 0],
+                            ['Line electricals, cable tray, PLC and control panels', 1950000],
+                            ['Layout, foundation drawing and utility schedule', 0]
+                        ]
+                    }
+                ]
+            }
+        }
+    ];
+}
+// ===========================================================================
+// Turnkey Plants.
+//
+// A plant is not a machine. The client is buying output and a payback figure,
+// so every screen here is built around output first and the machine list second.
+//
+// Where the money rules sit:
+//   - nothing in this file reads a purchase rate, the Price Book or a cost column
+//   - a "rate" here is always the selling rate
+//   - the payback working uses only the quoted plant price and the client's own
+//     selling figures, so any salesman may open it and it is safe to print
+//   - a plant marked admin-only is filtered out on the server, not here
+// ===========================================================================
+
+var tlpPlants = [];
+var tlpPlView = 'list';        // list | plant | edit | pay
+var tlpPlCur = '';             // id of the open plant
+var tlpPlTier = 0;             // which capacity tier is showing
+var tlpPlLoaded = false;
+var tlpPlBusy = false;
+var tlpPlTaken = {};           // 'plantId|tierKey' -> { machineIndex: true } optional machines taken
+var tlpPlRoiTmp = null;        // the payback figures being played with on screen
+var tlpPlGst = 18;
+var tlpPlDraft = null;         // the plant being edited
+
+function tlpPlEsc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function tlpPlNum(v) { var n = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
+
+// Indian grouping: 1,29,44,600
+function tlpPlMoney(n) {
+    n = Math.round(tlpPlNum(n));
+    var neg = n < 0; n = Math.abs(n);
+    var s = String(n), last = s.slice(-3), rest = s.slice(0, -3);
+    if (rest) last = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last;
+    return (neg ? '-' : '') + last;
+}
+function tlpPlShort(n) {
+    n = tlpPlNum(n);
+    if (n >= 10000000) return '₹ ' + (Math.round(n / 100000) / 100).toFixed(2).replace(/\.00$/, '') + ' Cr';
+    if (n >= 100000) return '₹ ' + Math.round(n / 100000) + ' L';
+    return '₹ ' + tlpPlMoney(n);
+}
+function tlpPlIsAdmin() {
+    try { return !!(typeof currentUser !== 'undefined' && currentUser && String(currentUser.role || '').toLowerCase() === 'admin'); }
+    catch (e) { return false; }
+}
+function tlpPlFind(id) { for (var i = 0; i < tlpPlants.length; i++) if (String(tlpPlants[i].id) === String(id)) return tlpPlants[i]; return null; }
+function tlpPlTierOf(p, i) { var t = (p && p.data && p.data.tiers) || []; return t[Math.max(0, Math.min(i, t.length - 1))] || null; }
+function tlpPlKey(p, t) { return String(p.id) + '|' + String(t && t.key); }
+
+// Which optional machines are in. Nothing optional is in until somebody ticks it.
+function tlpPlTakenOf(p, t) { var k = tlpPlKey(p, t); if (!tlpPlTaken[k]) tlpPlTaken[k] = {}; return tlpPlTaken[k]; }
+
+function tlpPlTotals(p, t) {
+    var out = { core: 0, opt: 0, optAll: 0, charges: 0, nCore: 0, nOpt: 0, nTaken: 0 };
+    if (!t) return out;
+    var taken = tlpPlTakenOf(p, t);
+    (t.machines || []).forEach(function (m, i) {
+        var amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+        if (m[5]) { out.core += amt; out.nCore++; }
+        else { out.optAll += amt; out.nOpt++; if (taken[i]) { out.opt += amt; out.nTaken++; } }
+    });
+    (t.charges || []).forEach(function (c) { out.charges += tlpPlNum(c[1]); });
+    var g = 1 + tlpPlGst / 100;
+    out.sub = out.core + out.opt + out.charges;
+    out.gst = Math.round(out.sub * tlpPlGst / 100);
+    out.grand = Math.round(out.sub + out.gst);
+    out.bare = Math.round((out.core + out.charges) * g);
+    out.loaded = Math.round((out.core + out.optAll + out.charges) * g);
+    return out;
+}
+
+// The cheapest way into this plant — what the list card shows as "from".
+function tlpPlFrom(p) {
+    var best = 0;
+    ((p.data && p.data.tiers) || []).forEach(function (t) {
+        var v = tlpPlTotals(p, t).bare;
+        if (v && (!best || v < best)) best = v;
+    });
+    return best;
+}
+
+function tlpPlOutLabel(p, t) {
+    var d = p.data || {};
+    return tlpPlMoney(t.output) + ' ' + (d.unit || 'pcs') + ' / ' + (d.period || 'shift');
+}
+function tlpPlRangeLabel(p) {
+    var ts = (p.data && p.data.tiers) || [], d = p.data || {};
+    if (!ts.length) return '';
+    var lo = ts[0].output, hi = ts[0].output;
+    ts.forEach(function (t) { lo = Math.min(lo, tlpPlNum(t.output)); hi = Math.max(hi, tlpPlNum(t.output)); });
+    return (lo === hi ? tlpPlMoney(lo) : tlpPlMoney(lo) + ' – ' + tlpPlMoney(hi)) + ' ' + (d.unit || 'pcs') + ' / ' + (d.period || 'shift');
+}
+
+// ---------- payback ----------
+function tlpPlRoiOf(p) {
+    if (tlpPlRoiTmp && tlpPlRoiTmp._id === String(p.id)) return tlpPlRoiTmp;
+    var r = (p.data && p.data.roi) || {};
+    tlpPlRoiTmp = { _id: String(p.id), sell: tlpPlNum(r.sell), material: tlpPlNum(r.material), power: tlpPlNum(r.power),
+        labour: tlpPlNum(r.labour), overhead: tlpPlNum(r.overhead), shifts: tlpPlNum(r.shifts) || 1,
+        days: tlpPlNum(r.days) || 26, util: tlpPlNum(r.util) || 60 };
+    return tlpPlRoiTmp;
+}
+function tlpPlPerMonth(p, t, r) {
+    var period = (p.data && p.data.period) || 'shift', n = tlpPlNum(t.output) * (r.util / 100);
+    if (period === 'shift') n = n * r.shifts * r.days;
+    else if (period === 'day') n = n * r.days;
+    return Math.round(n);
+}
+function tlpPlPayback(p, t) {
+    var r = tlpPlRoiOf(p), tot = tlpPlTotals(p, t);
+    var margin = r.sell - r.material - r.power - r.labour - r.overhead;
+    var units = tlpPlPerMonth(p, t, r);
+    var monthly = Math.round(units * margin);
+    return { r: r, margin: margin, units: units, monthly: monthly, yearly: monthly * 12,
+        months: monthly > 0 ? Math.round(tot.grand / monthly * 10) / 10 : 0, invest: tot.grand };
+}
+
+// ---------- loading ----------
+async function tlpPlLoad(force) {
+    if (tlpPlBusy) return;
+    if (tlpPlLoaded && !force) return;
+    tlpPlBusy = true;
+    try {
+        var rows = null;
+        if (typeof dataClient !== 'undefined' && dataClient && localStorage.getItem('tlp_session_token')) {
+            try {
+                var r = await dataClient.from('plants').select();
+                if (r && !r.error && Array.isArray(r.data)) rows = r.data;
+            } catch (e) { rows = null; }
+        }
+        if (rows && rows.length) {
+            tlpPlants = rows.map(function (row) {
+                var d = {};
+                try { d = JSON.parse(row.data_json || '{}') || {}; } catch (e) { d = {}; }
+                return { id: row.id, name: row.name || '', slug: row.slug || '', product: row.product || '',
+                    admin_only: String(row.admin_only).toLowerCase() === 'true' || row.admin_only === true,
+                    active: String(row.active).toLowerCase() !== 'false',
+                    sort_order: tlpPlNum(row.sort_order), data: d, saved: true };
+            }).filter(function (p) { return p.active && p.data && p.data.tiers && p.data.tiers.length; });
+        } else {
+            tlpPlants = tlpPlSeed();
+        }
+        tlpPlants.sort(function (a, b) { return (a.sort_order || 99) - (b.sort_order || 99); });
+        tlpPlLoaded = true;
+    } catch (e) {
+        if (!tlpPlants.length) tlpPlants = tlpPlSeed();
+        tlpPlLoaded = true;
+    } finally {
+        tlpPlBusy = false;
+    }
+}
+
+// ---------- the screen ----------
+function tlpPlRender() {
+    var box = document.getElementById('tab-plants');
+    if (!box) return;
+    if (!tlpPlLoaded) {
+        box.innerHTML = '<div class="p-6 text-center text-slate-500 text-sm">Opening the plants…</div>';
+        tlpPlLoad().then(function () { tlpPlRender(); });
+        return;
+    }
+    var html = tlpPlView === 'edit' ? tlpPlEditHTML()
+        : tlpPlView === 'pay' ? tlpPlPayHTML()
+        : tlpPlView === 'plant' ? tlpPlPageHTML()
+        : tlpPlListHTML();
+    box.innerHTML = html;
+    try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+}
+
+function tlpPlGo(view, id) {
+    tlpPlView = view;
+    if (id !== undefined) { tlpPlCur = id; tlpPlTier = 0; tlpPlRoiTmp = null; }
+    tlpPlRender();
+    try { window.scrollTo(0, 0); } catch (e) {}
+}
+function tlpPlBack() { tlpPlView = 'list'; tlpPlDraft = null; tlpPlRender(); }
+function tlpPlSetTier(i) { tlpPlTier = i; tlpPlRender(); }
+function tlpPlToggleOpt(i) {
+    var p = tlpPlFind(tlpPlCur), t = tlpPlTierOf(p, tlpPlTier);
+    if (!p || !t) return;
+    var taken = tlpPlTakenOf(p, t);
+    if (taken[i]) delete taken[i]; else taken[i] = true;
+    tlpPlRender();
+}
+
+// ---------- list ----------
+var TLP_PL_EDGE = ['#1d4ed8', '#0f766e', '#b45309', '#b91c1c', '#7c3aed', '#be185d'];
+
+function tlpPlListHTML() {
+    var admin = tlpPlIsAdmin();
+    if (!tlpPlants.length) {
+        return '<div class="p-8 text-center"><p class="text-slate-500 text-sm">No turnkey plants yet.</p>'
+            + (admin ? '<button onclick="tlpPlNew()" class="mt-4 bg-blue-600 text-white rounded-xl px-5 py-2.5 text-sm font-bold">Add the first plant</button>' : '') + '</div>';
+    }
+    var unchecked = tlpPlants.filter(function (p) { return !(p.data && p.data.checked); }).length;
+    var cards = tlpPlants.map(function (p, i) {
+        var edge = TLP_PL_EDGE[i % TLP_PL_EDGE.length], d = p.data || {}, ts = d.tiers || [];
+        var nCore = 0, nOpt = 0;
+        var t0 = ts[Math.min(1, ts.length - 1)] || ts[0];
+        (t0.machines || []).forEach(function (m) { if (m[5]) nCore++; else nOpt++; });
+        return '<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">'
+            + '<div class="h-[86px] px-4 flex items-end pb-3 relative" style="background:linear-gradient(135deg,' + edge + ',#0f2a4a)">'
+            + (p.admin_only ? '<span class="absolute top-2.5 right-3 text-[10px] font-black px-2 py-0.5 rounded bg-white/90 text-slate-800">ADMIN ONLY</span>' : '')
+            + '<div class="text-white text-[15px] font-black leading-tight">' + tlpPlEsc(p.name) + '</div></div>'
+            + '<div class="px-4 py-3 flex-1">'
+            + tlpPlKV('Output', tlpPlRangeLabel(p))
+            + tlpPlKV('Shed needed', tlpPlEsc(((ts[0] || {}).shed || '').split('·')[0].trim() + (ts.length > 1 ? ' – ' + ((ts[ts.length - 1] || {}).shed || '').split('·')[0].trim() : '')))
+            + tlpPlKV('Machines', nCore + ' core · ' + nOpt + ' optional')
+            + tlpPlKV('From', tlpPlShort(tlpPlFrom(p)), true)
+            + '<div class="flex gap-1 mt-2.5">' + ts.map(function (t, j) {
+                return '<div class="flex-1 text-center text-[10px] font-extrabold py-1 rounded ' + (j === 1 || ts.length === 1 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600') + '">' + tlpPlEsc(t.label) + '</div>';
+            }).join('') + '</div>'
+            + (d.checked ? '' : '<p class="text-[10.5px] font-bold text-amber-700 mt-2.5">Figures not checked yet</p>')
+            + '</div>'
+            + '<div class="flex gap-2 px-4 py-3 border-t border-slate-100">'
+            + '<button onclick="tlpPlGo(\'plant\',\'' + tlpPlEsc(p.id) + '\')" class="flex-1 text-[12px] font-bold py-2 rounded-lg border border-slate-300 text-slate-700">Open</button>'
+            + '<button onclick="tlpPlShare(\'' + tlpPlEsc(p.id) + '\')" class="flex-1 text-[12px] font-bold py-2 rounded-lg border border-slate-300 text-slate-700">Share</button>'
+            + '<button onclick="tlpPlQuoteFrom(\'' + tlpPlEsc(p.id) + '\')" class="flex-1 text-[12px] font-bold py-2 rounded-lg bg-blue-600 text-white">Quote</button>'
+            + '</div></div>';
+    }).join('');
+    return '<div class="p-4 lg:p-6">'
+        + '<div class="flex items-center gap-3 flex-wrap mb-4">'
+        + '<h2 class="text-xl font-black text-slate-900 tracking-tight">Turnkey Plants</h2>'
+        + '<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">' + tlpPlants.length + ' plants</span>'
+        + '<div class="flex-1"></div>'
+        + (admin ? '<button onclick="tlpPlNew()" class="bg-blue-600 text-white rounded-xl px-4 py-2 text-[12.5px] font-bold">+ New plant</button>' : '')
+        + '</div>'
+        + (admin && unchecked ? '<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-900 leading-relaxed">'
+            + '<b class="block text-[12.5px]">' + unchecked + ' of these plants still hold starting figures, not yours.</b>'
+            + 'Output, shed, power, machine list and rates were filled in as a starting point. Open each plant, press Edit, correct the figures and save — the orange note disappears once you do.</div>' : '')
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">' + cards + '</div></div>';
+}
+function tlpPlKV(k, v, strong) {
+    return '<div class="flex justify-between text-[11.5px] py-1 border-b border-dashed border-slate-100">'
+        + '<span class="text-slate-500 font-semibold">' + tlpPlEsc(k) + '</span>'
+        + '<span class="' + (strong ? 'text-blue-700' : 'text-slate-900') + ' font-extrabold">' + tlpPlEsc(v) + '</span></div>';
+}
+
+// ---------- one plant ----------
+function tlpPlSix(p, t) {
+    var d = p.data || {};
+    var boxes = [
+        ['Output', tlpPlMoney(t.output), (d.unit || 'pcs') + ' / ' + (d.period || 'shift')],
+        ['Shed', (String(t.shed || '').split('·')[0] || '').trim(), (String(t.shed || '').split('·')[1] || '').trim()],
+        ['Power', String(t.power || ''), 'connected load'],
+        ['Air', String(t.air || '').replace(/ at .*/, ''), (String(t.air || '').match(/at .*/) || [''])[0]],
+        ['Manpower', String(t.manpower || '').replace(/ per.*/, ''), 'per shift'],
+        ['Raw material', String(t.material || '').replace(/ ?\/ ?month/, '').replace(/^(\S+ \S+).*/, '$1'), 'per month']
+    ];
+    return '<div class="grid grid-cols-2 lg:grid-cols-6 gap-2 mb-3">' + boxes.map(function (b) {
+        return '<div class="bg-white border border-slate-200 rounded-xl px-3 py-2">'
+            + '<div class="text-[9px] font-black tracking-widest text-slate-500 uppercase">' + tlpPlEsc(b[0]) + '</div>'
+            + '<div class="text-[15px] lg:text-[16px] font-black text-slate-900 leading-tight mt-0.5">' + tlpPlEsc(b[1] || '—') + '</div>'
+            + '<div class="text-[10px] text-slate-500 font-semibold">' + tlpPlEsc(b[2] || '') + '</div></div>';
+    }).join('') + '</div>';
+}
+
+function tlpPlPageHTML() {
+    var p = tlpPlFind(tlpPlCur);
+    if (!p) { tlpPlView = 'list'; return tlpPlListHTML(); }
+    var d = p.data || {}, ts = d.tiers || [], t = tlpPlTierOf(p, tlpPlTier);
+    if (!t) return '<div class="p-6 text-slate-500 text-sm">This plant has no capacity tier yet.</div>';
+    var tot = tlpPlTotals(p, t), pay = tlpPlPayback(p, t), taken = tlpPlTakenOf(p, t), admin = tlpPlIsAdmin();
+
+    var tierSwitch = '<div class="flex gap-1 bg-white/15 rounded-xl p-1">' + ts.map(function (x, i) {
+        return '<button onclick="tlpPlSetTier(' + i + ')" class="flex-1 lg:flex-none px-3 lg:px-4 py-2 rounded-lg text-[11.5px] font-black leading-tight '
+            + (i === tlpPlTier ? 'bg-white text-slate-900' : 'text-blue-100') + '">' + tlpPlEsc(x.label)
+            + '<span class="block text-[9px] font-semibold opacity-75">' + tlpPlMoney(x.output) + '/' + tlpPlEsc(d.period || 'shift') + '</span></button>';
+    }).join('') + '</div>';
+
+    // Phones get a stacked row, laptops the table. A table narrower than the machine
+    // names is worse than no table at all.
+    var cards = (t.machines || []).map(function (m, i) {
+        var core = !!m[5], on = core || !!taken[i], amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+        var tick = core
+            ? '<span class="flex-none mt-0.5 w-4 h-4 rounded bg-emerald-100 border border-emerald-300 block"></span>'
+            : '<span class="flex-none mt-0.5 w-4 h-4 rounded border-2 block ' + (on ? 'bg-blue-600 border-blue-600 text-white text-[11px] leading-[12px] text-center font-black' : 'border-slate-400') + '">' + (on ? '\u2713' : '') + '</span>';
+        var inner = tick
+            + '<span class="flex-1 min-w-0">'
+            + '<span class="block text-[12.5px] font-semibold text-slate-800 leading-snug">' + tlpPlEsc(m[0]) + '</span>'
+            + '<span class="block text-[10.5px] text-slate-500 font-semibold mt-0.5">' + tlpPlEsc(m[1] || '\u2014')
+            + (tlpPlNum(m[2]) > 1 ? ' \u00b7 ' + m[2] + ' nos' : '') + (m[3] ? ' \u00b7 ' + tlpPlEsc(m[3]) : '') + '</span></span>'
+            + '<span class="flex-none text-right">'
+            + '<span class="block text-[12px] font-bold tabular-nums ' + (on ? 'text-slate-900' : 'text-slate-400') + '">' + (on ? tlpPlMoney(amt) : 'not taken') + '</span>'
+            + (core ? '<span class="text-[9.5px] font-black text-emerald-700">CORE</span>' : '<span class="text-[9.5px] font-black text-amber-700">' + (on ? 'OPTIONAL, IN' : 'TAP TO ADD') + '</span>')
+            + '</span>';
+        return core
+            ? '<div class="w-full flex items-start gap-2.5 px-1 py-2.5 border-b border-slate-100">' + inner + '</div>'
+            : '<button type="button" onclick="tlpPlToggleOpt(' + i + ')" class="w-full flex items-start gap-2.5 px-1 py-2.5 border-b border-slate-100 text-left bg-amber-50/60">' + inner + '</button>';
+    }).join('');
+
+    var rows = (t.machines || []).map(function (m, i) {
+        var core = !!m[5], on = core || !!taken[i], amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+        return '<tr class="' + (core ? '' : 'bg-amber-50/60') + '">'
+            + '<td class="px-1.5 py-2 align-top">' + (core
+                ? '<span class="inline-block w-4 h-4 rounded bg-emerald-100 border border-emerald-300"></span>'
+                : '<button onclick="tlpPlToggleOpt(' + i + ')" class="w-4 h-4 rounded border-2 ' + (on ? 'bg-blue-600 border-blue-600 text-white text-[10px] leading-none font-black' : 'border-slate-400') + '">' + (on ? '✓' : '') + '</button>') + '</td>'
+            + '<td class="px-1.5 py-2 text-[12px] text-slate-800 font-semibold break-words">' + tlpPlEsc(m[0]) + '</td>'
+            + '<td class="px-2 py-2 text-[11.5px] text-slate-600 align-top">' + tlpPlEsc(m[1]) + '</td>'
+            + '<td class="px-1 py-2 text-[12px] text-right tabular-nums align-top">' + tlpPlEsc(m[2]) + '</td>'
+            + '<td class="px-2 py-2 text-[11.5px] text-slate-600 align-top">' + tlpPlEsc(m[3]) + '</td>'
+            + '<td class="px-1 py-2 align-top">' + (core
+                ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Core</span>'
+                : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">Optional</span>') + '</td>'
+            + '<td class="px-1.5 py-2 text-[12px] text-right tabular-nums align-top ' + (on ? 'text-slate-900 font-bold' : 'text-slate-400') + '">' + (on ? tlpPlMoney(amt) : 'not taken') + '</td></tr>';
+    }).join('');
+
+    var charges = (t.charges || []).map(function (c) {
+        return '<tr><td class="px-1.5 py-1.5 text-[12px] text-slate-800 break-words">' + tlpPlEsc(c[0]) + '</td>'
+            + '<td class="px-1.5 py-1.5 w-[86px] text-[12px] text-right tabular-nums font-bold align-top">' + (tlpPlNum(c[1]) ? tlpPlMoney(c[1]) : 'Included') + '</td></tr>';
+    }).join('');
+
+    return '<div class="p-4 lg:p-6">'
+    + '<div class="flex items-center gap-2 flex-wrap mb-3">'
+    + '<button onclick="tlpPlBack()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">← All plants</button>'
+    + '<div class="flex-1"></div>'
+    + (admin ? '<button onclick="tlpPlEditOpen()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">Edit this plant</button>' : '')
+    + '<button onclick="tlpPlGo(\'pay\')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">Payback</button>'
+    + '<button onclick="tlpPlShare()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[12px] font-bold">Share to client</button>'
+    + '<button onclick="tlpPlQuote()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Make quotation</button>'
+    + '</div>'
+
+    + (d.checked ? '' : '<div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11.5px] text-amber-900 leading-relaxed">'
+        + '<b>These are starting figures, not checked ones.</b> Output, shed, power, the machine list and every rate need your correction before this plant goes to a client.'
+        + (admin ? ' Press <b>Edit this plant</b>, fix them and save.' : ' Ask the administrator to check them.') + '</div>')
+
+    + '<div class="rounded-2xl px-4 py-4 mb-3 flex flex-col lg:flex-row lg:items-center gap-3" style="background:linear-gradient(135deg,#1d4ed8,#0f2a4a)">'
+    + '<div class="flex-1 min-w-0"><div class="text-white text-[19px] lg:text-[22px] font-black leading-tight">' + tlpPlEsc(p.name) + '</div>'
+    + '<div class="text-[11.5px] text-blue-100 mt-0.5">' + tlpPlEsc(d.subtitle || '') + '</div></div>'
+    + tierSwitch + '</div>'
+
+    + tlpPlSix(p, t)
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4 mb-3">'
+    + '<div class="flex items-center gap-2 flex-wrap mb-2">'
+    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider">Machine schedule — ' + tlpPlEsc(t.label) + '</h3>'
+    + '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">' + tot.nCore + ' core</span>'
+    + '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">' + tot.nOpt + ' optional</span>'
+    + '<span class="text-[10.5px] text-slate-500 font-semibold">tick an optional machine to put it in</span></div>'
+    + '<div class="lg:hidden">' + cards + '</div>'
+    + '<div class="hidden lg:block"><table class="w-full table-fixed"><thead><tr class="bg-slate-50">'
+    + '<th class="px-1.5 py-1.5 w-7"></th>'
+    + '<th class="px-2 py-1.5 text-left text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Machine</th>'
+    + '<th class="px-2 py-1.5 text-left text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Make / model</th>'
+    + '<th class="px-1 py-1.5 w-9 text-right text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Qty</th>'
+    + '<th class="px-2 py-1.5 text-left text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Stage</th>'
+    + '<th class="px-1 py-1.5 w-[62px] text-left text-[9.5px] font-black tracking-widest text-slate-500 uppercase">In plant</th>'
+    + '<th class="px-1.5 py-1.5 w-[86px] text-right text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Amount ₹</th>'
+    + '</tr></thead><tbody class="divide-y divide-slate-100">' + rows + '</tbody></table></div></div>'
+
+    + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">'
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4 lg:col-span-2">'
+    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">Turnkey charges</h3>'
+    + '<table class="w-full table-fixed"><tbody class="divide-y divide-slate-100">' + charges + '</tbody></table>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">'
+    + '<div><div class="text-[10px] font-black tracking-widest text-emerald-700 uppercase mb-1">Included</div>'
+    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (d.included || []).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
+    + '<div><div class="text-[10px] font-black tracking-widest text-rose-700 uppercase mb-1">Not included</div>'
+    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (d.excluded || []).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
+    + '</div></div>'
+
+    + '<div class="space-y-3">'
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4">'
+    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">This plant, as ticked</h3>'
+    + tlpPlTotRow('Core machines (' + tot.nCore + ')', tlpPlMoney(tot.core))
+    + tlpPlTotRow('Optional taken (' + tot.nTaken + ' of ' + tot.nOpt + ')', tlpPlMoney(tot.opt))
+    + tlpPlTotRow('Turnkey charges', tlpPlMoney(tot.charges))
+    + tlpPlTotRow('GST ' + tlpPlGst + '%', tlpPlMoney(tot.gst))
+    + '<div class="flex justify-between items-baseline border-t-2 border-slate-900 mt-1.5 pt-2">'
+    + '<span class="text-[13px] font-black text-slate-900">Plant total</span>'
+    + '<span class="text-[17px] font-black text-slate-900 tabular-nums">₹ ' + tlpPlMoney(tot.grand) + '</span></div>'
+    + '<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">Without any option <b class="text-slate-900">₹ ' + tlpPlMoney(tot.bare)
+    + '</b> · fully loaded <b class="text-slate-900">₹ ' + tlpPlMoney(tot.loaded) + '</b>. Both go into the quotation, so the client chooses.</p></div>'
+
+    + '<div class="rounded-2xl p-4 text-white" style="background:linear-gradient(135deg,#0f766e,#0f2a4a)">'
+    + '<div class="text-[10px] font-black tracking-widest opacity-75 uppercase">Money back in</div>'
+    + '<div class="text-[36px] font-black leading-none">' + (pay.months ? pay.months.toFixed(1) : '—') + ' <span class="text-[15px] font-bold opacity-80">months</span></div>'
+    + '<div class="text-[10.5px] opacity-80 mt-1">at ' + pay.r.util + '% capacity · ' + pay.r.shifts + ' shift · ' + pay.r.days + ' days</div>'
+    + '<div class="flex justify-between text-[12px] mt-3 pt-3 border-t border-white/20"><span class="opacity-85">Earning per month</span><b class="tabular-nums">₹ ' + tlpPlMoney(pay.monthly) + '</b></div>'
+    + '<button onclick="tlpPlGo(\'pay\')" class="w-full mt-3 bg-white/15 rounded-lg py-2 text-[12px] font-bold">Change the figures</button></div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4">'
+    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">Payment and delivery</h3>'
+    + (d.milestones || []).map(function (m) {
+        return '<div class="flex gap-2 text-[11.5px] py-1 border-b border-dashed border-slate-100"><span class="w-10 font-black text-blue-700 tabular-nums">' + tlpPlEsc(m[0]) + '%</span><span class="flex-1 text-slate-700">' + tlpPlEsc(m[1]) + '</span></div>';
+    }).join('')
+    + '<div class="flex gap-1.5 mt-2">' + (t.phases || []).map(function (ph) {
+        return '<div class="flex-1 bg-slate-100 rounded-lg px-2 py-1.5"><b class="block text-[10.5px] text-slate-900">' + tlpPlEsc(ph[0]) + '</b><span class="text-[9.5px] text-slate-600 font-semibold leading-tight">' + tlpPlEsc(ph[1]) + '</span></div>';
+    }).join('') + '</div>'
+    + '<p class="text-[11px] text-slate-500 mt-2">Delivery ' + tlpPlEsc(t.weeks || '—') + ' weeks · shed layout ' + tlpPlEsc(t.layout || '—') + '</p></div>'
+
+    + '<div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11.5px] text-rose-900 leading-relaxed">'
+    + '<b class="block text-[12px] text-rose-950">No buying rate is on this screen</b>'
+    + 'Every figure here is a selling figure. Your purchase rates stay in the Price Book, they are not read by this page, and they are never printed in a plant quotation.</div>'
+    + '</div></div>'
+
+    + '<div class="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">'
+    + '<div class="flex-1 text-[11.5px] text-emerald-900 leading-relaxed"><b class="block text-[12.5px] text-emerald-950">Share the plant, not the price</b>'
+    + 'Share sends the specifications, output and scope on WhatsApp. No rate and no total goes with it — price only ever leaves in a quotation.</div>'
+    + '<button onclick="tlpPlEnquiry()" class="px-3 py-2 rounded-lg border border-emerald-600 text-emerald-800 text-[12px] font-bold whitespace-nowrap">New plant enquiry</button>'
+    + '<button onclick="tlpPlShare()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-[12px] font-bold whitespace-nowrap">WhatsApp to client</button>'
+    + '</div></div>';
+}
+function tlpPlTotRow(k, v) {
+    return '<div class="flex justify-between text-[12.5px] py-1"><span class="text-slate-500">' + tlpPlEsc(k) + '</span><b class="tabular-nums text-slate-900">' + tlpPlEsc(v) + '</b></div>';
+}
+
+// ---------- payback ----------
+function tlpPlPaySet(field, v) {
+    var p = tlpPlFind(tlpPlCur); if (!p) return;
+    var r = tlpPlRoiOf(p);
+    r[field] = tlpPlNum(v);
+    tlpPlRender();
+}
+function tlpPlPayReset() {
+    var p = tlpPlFind(tlpPlCur); if (!p) return;
+    tlpPlRoiTmp = null; tlpPlRoiOf(p); tlpPlRender();
+}
+function tlpPlPayRow(label, field, val, suffix) {
+    return '<div class="flex items-center justify-between py-1.5 border-b border-slate-100">'
+        + '<span class="text-[12.5px] text-slate-700 font-semibold">' + tlpPlEsc(label) + '</span>'
+        + '<span class="flex items-center gap-1">'
+        + '<input type="number" value="' + tlpPlEsc(val) + '" onchange="tlpPlPaySet(\'' + field + '\',this.value)" '
+        + 'class="w-28 text-right bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[13px] font-black text-slate-900 tabular-nums">'
+        + '<span class="text-[11px] text-slate-500 font-semibold w-6">' + tlpPlEsc(suffix || '') + '</span></span></div>';
+}
+function tlpPlPayLines(p, t) {
+    var pay = tlpPlPayback(p, t), r = pay.r, u = pay.units, d = p.data || {};
+    var one = d.one || 'piece';
+    var L = function (name, per) { return name + ' — ₹ ' + tlpPlMoney(per) + ' per ' + one + ' · ₹ ' + tlpPlMoney(per * u) + ' per month'; };
+    return [
+        'Money back in ' + (pay.months ? pay.months.toFixed(1) : '—') + ' months at ' + r.util + '% of capacity',
+        'Production taken: ' + tlpPlMoney(u) + ' ' + (d.unit || 'pcs') + ' per month (' + tlpPlMoney(t.output) + ' per ' + (d.period || 'shift')
+            + (d.period === 'shift' ? ', ' + r.shifts + ' shift, ' : ', ') + r.days + ' days, ' + r.util + '% capacity)',
+        L('Sale value', r.sell),
+        L('Raw material', r.material),
+        L('Power, gas and consumables', r.power),
+        L('Labour', r.labour),
+        L('Factory overhead', r.overhead),
+        'Gross earning — ₹ ' + tlpPlMoney(pay.margin) + ' per ' + one + ' · ₹ ' + tlpPlMoney(pay.monthly) + ' per month · ₹ ' + tlpPlMoney(pay.yearly) + ' per year',
+        'Plant investment including GST — ₹ ' + tlpPlMoney(pay.invest),
+        'Figures above are indicative, based on inputs given by the buyer. Actual results depend on raw material cost, running hours and market price.'
+    ];
+}
+
+function tlpPlPayHTML() {
+    var p = tlpPlFind(tlpPlCur);
+    if (!p) { tlpPlView = 'list'; return tlpPlListHTML(); }
+    var t = tlpPlTierOf(p, tlpPlTier), d = p.data || {}, pay = tlpPlPayback(p, t), r = pay.r;
+    var one = d.one || 'piece', u = pay.units;
+    var money = function (n) { return tlpPlMoney(n); };
+    var row = function (label, per) {
+        return '<tr><td class="px-2 py-1.5 text-[12px] text-slate-800">' + tlpPlEsc(label) + '</td>'
+            + '<td class="px-2 py-1.5 text-[12px] text-right tabular-nums">' + money(per) + '</td>'
+            + '<td class="px-2 py-1.5 text-[12px] text-right tabular-nums">' + money(per * u) + '</td></tr>';
+    };
+    return '<div class="p-4 lg:p-6">'
+    + '<div class="flex items-center gap-2 flex-wrap mb-3">'
+    + '<button onclick="tlpPlGo(\'plant\')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">← ' + tlpPlEsc(p.name) + '</button>'
+    + '<div class="flex-1"></div>'
+    + '<button onclick="tlpPlPayReset()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">Reset to standard figures</button>'
+    + '<button onclick="tlpPlQuote()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Put in a quotation</button></div>'
+
+    + '<h2 class="text-xl font-black text-slate-900 tracking-tight">Payback working</h2>'
+    + '<p class="text-[12px] text-slate-500 mb-4">' + tlpPlEsc(p.name) + ' · ' + tlpPlEsc(t.label) + ' · ' + tlpPlEsc(tlpPlOutLabel(p, t)) + '</p>'
+
+    + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">'
+    + '<div>'
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider mb-2">Production — what he will actually run</h3>'
+    + '<div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="text-[12.5px] text-slate-700 font-semibold">Plant capacity per ' + tlpPlEsc(d.period || 'shift') + '</span>'
+    + '<span class="w-28 text-right bg-white border border-dashed border-slate-300 rounded-lg px-2.5 py-1.5 text-[13px] font-bold text-slate-500 tabular-nums">' + tlpPlMoney(t.output) + '</span></div>'
+    + (d.period === 'shift' ? tlpPlPayRow('Shifts per day', 'shifts', r.shifts, '') : '')
+    + (d.period === 'month' ? '' : tlpPlPayRow('Working days per month', 'days', r.days, ''))
+    + tlpPlPayRow('Capacity he uses in year 1', 'util', r.util, '%')
+    + '<div class="flex items-center justify-between py-2 mt-1 bg-slate-50 -mx-4 px-4 rounded-b-2xl">'
+    + '<span class="text-[12.5px] font-black text-slate-900">' + tlpPlEsc((d.unit || 'pieces').charAt(0).toUpperCase() + (d.unit || 'pieces').slice(1)) + ' per month</span>'
+    + '<span class="w-28 text-right bg-blue-100 border border-blue-300 rounded-lg px-2.5 py-1.5 text-[13px] font-black text-blue-700 tabular-nums">' + tlpPlMoney(u) + '</span></div></div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider mb-2">Per ' + tlpPlEsc(one) + ' — his figures, he can correct any of them</h3>'
+    + tlpPlPayRow('His selling price', 'sell', r.sell, '₹')
+    + tlpPlPayRow('Raw material', 'material', r.material, '₹')
+    + tlpPlPayRow('Power, gas and consumables', 'power', r.power, '₹')
+    + tlpPlPayRow('Labour', 'labour', r.labour, '₹')
+    + tlpPlPayRow('Factory overhead', 'overhead', r.overhead, '₹')
+    + '<div class="flex items-center justify-between py-2 mt-1 bg-emerald-50 -mx-4 px-4 rounded-b-2xl">'
+    + '<span class="text-[12.5px] font-black text-emerald-800">He earns, per ' + tlpPlEsc(one) + '</span>'
+    + '<span class="w-28 text-right bg-emerald-100 border border-emerald-300 rounded-lg px-2.5 py-1.5 text-[13px] font-black text-emerald-800 tabular-nums">' + tlpPlMoney(pay.margin) + '</span></div></div>'
+
+    + '<div class="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11.5px] text-rose-900 leading-relaxed">'
+    + '<b class="block text-[12px] text-rose-950">What is not on this page</b>'
+    + 'Your buying rate, your margin and the Price Book are not read here at all. The payback is built only from the quoted plant price and the client’s own selling figures — so any salesman may open it, and it is safe to print.</div>'
+    + '</div>'
+
+    + '<div>'
+    + '<div class="rounded-2xl p-5 text-white" style="background:linear-gradient(135deg,#0f766e,#0f2a4a)">'
+    + '<div class="text-[10.5px] font-black tracking-widest opacity-75 uppercase">Money back in</div>'
+    + '<div class="text-[44px] font-black leading-none">' + (pay.months ? pay.months.toFixed(1) : '—') + ' <span class="text-[17px] font-bold opacity-80">months</span></div>'
+    + '<div class="h-2 rounded-full bg-white/20 mt-2 overflow-hidden"><div class="h-full bg-emerald-400" style="width:' + Math.max(4, Math.min(100, r.util)) + '%"></div></div>'
+    + '<div class="text-[11px] opacity-80 mt-1.5">at ' + r.util + '% capacity' + (d.period === 'shift' ? ' · ' + r.shifts + ' shift' : '') + (d.period === 'month' ? '' : ' · ' + r.days + ' days') + '</div>'
+    + '<div class="border-t border-white/20 my-3"></div>'
+    + '<div class="flex justify-between text-[12.5px] py-0.5"><span class="opacity-85">Plant investment, with GST</span><b class="tabular-nums">₹ ' + money(pay.invest) + '</b></div>'
+    + '<div class="flex justify-between text-[12.5px] py-0.5"><span class="opacity-85">Earning per month</span><b class="tabular-nums">₹ ' + money(pay.monthly) + '</b></div>'
+    + '<div class="flex justify-between text-[12.5px] py-0.5"><span class="opacity-85">Earning per year</span><b class="tabular-nums">₹ ' + money(pay.yearly) + '</b></div>'
+    + '</div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mt-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider mb-2">How it prints on the quotation</h3>'
+    + '<table class="w-full"><thead><tr class="bg-slate-50">'
+    + '<th class="px-2 py-1.5 text-left text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Line</th>'
+    + '<th class="px-2 py-1.5 text-right text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Per ' + tlpPlEsc(one) + ' ₹</th>'
+    + '<th class="px-2 py-1.5 text-right text-[9.5px] font-black tracking-widest text-slate-500 uppercase">Per month ₹</th>'
+    + '</tr></thead><tbody class="divide-y divide-slate-100">'
+    + row('Sale value', r.sell) + row('Raw material', r.material) + row('Power, gas and consumables', r.power)
+    + row('Labour', r.labour) + row('Factory overhead', r.overhead)
+    + '<tr class="bg-emerald-50"><td class="px-2 py-1.5 text-[12px] font-black text-slate-900">Gross earning</td>'
+    + '<td class="px-2 py-1.5 text-[12px] text-right tabular-nums font-black">' + money(pay.margin) + '</td>'
+    + '<td class="px-2 py-1.5 text-[12px] text-right tabular-nums font-black">' + money(pay.monthly) + '</td></tr>'
+    + '</tbody></table>'
+    + '<p class="text-[10.5px] text-slate-500 mt-2 leading-relaxed">Printed with the line: <i>Figures above are indicative, based on inputs given by the buyer. Actual results depend on raw material cost, running hours and market price.</i></p></div>'
+    + '</div></div></div>';
+}
+
+// ---------- share, without a price ----------
+function tlpPlShareText(p, t) {
+    var d = p.data || {}, lines = [];
+    lines.push('*' + p.name + '* — ' + t.label);
+    if (d.subtitle) lines.push(d.subtitle);
+    lines.push('');
+    lines.push('Output: ' + tlpPlMoney(t.output) + ' ' + (d.unit || 'pcs') + ' per ' + (d.period || 'shift'));
+    lines.push('Shed: ' + (t.shed || '—'));
+    lines.push('Connected power: ' + (t.power || '—'));
+    lines.push('Compressed air: ' + (t.air || '—'));
+    lines.push('Manpower: ' + (t.manpower || '—'));
+    lines.push('Raw material: ' + (t.material || '—'));
+    lines.push('Delivery: ' + (t.weeks || '—') + ' weeks');
+    lines.push('');
+    lines.push('*Machines in this plant*');
+    (t.machines || []).forEach(function (m) { if (m[5]) lines.push('• ' + m[0] + (m[2] > 1 ? ' × ' + m[2] : '')); });
+    var opt = (t.machines || []).filter(function (m) { return !m[5]; });
+    if (opt.length) { lines.push(''); lines.push('*Optional*'); opt.forEach(function (m) { lines.push('• ' + m[0]); }); }
+    lines.push('');
+    lines.push('*Included in the turnkey scope*');
+    (d.included || []).forEach(function (x) { lines.push('• ' + x); });
+    lines.push('');
+    lines.push('*Not included*');
+    (d.excluded || []).forEach(function (x) { lines.push('• ' + x); });
+    lines.push('');
+    var who = '';
+    try { who = (currentUser && (currentUser.name || currentUser.full_name)) || ''; } catch (e) {}
+    lines.push('Price and the payback working come with the quotation. Tell me the output you want and I will send it.');
+    lines.push('');
+    lines.push((who ? who + ' — ' : '') + 'TL Pathak Group, Howrah');
+    return lines.join('\n');
+}
+function tlpPlShare(id) {
+    var p = tlpPlFind(id === undefined ? tlpPlCur : id);
+    if (!p) return;
+    var t = tlpPlTierOf(p, id === undefined ? tlpPlTier : 0);
+    var text = tlpPlShareText(p, t);
+    try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }
+    catch (e) {}
+    try {
+        if (navigator.clipboard) navigator.clipboard.writeText(text);
+        if (typeof showNotification === 'function') showNotification('Plant details copied — no price is in the message', 'success');
+    } catch (e) {}
+}
+
+// ---------- the six questions ----------
+function tlpPlEnquiry() {
+    var p = tlpPlFind(tlpPlCur);
+    if (!p) return;
+    var d = p.data || {};
+    var m = document.createElement('div');
+    m.className = 'fixed inset-0 z-[95] bg-black/50 flex items-end sm:items-center justify-center overflow-y-auto';
+    var f = function (id, ph, type) { return '<input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + ph + '" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 text-[13px] mb-2">'; };
+    var chips = function (name, list) {
+        return '<div class="flex gap-1.5 flex-wrap mb-2" id="' + name + '">' + list.map(function (x, i) {
+            return '<button type="button" data-v="' + tlpPlEsc(x) + '" onclick="tlpPlChip(\'' + name + '\',this)" class="text-[11.5px] font-bold px-2.5 py-1.5 rounded-lg ' + (i === -1 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600') + '">' + tlpPlEsc(x) + '</button>';
+        }).join('') + '</div>';
+    };
+    var q = function (n, label) { return '<p class="text-[10px] font-black tracking-widest text-slate-500 uppercase mt-2 mb-1">' + n + ' · ' + label + '</p>'; };
+    m.innerHTML = '<div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md px-4 pt-3 pb-5 my-auto">'
+        + '<div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-3 sm:hidden"></div>'
+        + '<p class="text-[19px] font-black text-slate-900 tracking-tight">Plant enquiry</p>'
+        + '<p class="text-[11.5px] text-slate-500 mt-0.5 mb-1">' + tlpPlEsc(p.name) + '. Six questions, filled on the call — without them every plant enquiry is a wasted trip to site.</p>'
+        + q(1, 'Who is asking') + f('pe-co', 'Company') + f('pe-nm', 'Person') + f('pe-ph', 'Mobile', 'tel') + f('pe-ct', 'City')
+        + q(2, 'Output he wants') + f('pe-out', 'e.g. 800 – 1,000 ' + (d.unit || 'pcs') + ' / ' + (d.period || 'shift'))
+        + q(3, 'Shed') + chips('pe-shed', ['Land only', 'Shed ready', 'Running unit'])
+        + q(4, 'Area available') + f('pe-area', 'sq ft')
+        + q(5, 'Budget band') + chips('pe-bud', ['< 50 L', '50 L – 1 Cr', '1 – 3 Cr', '3 Cr +'])
+        + q(6, 'When') + chips('pe-when', ['This quarter', '6 months', 'Just studying'])
+        + '<button type="button" data-ok class="w-full mt-3 bg-slate-900 text-white rounded-2xl py-3.5 text-[14.5px] font-black">Save it as my lead</button>'
+        + '<button type="button" data-no class="w-full mt-2 text-[12px] font-bold text-slate-500 py-2">Cancel</button></div>';
+    document.body.appendChild(m);
+    var close = function () { m.remove(); };
+    m.onclick = function (e) { if (e.target === m) close(); };
+    m.querySelector('[data-no]').onclick = close;
+    m.querySelector('[data-ok]').onclick = async function () {
+        var g = function (id) { return String((document.getElementById(id) || {}).value || '').trim(); };
+        var pick = function (id) { var el = document.querySelector('#' + id + ' [data-on]'); return el ? el.getAttribute('data-v') : ''; };
+        var co = g('pe-co'), nm = g('pe-nm');
+        if (!co && !nm) { if (typeof showNotification === 'function') showNotification('Put at least a company or a name', 'error'); return; }
+        var req = p.name + ' — wants ' + (g('pe-out') || 'output not said')
+            + ' · ' + (pick('pe-shed') || 'shed not said')
+            + ' · ' + (g('pe-area') ? g('pe-area') + ' sq ft' : 'area not said')
+            + ' · budget ' + (pick('pe-bud') || 'not said')
+            + ' · ' + (pick('pe-when') || 'timing not said');
+        close();
+        if (typeof showNotification === 'function') showNotification('Saving…', 'success');
+        try {
+            var r = await dataClient.from('leads').insert({
+                kind: 'plant', company: co, name: nm, phone: g('pe-ph'), address: g('pe-ct'),
+                requirement: req, status: 'new',
+                created_by: (currentUser && currentUser.email) || '', created_by_name: (currentUser && currentUser.name) || '',
+                created_at: new Date().toISOString(), updated_at: new Date().toISOString()
+            });
+            if (r && r.error) throw new Error(r.error.message || 'could not save');
+            if (typeof tlpLoadLeads === 'function') await tlpLoadLeads(true);
+            if (typeof showNotification === 'function') showNotification('Added to your leads', 'success');
+        } catch (e) {
+            if (typeof showNotification === 'function') showNotification('Could not save it — ' + (e.message || 'try again'), 'error');
+        }
+    };
+}
+function tlpPlChip(group, btn) {
+    var box = document.getElementById(group); if (!box) return;
+    Array.prototype.forEach.call(box.children, function (b) {
+        b.removeAttribute('data-on');
+        b.className = 'text-[11.5px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600';
+    });
+    btn.setAttribute('data-on', '1');
+    btn.className = 'text-[11.5px] font-bold px-2.5 py-1.5 rounded-lg bg-blue-600 text-white';
+}
+
+// ---------- into a quotation ----------
+// The plant goes in as one line with the core machines in it, each optional machine
+// that was ticked as its own line, and the turnkey work as charges. The full machine
+// schedule prints on the annexure WITHOUT rates, so the client reads the plant as a
+// plant and not as a shopping list to pick apart.
+function tlpPlQuoteFrom(id) {
+    var p = tlpPlFind(id); if (!p) return;
+    tlpPlCur = id; tlpPlTier = Math.min(1, ((p.data && p.data.tiers) || []).length - 1); tlpPlRoiTmp = null;
+    tlpPlQuote();
+}
+function tlpPlQuote() {
+    var p = tlpPlFind(tlpPlCur); if (!p) return;
+    var t = tlpPlTierOf(p, tlpPlTier); if (!t) return;
+    if (typeof tlpCan === 'function' && !tlpCan('quotes')) {
+        if (typeof showNotification === 'function') showNotification('Your login does not have access to quotations. Ask the administrator.', 'error');
+        return;
+    }
+    if (typeof qpNewQuote !== 'function' || typeof qpEl !== 'function') {
+        if (typeof showNotification === 'function') showNotification('The quotation screen is not ready yet — try again in a moment.', 'error');
+        return;
+    }
+    var d = p.data || {}, tot = tlpPlTotals(p, t), taken = tlpPlTakenOf(p, t), pay = tlpPlPayback(p, t);
+    qpNewQuote(true);
+    var set = function (id, val) { var el = qpEl(id); if (el) { if (el.type === 'checkbox') el.checked = !!val; else el.value = val; } };
+
+    set('qp-machine', p.name);
+    set('qp-capacity', t.label + ' — ' + tlpPlOutLabel(p, t));
+    set('qp-qty', 1);
+    set('qp-unit', 'Plant');
+    set('qp-rate', Math.round(tot.core));
+    set('qp-layout', 'detailed');
+    set('qp-annex', true);
+    set('qp-ref', 'Turnkey plant — ' + p.name + ' (' + t.label + ')');
+
+    var makes = (d.makes || []).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ');
+    set('qp-desc', (d.subtitle ? d.subtitle + '\n\n' : '')
+        + 'A complete turnkey plant for ' + (d.product || p.product || 'production') + ', rated at '
+        + tlpPlOutLabel(p, t) + '. The price above covers the ' + tot.nCore
+        + ' core machines of the ' + t.label + ' line, erected, commissioned and handed over in production.'
+        + (makes ? '\n\nWhat the plant makes: ' + makes + '.' : ''));
+
+    // the six figures the buyer always asks for
+    set('qp-specs', [
+        'Output | ' + tlpPlOutLabel(p, t),
+        'Shed required | ' + (t.shed || ''),
+        'Connected power load | ' + (t.power || ''),
+        'Compressed air | ' + (t.air || ''),
+        'Manpower | ' + (t.manpower || ''),
+        'Raw material | ' + (t.material || ''),
+        'Shed layout | ' + (t.layout || ''),
+        'Delivery | ' + (t.weeks || '') + ' weeks in phases'
+    ].join('\n'));
+
+    set('qp-highlights', [
+        tlpPlMoney(t.output) + ' | ' + (d.unit || 'pcs') + ' per ' + (d.period || 'shift'),
+        (t.power || '') + ' | connected load',
+        (t.weeks || '') + ' weeks | delivery',
+        (pay.months ? pay.months.toFixed(1) : '—') + ' months | payback'
+    ].join('\n'));
+
+    // the machine schedule, with no rate against any line
+    set('qp-components', (t.machines || []).filter(function (m, i) { return m[5] || taken[i]; }).map(function (m) {
+        return m[0] + (tlpPlNum(m[2]) > 1 ? ' × ' + m[2] : '') + (m[5] ? '' : ' (optional)') + ' | ' + (m[1] || '—');
+    }).join('\n'));
+
+    set('qp-supply', (d.included || []).join('\n'));
+    set('qp-site', (d.excluded || []).join('\n'));
+    set('qp-payback', tlpPlPayLines(p, t).join('\n'));
+
+    set('qp-note', 'Turnkey plant — erected, commissioned and handed over in production.');
+
+    // Payment, delivery and the two alternative totals belong in the terms table, where a
+    // plant buyer and his banker look for them. The standard terms that still apply are kept.
+    var terms = [];
+    terms.push('Price | Rs. {PRICE}/- as per the scope above, plus GST as shown.');
+    terms.push('Payment | ' + (d.milestones || []).map(function (m) { return m[0] + '% ' + String(m[1]).charAt(0).toLowerCase() + String(m[1]).slice(1); }).join(' \u00b7 ') + '.');
+    terms.push('Delivery period | ' + (t.weeks || '—') + ' weeks from the date of advance and approved drawings'
+        + ((t.phases || []).length ? ', in phases — ' + (t.phases || []).map(function (ph) { return ph[0] + ': ' + ph[1]; }).join('; ') : '') + '.');
+    terms.push('Delivery | Ex-works Howrah. Onward freight, transit insurance and unloading are in the customer scope.');
+    terms.push('Erection & commissioning | At site by TL Pathak Group engineers, with operator training and a trial production run, as listed in the scope of supply.');
+    terms.push('Warranty | 12 months from the date of commissioning against manufacturing defects. Consumables, wear parts and misuse are excluded.');
+    terms.push('Plant options | Without any optional machine Rs. ' + tlpPlMoney(tot.bare) + '/- inclusive of GST. With every optional machine Rs. ' + tlpPlMoney(tot.loaded) + '/- inclusive of GST.');
+    terms.push('Validity | 30 days from the quotation date.');
+    terms.push('Jurisdiction | Subject to Howrah (West Bengal) jurisdiction.');
+    set('qp-terms', terms.join('\n'));
+
+    // each optional machine that was ticked, as its own line
+    window.qpExtraProducts = (t.machines || []).map(function (m, i) {
+        if (m[5] || !taken[i]) return null;
+        return { name: m[0] + ' — ' + (m[1] || '') + ' (optional)', qty: tlpPlNum(m[2]) || 1,
+            rate: tlpPlNum(m[4]), unit: 'Set', hsn: '', manual: true, desc: '', links: [], imageUrls: [] };
+    }).filter(Boolean);
+
+    // the turnkey work, as charges on the taxable value
+    window.qpCharges = (t.charges || []).filter(function (c) { return tlpPlNum(c[1]) > 0; }).map(function (c) {
+        return { label: c[0], amount: tlpPlNum(c[1]), pct: false, less: false };
+    });
+
+    openQuotePdf();
+    if (typeof qpRenderProducts === 'function') qpRenderProducts();
+    if (typeof qpRenderCharges === 'function') qpRenderCharges();
+    if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
+    if (typeof showNotification === 'function') showNotification('Plant put into a quotation — check the customer and press Generate', 'success');
+}
+
+// ---------- the editor (administrator only) ----------
+var tlpPlDraftTier = 0;
+
+function tlpPlClone(x) { return JSON.parse(JSON.stringify(x)); }
+function tlpPlSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48); }
+
+function tlpPlMachText(list) {
+    return (list || []).map(function (m) {
+        return [m[0], m[1], m[2], m[3], m[4], m[5] ? 'core' : 'optional'].join(' | ');
+    }).join('\n');
+}
+function tlpPlParseMach(text) {
+    return String(text || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
+        var c = s.split('|').map(function (x) { return x.trim(); });
+        var flag = String(c[5] || 'core').toLowerCase();
+        return [c[0] || '', c[1] || '—', tlpPlNum(c[2]) || 1, c[3] || '', tlpPlNum(c[4]),
+            (flag === 'optional' || flag === 'opt' || flag === '0' || flag === 'no') ? 0 : 1];
+    }).filter(function (m) { return m[0]; });
+}
+function tlpPlPairText(list) { return (list || []).map(function (c) { return c[0] + ' | ' + c[1]; }).join('\n'); }
+function tlpPlParsePairs(text) {
+    return String(text || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
+        var c = s.split('|').map(function (x) { return x.trim(); });
+        return [c[0] || '', c.slice(1).join(' | ')];
+    }).filter(function (c) { return c[0]; });
+}
+function tlpPlChargeText(list) {
+    return (list || []).map(function (c) { return c[0] + ' | ' + (tlpPlNum(c[1]) ? c[1] : 'included'); }).join('\n');
+}
+function tlpPlParseCharges(text) {
+    return tlpPlParsePairs(text).map(function (c) { return [c[0], tlpPlNum(c[1])]; });
+}
+function tlpPlLineText(list) { return (list || []).join('\n'); }
+function tlpPlParseLines(text) { return String(text || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
+
+function tlpPlEditOpen() {
+    var p = tlpPlFind(tlpPlCur); if (!p) return;
+    if (!tlpPlIsAdmin()) { if (typeof showNotification === 'function') showNotification('Only an administrator may change a plant.', 'error'); return; }
+    tlpPlDraft = tlpPlClone(p);
+    tlpPlDraftTier = tlpPlTier;
+    tlpPlView = 'edit';
+    tlpPlRender();
+    try { window.scrollTo(0, 0); } catch (e) {}
+}
+function tlpPlNew() {
+    if (!tlpPlIsAdmin()) return;
+    tlpPlDraft = {
+        id: '', name: '', slug: '', product: '', admin_only: false, active: true, sort_order: tlpPlants.length + 1,
+        data: { checked: true, subtitle: '', unit: 'pieces', one: 'piece', period: 'shift', makes: [],
+            included: TLP_PL_INCLUDED.slice(), excluded: TLP_PL_EXCLUDED.slice(), milestones: TLP_PL_MILESTONES.slice(),
+            roi: { sell: 0, material: 0, power: 0, labour: 0, overhead: 0, shifts: 1, days: 26, util: 60 },
+            tiers: [{ key: 'standard', label: 'Standard', output: 0, shed: '', power: '', air: '', manpower: '',
+                material: '', layout: '', weeks: 16, phases: [], machines: [], charges: [] }] }
+    };
+    tlpPlDraftTier = 0; tlpPlCur = ''; tlpPlView = 'edit'; tlpPlRender();
+}
+
+function tlpPlF(id, label, val, ph, type) {
+    return '<div><label class="block text-[10px] font-black tracking-widest text-slate-500 uppercase mb-1">' + tlpPlEsc(label) + '</label>'
+        + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + tlpPlEsc(val) + '" placeholder="' + tlpPlEsc(ph || '') + '" '
+        + 'class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 text-[13px]"></div>';
+}
+function tlpPlTA(id, label, val, rows, hint) {
+    return '<div><label class="block text-[10px] font-black tracking-widest text-slate-500 uppercase mb-1">' + tlpPlEsc(label) + '</label>'
+        + (hint ? '<p class="text-[10.5px] text-slate-500 mb-1 leading-relaxed">' + hint + '</p>' : '')
+        + '<textarea id="' + id + '" rows="' + (rows || 4) + '" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 text-[12px] font-mono leading-relaxed">' + tlpPlEsc(val) + '</textarea></div>';
+}
+
+function tlpPlEditHTML() {
+    var p = tlpPlDraft; if (!p) { tlpPlView = 'list'; return tlpPlListHTML(); }
+    var d = p.data, ts = d.tiers || [], t = ts[Math.min(tlpPlDraftTier, ts.length - 1)] || ts[0];
+    var r = d.roi || {};
+    return '<div class="p-4 lg:p-6 max-w-5xl">'
+    + '<div class="flex items-center gap-2 flex-wrap mb-4">'
+    + '<button onclick="tlpPlEditCancel()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">← Cancel</button>'
+    + '<div class="flex-1"></div>'
+    + (p.id ? '<button onclick="tlpPlDelete()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-[12px] font-bold">Delete plant</button>' : '')
+    + '<button onclick="tlpPlSave()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Save plant</button></div>'
+
+    + '<h2 class="text-xl font-black text-slate-900 tracking-tight mb-1">' + (p.id ? 'Edit plant' : 'New plant') + '</h2>'
+    + '<p class="text-[12px] text-slate-500 mb-4">Saving marks the figures as checked, so the orange warning goes away. Nothing here is a purchase rate — every rate is what you sell at.</p>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3 space-y-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider">The plant</h3>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'
+    + tlpPlF('ple-name', 'Name', p.name, 'Conveyor Idler Plant')
+    + tlpPlF('ple-product', 'What it produces', p.product, 'Conveyor idlers')
+    + '</div>'
+    + tlpPlF('ple-sub', 'One line under the name', d.subtitle, 'Carrying and return idlers · Ø 89–219 mm')
+    + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">'
+    + tlpPlF('ple-unit', 'Counted in (plural)', d.unit, 'idlers')
+    + tlpPlF('ple-one', 'One of them', d.one, 'idler')
+    + '<div><label class="block text-[10px] font-black tracking-widest text-slate-500 uppercase mb-1">Output measured per</label>'
+    + '<select id="ple-period" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 text-[13px]">'
+    + ['shift', 'day', 'month'].map(function (x) { return '<option value="' + x + '"' + (d.period === x ? ' selected' : '') + '>' + x + '</option>'; }).join('')
+    + '</select></div>'
+    + tlpPlF('ple-sort', 'Order in the list', p.sort_order, '1', 'number')
+    + '</div>'
+    + '<div class="flex gap-5 pt-1">'
+    + '<label class="flex items-center gap-2 text-[12.5px] font-bold text-slate-700"><input type="checkbox" id="ple-admin"' + (p.admin_only ? ' checked' : '') + '> Admin only — the team never sees this plant</label>'
+    + '<label class="flex items-center gap-2 text-[12.5px] font-bold text-slate-700"><input type="checkbox" id="ple-active"' + (p.active !== false ? ' checked' : '') + '> Active</label>'
+    + '</div>'
+    + tlpPlTA('ple-makes', 'What the plant makes', tlpPlPairText(d.makes), 4, 'One per line: <b>product | size range</b>')
+    + '</div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3">'
+    + '<div class="flex items-center gap-2 flex-wrap mb-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider">Capacity tiers</h3>'
+    + '<div class="flex gap-1">' + ts.map(function (x, i) {
+        return '<button onclick="tlpPlTierPick(' + i + ')" class="px-3 py-1.5 rounded-lg text-[11.5px] font-bold ' + (i === tlpPlDraftTier ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600') + '">' + tlpPlEsc(x.label || 'Tier ' + (i + 1)) + '</button>';
+    }).join('') + '</div>'
+    + '<button onclick="tlpPlTierAdd()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[11.5px] font-bold text-slate-700">+ Add tier</button>'
+    + (ts.length > 1 ? '<button onclick="tlpPlTierDel()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-[11.5px] font-bold text-rose-700">Remove this tier</button>' : '')
+    + '</div>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">'
+    + tlpPlF('plt-label', 'Tier name', t.label, 'Standard')
+    + tlpPlF('plt-output', 'Output per ' + tlpPlEsc(d.period || 'shift'), t.output, '900', 'number')
+    + tlpPlF('plt-weeks', 'Delivery, weeks', t.weeks, '16', 'number')
+    + '</div>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">'
+    + tlpPlF('plt-shed', 'Shed needed', t.shed, '10,000 sq ft · 6 m height')
+    + tlpPlF('plt-power', 'Connected power', t.power, '185 kW')
+    + tlpPlF('plt-air', 'Compressed air', t.air, '25 CFM at 7 bar')
+    + '</div>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">'
+    + tlpPlF('plt-manpower', 'Manpower', t.manpower, '14 per shift')
+    + tlpPlF('plt-material', 'Raw material', t.material, '120 T pipe + bar / month')
+    + tlpPlF('plt-layout', 'Shed layout size', t.layout, '120 ft × 85 ft')
+    + '</div>'
+    + '<div class="space-y-3">'
+    + tlpPlTA('plt-mach', 'Machines in this tier', tlpPlMachText(t.machines), 12,
+        'One machine per line: <b>name | make and model | qty | line stage | selling rate | core or optional</b><br>'
+        + 'Example: <code>Pipe cut-off saw, automatic | Indie-Turn PC-90A | 1 | Cutting | 740000 | core</code>')
+    + tlpPlTA('plt-charges', 'Turnkey charges for this tier', tlpPlChargeText(t.charges), 5,
+        'One per line: <b>what it is | amount</b>. Write <code>included</code> instead of an amount when it is free.')
+    + tlpPlTA('plt-phases', 'Delivery in phases', tlpPlPairText(t.phases), 4, 'One per line: <b>weeks | what is delivered</b>')
+    + '</div></div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3 space-y-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider">Scope and payment — the same for every tier</h3>'
+    + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">'
+    + tlpPlTA('ple-inc', 'Included in the turnkey price', tlpPlLineText(d.included), 8, 'One per line')
+    + tlpPlTA('ple-exc', 'Not included', tlpPlLineText(d.excluded), 8, 'One per line. This is where plant orders turn into arguments — keep it complete.')
+    + '</div>'
+    + tlpPlTA('ple-ms', 'Payment milestones', tlpPlPairText(d.milestones), 4, 'One per line: <b>percent | when it is due</b>. They must add up to 100.')
+    + '</div>'
+
+    + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3">'
+    + '<h3 class="text-[11.5px] font-black text-slate-900 uppercase tracking-wider mb-1">Payback — the figures a salesman starts from</h3>'
+    + '<p class="text-[11px] text-slate-500 mb-3 leading-relaxed">All of these are the <b>client’s</b> selling-side figures, per ' + tlpPlEsc(d.one || 'piece') + '. He can change any of them in front of the client. Your buying rate is never used here.</p>'
+    + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">'
+    + tlpPlF('plr-sell', 'His selling price', r.sell, '850', 'number')
+    + tlpPlF('plr-material', 'Raw material', r.material, '600', 'number')
+    + tlpPlF('plr-power', 'Power and consumables', r.power, '28', 'number')
+    + tlpPlF('plr-labour', 'Labour', r.labour, '60', 'number')
+    + tlpPlF('plr-overhead', 'Factory overhead', r.overhead, '70', 'number')
+    + tlpPlF('plr-shifts', 'Shifts per day', r.shifts, '1', 'number')
+    + tlpPlF('plr-days', 'Working days per month', r.days, '26', 'number')
+    + tlpPlF('plr-util', 'Capacity used, %', r.util, '60', 'number')
+    + '</div></div>'
+
+    + '<div class="flex gap-2 pb-8">'
+    + '<button onclick="tlpPlEditCancel()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-[13px] font-bold text-slate-700">Cancel</button>'
+    + '<button onclick="tlpPlSave()" class="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-[13px] font-black">Save plant</button></div>'
+    + '</div>';
+}
+
+function tlpPlGrab() {
+    var p = tlpPlDraft; if (!p) return;
+    var g = function (id) { var el = document.getElementById(id); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; };
+    var d = p.data;
+    p.name = String(g('ple-name') || '').trim();
+    p.product = String(g('ple-product') || '').trim();
+    p.admin_only = !!g('ple-admin');
+    p.active = !!g('ple-active');
+    p.sort_order = tlpPlNum(g('ple-sort')) || 99;
+    d.subtitle = String(g('ple-sub') || '').trim();
+    d.unit = String(g('ple-unit') || 'pieces').trim();
+    d.one = String(g('ple-one') || 'piece').trim();
+    d.period = g('ple-period') || 'shift';
+    d.makes = tlpPlParsePairs(g('ple-makes'));
+    d.included = tlpPlParseLines(g('ple-inc'));
+    d.excluded = tlpPlParseLines(g('ple-exc'));
+    d.milestones = tlpPlParsePairs(g('ple-ms')).map(function (c) { return [tlpPlNum(c[0]), c[1]]; });
+    d.roi = { sell: tlpPlNum(g('plr-sell')), material: tlpPlNum(g('plr-material')), power: tlpPlNum(g('plr-power')),
+        labour: tlpPlNum(g('plr-labour')), overhead: tlpPlNum(g('plr-overhead')),
+        shifts: tlpPlNum(g('plr-shifts')) || 1, days: tlpPlNum(g('plr-days')) || 26, util: tlpPlNum(g('plr-util')) || 60 };
+    var t = d.tiers[Math.min(tlpPlDraftTier, d.tiers.length - 1)];
+    if (t && document.getElementById('plt-label')) {
+        t.label = String(g('plt-label') || '').trim() || 'Tier';
+        t.key = tlpPlSlug(t.label) || 'tier' + tlpPlDraftTier;
+        t.output = tlpPlNum(g('plt-output'));
+        t.weeks = tlpPlNum(g('plt-weeks'));
+        t.shed = String(g('plt-shed') || '').trim();
+        t.power = String(g('plt-power') || '').trim();
+        t.air = String(g('plt-air') || '').trim();
+        t.manpower = String(g('plt-manpower') || '').trim();
+        t.material = String(g('plt-material') || '').trim();
+        t.layout = String(g('plt-layout') || '').trim();
+        t.machines = tlpPlParseMach(g('plt-mach'));
+        t.charges = tlpPlParseCharges(g('plt-charges'));
+        t.phases = tlpPlParsePairs(g('plt-phases'));
+    }
+}
+function tlpPlTierPick(i) { tlpPlGrab(); tlpPlDraftTier = i; tlpPlRender(); }
+function tlpPlTierAdd() {
+    tlpPlGrab();
+    tlpPlDraft.data.tiers.push({ key: 'tier' + (tlpPlDraft.data.tiers.length + 1), label: 'New tier', output: 0,
+        shed: '', power: '', air: '', manpower: '', material: '', layout: '', weeks: 16, phases: [], machines: [], charges: [] });
+    tlpPlDraftTier = tlpPlDraft.data.tiers.length - 1;
+    tlpPlRender();
+}
+function tlpPlTierDel() {
+    if (tlpPlDraft.data.tiers.length < 2) return;
+    tlpPlDraft.data.tiers.splice(tlpPlDraftTier, 1);
+    tlpPlDraftTier = Math.max(0, tlpPlDraftTier - 1);
+    tlpPlRender();
+}
+function tlpPlEditCancel() {
+    tlpPlDraft = null;
+    tlpPlView = tlpPlCur ? 'plant' : 'list';
+    tlpPlRender();
+}
+
+async function tlpPlSave() {
+    tlpPlGrab();
+    var p = tlpPlDraft; if (!p) return;
+    if (!p.name) { if (typeof showNotification === 'function') showNotification('Give the plant a name', 'error'); return; }
+    if (!p.data.tiers.length || !p.data.tiers.some(function (t) { return (t.machines || []).length; })) {
+        if (typeof showNotification === 'function') showNotification('Put at least one machine into a tier', 'error'); return;
+    }
+    var ms = (p.data.milestones || []).reduce(function (s, m) { return s + tlpPlNum(m[0]); }, 0);
+    if (ms && Math.round(ms) !== 100) {
+        if (typeof showNotification === 'function') showNotification('The payment milestones add up to ' + Math.round(ms) + '%, not 100%', 'error');
+        return;
+    }
+    p.data.checked = true;
+    p.slug = p.slug || tlpPlSlug(p.name);
+    var payload = {
+        name: p.name, slug: p.slug, product: p.product,
+        admin_only: p.admin_only ? 'true' : 'false',
+        active: p.active === false ? 'false' : 'true',
+        sort_order: p.sort_order || 99,
+        data_json: JSON.stringify(p.data),
+        created_by_name: (typeof currentUser !== 'undefined' && currentUser && (currentUser.name || currentUser.full_name)) || '',
+        updated_at: new Date().toISOString()
+    };
+    if (typeof showNotification === 'function') showNotification('Saving the plant…', 'success');
+    try {
+        var r = await dataClient.from('plants').upsert(payload, { onConflict: 'slug' }).select().single();
+        if (r && r.error) throw new Error(r.error.message || 'could not save');
+        tlpPlDraft = null;
+        tlpPlLoaded = false;
+        await tlpPlLoad(true);
+        var saved = null;
+        for (var i = 0; i < tlpPlants.length; i++) if (tlpPlants[i].slug === p.slug) saved = tlpPlants[i];
+        tlpPlCur = saved ? saved.id : tlpPlCur;
+        tlpPlView = saved ? 'plant' : 'list';
+        tlpPlTier = 0; tlpPlRoiTmp = null;
+        tlpPlRender();
+        if (typeof showNotification === 'function') showNotification('Plant saved — the whole team sees it now', 'success');
+    } catch (e) {
+        if (typeof showNotification === 'function') showNotification('Could not save it — ' + (e.message || 'try again'), 'error');
+    }
+}
+
+async function tlpPlDelete() {
+    var p = tlpPlDraft; if (!p || !p.id) return;
+    if (!confirm('Remove "' + p.name + '" from the plants list? The quotations already made from it are not touched.')) return;
+    try {
+        var r = await dataClient.from('plants').delete().eq('id', p.id);
+        if (r && r.error) throw new Error(r.error.message || 'could not remove');
+        tlpPlDraft = null; tlpPlCur = ''; tlpPlLoaded = false;
+        await tlpPlLoad(true);
+        tlpPlView = 'list'; tlpPlRender();
+        if (typeof showNotification === 'function') showNotification('Plant removed', 'success');
+    } catch (e) {
+        if (typeof showNotification === 'function') showNotification('Could not remove it — ' + (e.message || 'try again'), 'error');
+    }
+}
 
 </script>
 </body>
