@@ -18,7 +18,7 @@ var COST_HEADER = /cost|purchase|standard_price|buy\s*price|buying|dealer\s*pric
 var SESSION_DAYS = 30;
 // ---------------------------------------------
 
-var TABLES = { profiles: 'Users', dealers: 'Dealers', company_settings: 'Company', google_sheet_sources: 'SheetSources', companies: 'Companies', quotes: 'Quotes', clients: 'Clients', leads: 'Leads', prices: 'Prices', catalog: 'Catalog', variants: 'Variants', spec_rules: 'SpecRules', lead_steps: 'LeadSteps', lead_log: 'LeadLog' };
+var TABLES = { profiles: 'Users', dealers: 'Dealers', company_settings: 'Company', google_sheet_sources: 'SheetSources', companies: 'Companies', quotes: 'Quotes', clients: 'Clients', leads: 'Leads', prices: 'Prices', catalog: 'Catalog', variants: 'Variants', spec_rules: 'SpecRules', lead_steps: 'LeadSteps', lead_log: 'LeadLog', plants: 'Plants' };
 var LEAD_FOLDER_NAME = 'TL Pathak Leads (cards and notes)';
 var QUOTE_FOLDER_NAME = 'TL Pathak Quotations';
 var HEADERS = {
@@ -47,7 +47,14 @@ var HEADERS = {
   LeadSteps: ['id', 'lead_key', 'source', 'owner_email', 'owner_name', 'stage', 'next_step', 'next_due',
     'last_outcome', 'lost_reason', 'order_value', 'updated_by_name', 'updated_at'],
   // Everything that has happened on a lead, so the whole team can read the story.
-  LeadLog: ['id', 'lead_key', 'kind', 'text', 'by_email', 'by_name', 'created_at']
+  LeadLog: ['id', 'lead_key', 'kind', 'text', 'by_email', 'by_name', 'created_at'],
+  // Turnkey plant setups (conveyor idler, scaffolding, almirah...). One row per plant.
+  // Everything that makes up the plant - its capacity tiers, the machine list of each tier,
+  // the scope text and the payback starting figures - is kept as JSON in data_json, so a new
+  // field never needs a new column. Only an admin may write; admin_only hides a plant from the
+  // team on the server, not in the browser. No purchase rate is ever stored here.
+  Plants: ['id', 'name', 'slug', 'product', 'admin_only', 'sort_order', 'active',
+    'data_json', 'created_by', 'created_by_name', 'created_at', 'updated_at']
 };
 var PRICE_FOLDER_NAME = 'TL Pathak Price list photos';
 var SECRET_COLUMNS = ['salt', 'password_hash'];
@@ -357,6 +364,8 @@ function db_(req) {
   if (req.table === 'quotes') requirePart_(user, 'quotes');
   if (req.table === 'leads') requirePart_(user, 'leads');
   if (req.table === 'clients' && !canUse_(user, 'clients') && !canUse_(user, 'quotes')) requirePart_(user, 'clients');
+  if (req.table === 'plants') requirePart_(user, 'plants');
+  if (req.table === 'plants' && op !== 'select' && !admin) throw new Error('Only an admin may change a turnkey plant.');
   var filters = req.filters || [];
   var matches = function (row) {
     for (var i = 0; i < filters.length; i++) if (String(row[filters[i][0]]) !== String(filters[i][1])) return false;
@@ -374,6 +383,9 @@ function db_(req) {
     var t = readTable_(tab);
     var rows = t.rows.filter(matches);
     if (isProfiles && !admin) rows = rows.filter(function (r) { return String(r.id) === String(user.id); });
+    // A plant marked admin-only never leaves the server for anyone but an admin, so it cannot
+    // be read out of the browser either.
+    if (req.table === 'plants' && !admin) rows = rows.filter(function (r) { return r.admin_only !== true && String(r.admin_only).toLowerCase() !== 'true'; });
     if ((req.table === 'quotes' || req.table === 'leads') && !admin && user.can_see_all_quotes !== true) rows = rows.filter(function (r) { return String(r.created_by) === String(user.id); });
     if (req.order) {
       var col = req.order.col, dir = req.order.asc === false ? -1 : 1;
