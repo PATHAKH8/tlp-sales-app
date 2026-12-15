@@ -11413,8 +11413,10 @@ function tlpPlFromKeep() {
     try {
         if (typeof tlpKeepGet !== 'function') return false;
         var kept = tlpKeepGet('plants');
-        if (!kept || !kept.length) return false;
-        tlpPlants = tlpPlFromRows(kept);
+        if (!kept) return false;
+        // An empty list is worth keeping too: it means the backend answered and has no
+        // plant of its own yet, so the built-in book is the right thing to show at once.
+        tlpPlants = kept.length ? tlpPlFromRows(kept) : tlpPlSeed();
         if (!tlpPlants.length) return false;
         tlpPlLoaded = true;
         return true;
@@ -11435,11 +11437,13 @@ async function tlpPlLoad(force) {
         }
         if (rows && rows.length) {
             tlpPlants = tlpPlFromRows(rows);
-            try { if (typeof tlpKeepSet === 'function') tlpKeepSet('plants', rows); } catch (e) {}
         } else {
             tlpPlants = tlpPlSeed();
             tlpPlants.sort(function (a, b) { return (a.sort_order || 99) - (b.sort_order || 99); });
         }
+        // Keep whatever the backend actually answered, an empty list included. Nothing is
+        // kept when the call failed, so a dropped connection never freezes an old book in.
+        if (rows) { try { if (typeof tlpKeepSet === 'function') tlpKeepSet('plants', rows); } catch (e) {} }
         tlpPlLoaded = true;
     } catch (e) {
         if (!tlpPlants.length) tlpPlants = tlpPlSeed();
