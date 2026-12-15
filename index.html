@@ -10481,7 +10481,7 @@ document.addEventListener('input', e => { if (e.target && e.target.closest && e.
    and the real call still goes out behind it; if anything has changed the screen
    updates itself a second later. Nothing is ever only from the cache. */
 
-const TLP_KEEP_FOR = { prices: 30, clients: 120, companies: 360, teamlist: 360, quotes: 10, leadsteps: 5 }; // minutes
+const TLP_KEEP_FOR = { prices: 30, clients: 120, companies: 360, teamlist: 360, quotes: 10, leadsteps: 5, plants: 360 }; // minutes
 const TLP_KEEP_MAX = 900000; // ~900 KB, well under what a browser will hold
 
 function tlpKeepKey(name) {
@@ -11394,6 +11394,33 @@ function tlpPlPayback(p, t) {
 }
 
 // ---------- loading ----------
+// Turn the rows the backend sends into the plants the screens use.
+function tlpPlFromRows(rows) {
+    return (rows || []).map(function (row) {
+        var d = {};
+        try { d = JSON.parse(row.data_json || '{}') || {}; } catch (e) { d = {}; }
+        return { id: row.id, name: row.name || '', slug: row.slug || '', product: row.product || '',
+            admin_only: String(row.admin_only).toLowerCase() === 'true' || row.admin_only === true,
+            active: String(row.active).toLowerCase() !== 'false',
+            sort_order: tlpPlNum(row.sort_order), data: d, saved: true };
+    }).filter(function (p) { return p.active && p.data && p.data.tiers && p.data.tiers.length; })
+      .sort(function (a, b) { return (a.sort_order || 99) - (b.sort_order || 99); });
+}
+
+// One Apps Script call costs about two seconds whatever it carries, so the plant book is
+// painted from the kept copy straight away and the live one is fetched behind the screen.
+function tlpPlFromKeep() {
+    try {
+        if (typeof tlpKeepGet !== 'function') return false;
+        var kept = tlpKeepGet('plants');
+        if (!kept || !kept.length) return false;
+        tlpPlants = tlpPlFromRows(kept);
+        if (!tlpPlants.length) return false;
+        tlpPlLoaded = true;
+        return true;
+    } catch (e) { return false; }
+}
+
 async function tlpPlLoad(force) {
     if (tlpPlBusy) return;
     if (tlpPlLoaded && !force) return;
@@ -11407,18 +11434,12 @@ async function tlpPlLoad(force) {
             } catch (e) { rows = null; }
         }
         if (rows && rows.length) {
-            tlpPlants = rows.map(function (row) {
-                var d = {};
-                try { d = JSON.parse(row.data_json || '{}') || {}; } catch (e) { d = {}; }
-                return { id: row.id, name: row.name || '', slug: row.slug || '', product: row.product || '',
-                    admin_only: String(row.admin_only).toLowerCase() === 'true' || row.admin_only === true,
-                    active: String(row.active).toLowerCase() !== 'false',
-                    sort_order: tlpPlNum(row.sort_order), data: d, saved: true };
-            }).filter(function (p) { return p.active && p.data && p.data.tiers && p.data.tiers.length; });
+            tlpPlants = tlpPlFromRows(rows);
+            try { if (typeof tlpKeepSet === 'function') tlpKeepSet('plants', rows); } catch (e) {}
         } else {
             tlpPlants = tlpPlSeed();
+            tlpPlants.sort(function (a, b) { return (a.sort_order || 99) - (b.sort_order || 99); });
         }
-        tlpPlants.sort(function (a, b) { return (a.sort_order || 99) - (b.sort_order || 99); });
         tlpPlLoaded = true;
     } catch (e) {
         if (!tlpPlants.length) tlpPlants = tlpPlSeed();
@@ -11432,6 +11453,10 @@ async function tlpPlLoad(force) {
 function tlpPlRender() {
     var box = document.getElementById('tab-plants');
     if (!box) return;
+    if (!tlpPlLoaded && tlpPlFromKeep()) {
+        // painted from the kept copy; the live book is fetched behind the screen
+        tlpPlLoad(true).then(function () { if (tlpPlView === 'list') tlpPlRender(); });
+    }
     if (!tlpPlLoaded) {
         box.innerHTML = '<div class="p-6 text-center text-slate-500 text-sm">Opening the plants…</div>';
         tlpPlLoad().then(function () { tlpPlRender(); });
