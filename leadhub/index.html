@@ -140,6 +140,7 @@ details.sec>summary{cursor:pointer;color:var(--blue);font-weight:600}
 
   <!-- BUYLEADS (needs OK + live) -->
   <section id="v-buy" class="view">
+    <div id="tgBox"></div>
     <div class="filters" id="buyChips"></div>
     <div id="buyList"></div>
     <details class="sec" id="catWrap" open><summary>🎯 What to buy — set Auto-buy / Ask me / Never for each account</summary><div id="catBox" class="sub" style="margin-top:8px">Loading…</div></details>
@@ -368,7 +369,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const TYPE={W:'Direct',B:'BuyLead',P:'Call',WA:'WhatsApp',BIZ:'Catalog view'};
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
-function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+function go(v){if(v==='buy')setTimeout(tgLoad,50);document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('kpis').style.display=v==='inbox'?'':'none';if(v==='set'){SETPAGE='';renderSettings()}if(v==='buy'){loadLive();loadCats()}if(v==='acc'){renderHealth();loadHealthMsg()}if(v==='auto')loadAuto();scrollTo(0,0)}
 let LIVE=null,liveAt=0;
 async function loadLive(){if(MODE==='gas'&&!PIN)return;if(MODE==='url'&&!LS.get(TOK))return;const r=await call('live').catch(e=>({ok:false}));if(!r.ok)return;LIVE=r.live||[];liveAt=Date.now();renderLive()}
@@ -590,6 +591,24 @@ function exportCsv(){const cols=['time','account','accountsSeen','type','tier','
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='indiamart-leads-'+today()+'.csv';a.click()}
 
 /* ---------- buy radar ---------- */
+/* ===== Telegram: instant BuyLead asks with Buy / Skip buttons ===== */
+let TGS=null;
+async function tgLoad(){const b=$('tgBox');if(!b)return;if(MODE==='demo'){TGS={ok:true,set:false};tgDraw();return}const r=await call('tgStatus').catch(()=>({ok:false}));TGS=r;tgDraw()}
+function tgDraw(){const b=$('tgBox'),r=TGS;if(!b||!r)return;const box=(bg,bd,h)=>`<div style="background:${bg};border:1px solid ${bd};border-radius:12px;padding:12px;margin:8px 0 10px;color:var(--ink)">${h}</div>`;
+  if(!r.ok){b.innerHTML='';return}
+  if(r.connected){b.innerHTML=box(r.on?'#f0fdf4':'#f9fafb',r.on?'#86efac':'#e5e7eb',`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>📲 Telegram ${r.on?'is on':'is paused'}</b><span class="sub">@${esc(r.bot)} · BuyLeads that need your OK come there straight away with 🛒 Buy / ✕ Skip</span><span style="flex:1"></span>
+    <button class="btn sm ghost" onclick="tgDo('tgTest')">Send test</button><button class="btn sm ghost" onclick="tgDo('tgToggle',{on:${!r.on}})">${r.on?'Pause':'Turn on'}</button><button class="btn sm ghost" onclick="if(confirmDel())tgDo('tgDisconnect')">Disconnect</button></div>
+    ${r.hook&&r.hook.error&&r.hook.at*1000>Date.now()-3600e3?`<div class="sub" style="color:#b45309;margin-top:6px">Telegram reports: ${esc(r.hook.error)}</div>`:''}`);return}
+  if(r.set&&r.link){b.innerHTML=box('#eef2ff','#c7d2fe',`<b>📲 Last step — connect your phone</b><div class="sub" style="margin:4px 0 8px">Open this on the phone where you use Telegram and press <b>Start</b>. Only that chat can buy.</div>
+    <a class="btn" target="_blank" rel="noopener" href="${esc(r.link)}">Open @${esc(r.bot)} in Telegram</a> <button class="btn ghost" onclick="tgLoad()">I pressed Start ✓</button> <button class="btn sm ghost" onclick="TGS={ok:true,set:false};tgDraw()">Use another bot</button>`);return}
+  b.innerHTML=box('#fff7ed','#fed7aa',`<b>📲 Get BuyLead asks on Telegram — tap Buy right there</b>
+   <ol class="sub" style="margin:6px 0 8px 18px;padding:0;line-height:1.6"><li>In Telegram, open <b>@BotFather</b> → send <b>/newbot</b> → give any name, e.g. <i>TLP BuyLeads</i>, and a username ending in <i>bot</i>.</li><li>BotFather sends a long token (numbers:letters). Copy it and paste it below, then tap Connect.</li></ol>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="tgTok" type="password" autocomplete="off" placeholder="Paste the bot token here" style="flex:1 1 240px"><button class="btn" id="tgBtn" onclick="tgSetup()">Connect</button></div>`)}
+function confirmDel(){return window.confirm?confirm('Disconnect Telegram? BuyLead asks go back to email.'):true}
+async function tgSetup(){const t=($('tgTok')||{}).value||'';if(!t.trim())return;const b=$('tgBtn');b.disabled=true;b.textContent='Connecting…';
+  const r=await call('tgSetup',{token:t.trim()}).catch(()=>({ok:false,msg:'No connection'}));b.disabled=false;b.textContent='Connect';
+  if(!r.ok){toast(r.msg||'Could not connect');return}toast('Bot found — now press Start in Telegram');TGS={ok:true,set:true,connected:false,bot:r.bot,link:r.link};tgDraw()}
+async function tgDo(a,x){const r=await call(a,x||{}).catch(()=>({ok:false}));toast(r.ok?(a==='tgTest'?'Test sent — check Telegram':'Done'):(r.msg||'Failed'));tgLoad()}
 function renderBuy(){const n=D.buys.filter(b=>b.status==='Waiting').length+D.buys.filter(b=>b.status==='New'&&b.tier==='Hot').length;$('kBuy').textContent=n;$('nBuy').innerHTML=n?`<span class="badge">${n}</span>`:'';
   const cnt=t=>D.buys.filter(b=>b.status==='New'&&(t==='All'||b.tier===t)).length;
   const nW=D.buys.filter(b=>b.status==='Waiting').length;
