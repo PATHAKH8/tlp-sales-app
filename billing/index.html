@@ -1094,6 +1094,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     out.push('<button class="btn line sm" id="waShare">' + ICON.wa + ' WhatsApp</button>');
     if (countsForMoney(inv) && dueOf(inv) > 0.5) out.push('<button class="btn line sm" data-payfor="' + inv.id + '">Record payment</button>');
     if (!inv.ewbNo && can('ewb') && !inv.cancelled && inv.status !== 'draft') out.push('<button class="btn line sm" id="mkEwb">Make e-way bill</button>');
+    if (inv.ewbNo && !inv.ewbCancelled) out.push('<button class="btn line sm" id="ewbPdf">' + ICON.print + ' E-way bill PDF</button>');
     if (inv.irn && !inv.cancelled && can('crn') && inv.type !== 'CRN') out.push('<button class="btn line sm" id="mkNote">Credit note</button>');
     if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && !inv.ewbNo) out.push('<button class="btn line sm bad" id="cxIrn">Cancel IRN</button>');
     return out.join('');
@@ -1291,8 +1292,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var title = inv.type === 'B2B' || inv.type === 'B2C' ? d.title : ({ EXP: 'EXPORT INVOICE', SEZ: 'TAX INVOICE (SEZ)', CRN: 'CREDIT NOTE', DBN: 'DEBIT NOTE', CHL: 'DELIVERY CHALLAN' }[inv.type]);
     var supplyNote = inv.type === 'EXP' ? (inv.withPay ? 'Supply meant for export on payment of IGST' : 'Supply meant for export under LUT without payment of IGST') :
       inv.type === 'SEZ' ? (inv.withPay ? 'Supply to SEZ on payment of IGST' : 'Supply to SEZ under LUT without payment of IGST') : '';
-    var qr = '';
-    if (s.qr && inv.signedQr && window.qrcode) {
+    var qr = s.qr && inv.signedQrImg ? '<img src="' + h(inv.signedQrImg) + '" alt="QR" style="width:100%;height:100%">' : '';
+    if (!qr && s.qr && inv.signedQr && window.qrcode) {
       try { var q = window.qrcode(0, 'L'); q.addData(inv.signedQr); q.make(); qr = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch (e) { qr = ''; }
     }
     var cls = 'doc t-' + d.template;
@@ -1612,10 +1613,15 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (btn) { btn.disabled = true; btn.textContent = 'Sending to GST portal…'; }
     var payload = kind === 'irn' ? C.buildEinvoice(d, c) : C.buildEwb(d, c);
     api.generate(d, payload, kind).then(function (r) {
-      var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, test: !!r.test };
+      var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, signedQrImg: r.signedQrImg, test: !!r.test };
       if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); }
       if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; }
-      commitInvoice(extra, andNew); toast(kind === 'irn' ? 'IRN generated' : 'E-way bill made');
+      commitInvoice(extra, andNew);
+      if (kind === 'irn' && d.transport && d.transport.withEwb && !r.ewbNo) {
+        sheet('IRN made — e-way bill not made', '<p>The e-invoice is done. The e-way bill was refused:</p><div class="bad">' + h(r.ewbError || 'No e-way bill number came back.') + '</div>' +
+          (r.ewbFix ? '<p class="mut">' + h(typeof r.ewbFix === 'string' ? r.ewbFix : JSON.stringify(r.ewbFix)) + '</p>' : '') +
+          '<p class="mut">Open the bill and tap <b>Make e-way bill</b> after fixing transport details (distance, vehicle no.).</p>');
+      } else toast(kind === 'irn' ? (r.ewbNo ? 'IRN + e-way bill made' : 'IRN generated') : 'E-way bill made');
     }).catch(function (e) {
       if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
       saveDraftOnly(true); save();
@@ -1925,8 +1931,20 @@ if (typeof module !== 'undefined') module.exports = Core;
           };
         });
       };
+      if ((x = $('#ewbPdf'))) x.onclick = function () {
+        var b = this; if (!api.live()) { toast('E-way bill PDF works once the server is connected'); return; }
+        b.disabled = true; toast('Getting e-way bill PDF…');
+        api.call('ewbPdf', { invoiceId: inv.id, ewbNo: inv.ewbNo, companyId: inv.companyId }).then(function (r) {
+          b.disabled = false;
+          var bin = atob(r.pdf), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' })), a = document.createElement('a');
+          a.href = url; a.download = 'EWB-' + inv.ewbNo + '.pdf'; document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+          if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; save(); }
+        }).catch(function (e) { b.disabled = false; sheet('Could not get the e-way bill PDF', '<div class="bad">' + h(e.message) + '</div>' + (/^TEST/i.test(String(inv.ewbNo)) || inv.test ? '<p class="mut">This is a Sandbox (test) e-way bill — the portal may not have a PDF for it. Real e-way bills download fine.</p>' : '')); });
+      };
       if ((x = $('#noteAdd'))) x.onclick = function () { var t = $('#noteIn').value.trim(); if (!t) return; logIt(inv, t); api.saveInvoice(inv); save(); render(); };
-      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn'].forEach(function (id) {
+      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf'].forEach(function (id) {
         var f = $('#' + id) && $('#' + id).onclick; if (f) $$('[id="' + id + '"]').forEach(function (el) { el.onclick = f; });
       });
     },
