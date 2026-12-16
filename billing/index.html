@@ -1615,7 +1615,12 @@ if (typeof module !== 'undefined') module.exports = Core;
       var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, signedQrImg: r.signedQrImg, test: !!r.test };
       if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); }
       if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; }
-      commitInvoice(extra, andNew); toast(kind === 'irn' ? 'IRN generated' : 'E-way bill made');
+      commitInvoice(extra, andNew);
+      if (kind === 'irn' && d.transport && d.transport.withEwb && !r.ewbNo) {
+        sheet('IRN made — e-way bill not made', '<p>The e-invoice is done. The e-way bill was refused:</p><div class="bad">' + h(r.ewbError || 'No e-way bill number came back.') + '</div>' +
+          (r.ewbFix ? '<p class="mut">' + h(typeof r.ewbFix === 'string' ? r.ewbFix : JSON.stringify(r.ewbFix)) + '</p>' : '') +
+          '<p class="mut">Open the bill and tap <b>Make e-way bill</b> after fixing transport details (distance, vehicle no.).</p>');
+      } else toast(kind === 'irn' ? (r.ewbNo ? 'IRN + e-way bill made' : 'IRN generated') : 'E-way bill made');
     }).catch(function (e) {
       if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
       saveDraftOnly(true); save();

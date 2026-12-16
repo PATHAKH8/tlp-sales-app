@@ -92,7 +92,9 @@ var ACTIONS = {
     if (d.kind === 'ewb') need_(u, 'ewb');
     if (u.role !== 'Admin' && u.limit && inv.total > u.limit) throw new Error('Above your approval limit — ask the admin');
     var co = company_(inv.companyId);
-    var r = d.kind === 'irn' ? Provider.einvoice(co, d.payload) : Provider.ewb(co, d.payload);
+    var r = d.kind === 'irn' ? Provider.einvoice(co, d.payload)
+      : (inv.irn && Provider.fromIrnOk()) ? Provider.ewbFromIrn(co, inv.irn, inv.transport || {})
+      : Provider.ewb(co, d.payload);
     inv.irn = r.irn || inv.irn; inv.ewbNo = r.ewbNo || inv.ewbNo; inv.status = 'final';
     upsertInvoice_(inv, u);
     log_(u, d.kind, inv.companyId, inv.no, 'ok', r.irn || r.ewbNo || '');
@@ -124,7 +126,7 @@ var Provider = (function () {
     gstinapi: {
       base: 'https://www.gstinapi.in', header: 'x-api-key',
       paths: { einvoice: '/v1/einvoice', einvoiceCancel: '/v1/einvoice/cancel', ewb: '/v1/ewaybill', ewbVehicle: '/v1/ewaybill/update-vehicle',
-        ewbExtend: '/v1/ewaybill/extend-validity', ewbCancel: '/v1/ewaybill/cancel', ewbClose: '/v1/ewaybill/close', gstin: '/v1/gstin/{gstin}' }
+        ewbExtend: '/v1/ewaybill/extend-validity', ewbCancel: '/v1/ewaybill/cancel', ewbClose: '/v1/ewaybill/close', ewbFromIrn: '/v1/ewaybill/from-irn', gstin: '/v1/gstin/{gstin}' }
     },
     apisathi: { base: '', header: 'Authorization', paths: {} },
     custom: { base: '', header: 'Authorization', paths: {} }
@@ -198,7 +200,9 @@ var Provider = (function () {
       signedQrImg: qr && /^data:|^iVBOR/.test(String(qr)) ? (/^data:/.test(String(qr)) ? qr : 'data:image/png;base64,' + qr) : undefined,
       ewbNo: find(j, ['EwbNo', 'ewbNo', 'ewayBillNo', 'ewb_no', 'ewaybill_no']) ? String(find(j, ['EwbNo', 'ewbNo', 'ewayBillNo', 'ewb_no', 'ewaybill_no'])) : undefined,
       ewbValidTill: valid ? toIso(valid) : undefined,
-      credits: find(j, ['credits_remaining', 'creditsRemaining', 'balance', 'credits'])
+      credits: find(j, ['credits_remaining', 'creditsRemaining', 'balance', 'credits']),
+      ewbError: (function () { var e = find(j, ['ewaybill_error', 'EwbErrorDetails', 'ewbError']); return e ? (typeof e === 'object' ? (e.message || e.ErrorMessage || JSON.stringify(e)) : String(e)) : undefined; })(),
+      ewbFix: find(j, ['fix'])
     };
   }
   function toIso(v) {
@@ -232,6 +236,15 @@ var Provider = (function () {
         if (act === 'cancel') { f.cancel_reason = Number(x.reason || 4); f.cancel_remark = 'Cancelled from TL Pathak Billing'; f.cancel_reason_code = Number(x.reason || 4); }
       }
       return norm(call(c, key, wrap(c, co, p, 'ewb', f)), c);
+    },
+    fromIrnOk: function () { var c = cfg(); return !!c.paths.ewbFromIrn; },
+    ewbFromIrn: function (co, irn, t) {
+      var c = cfg(), road = !t.mode || String(t.mode) === '1';
+      var f = { irn: irn, distance: Number(t.distance) || 0, trans_mode: String(t.mode || '1') };
+      if (t.vehicle) { f.vehicle_no = String(t.vehicle).replace(/\s/g, '').toUpperCase(); if (road) f.vehicle_type = 'R'; }
+      if (t.transId) f.trans_id = t.transId; if (t.transName) f.trans_name = t.transName;
+      if (t.docNo) f.trans_doc_no = t.docNo;
+      return norm(call(c, 'ewbFromIrn', wrap(c, co, null, 'einv', f)), c);
     },
     gstin: function (g) {
       var c = cfg(), j = call(c, 'gstin', { gstinLookup: g }, 'get'), d = j.data || j;
