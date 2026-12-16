@@ -164,9 +164,12 @@ var Provider = (function () {
     return j;
   }
 
-  function wrap(c, co, payload) {
-    var k = creds(co);
-    return { gstin: k.gstin, gstin_username: k.user, password: k.pass, test_mode: c.test, payload: payload };
+  /* gstinapi.in: e-invoice calls use einv_username, e-way bill calls use gstin_username */
+  function wrap(c, co, payload, kind, flat) {
+    var k = creds(co), b = { gstin: k.gstin, password: k.pass, test_mode: c.test };
+    if (kind === 'einv') b.einv_username = k.user; else b.gstin_username = k.user;
+    if (flat) { for (var f in flat) b[f] = flat[f]; } else b.payload = payload;
+    return b;
   }
 
   function errText(j) {
@@ -184,13 +187,15 @@ var Provider = (function () {
     return undefined;
   }
   function norm(j, c) {
-    var valid = find(j, ['EwbValidTill', 'ewbValidTill', 'validUpto', 'valid_upto', 'ValidUpto']);
+    var valid = find(j, ['EwbValidTill', 'ewbValidTill', 'validUpto', 'valid_upto', 'ewaybill_valid_upto', 'ValidUpto']);
+    var qr = find(j, ['SignedQRCode', 'signedQRCode', 'signed_qr_code', 'SignedQrCode', 'qr_code_image']);
     return {
       test: c.test,
       irn: find(j, ['Irn', 'irn', 'IRN']),
       ackNo: String(find(j, ['AckNo', 'ackNo', 'ack_no']) || ''),
       ackDt: toIso(find(j, ['AckDt', 'ackDt', 'ack_date'])),
-      signedQr: find(j, ['SignedQRCode', 'signedQRCode', 'signed_qr_code', 'SignedQrCode']),
+      signedQr: qr && !/^data:|^iVBOR/.test(String(qr)) ? qr : undefined,
+      signedQrImg: qr && /^data:|^iVBOR/.test(String(qr)) ? (/^data:/.test(String(qr)) ? qr : 'data:image/png;base64,' + qr) : undefined,
       ewbNo: find(j, ['EwbNo', 'ewbNo', 'ewayBillNo', 'ewb_no', 'ewaybill_no']) ? String(find(j, ['EwbNo', 'ewbNo', 'ewayBillNo', 'ewb_no', 'ewaybill_no'])) : undefined,
       ewbValidTill: valid ? toIso(valid) : undefined,
       credits: find(j, ['credits_remaining', 'creditsRemaining', 'balance', 'credits'])
@@ -205,18 +210,28 @@ var Provider = (function () {
   }
 
   return {
-    einvoice: function (co, payload) { var c = cfg(); return norm(call(c, 'einvoice', wrap(c, co, payload)), c); },
-    ewb: function (co, payload) { var c = cfg(); return norm(call(c, 'ewb', wrap(c, co, payload)), c); },
+    einvoice: function (co, payload) { var c = cfg(); return norm(call(c, 'einvoice', wrap(c, co, payload, 'einv')), c); },
+    ewb: function (co, payload) { var c = cfg(); return norm(call(c, 'ewb', wrap(c, co, payload, 'ewb')), c); },
     cancelIrn: function (co, irn, reason) {
-      var c = cfg(); return norm(call(c, 'einvoiceCancel', wrap(c, co, { Irn: irn, CnlRsn: String(reason.code || '2'), CnlRem: reason.remark || 'Cancelled' })), c);
+      var c = cfg(), f = c.name === 'gstinapi'
+        ? { irn: irn, cancel_reason: String(reason.code || '2'), cancel_remark: reason.remark || 'Cancelled' } : null;
+      var r = norm(call(c, 'einvoiceCancel', wrap(c, co, { Irn: irn, CnlRsn: String(reason.code || '2'), CnlRem: reason.remark || 'Cancelled' }, 'einv', f)), c);
+      r.irn = r.irn || irn; return r;
     },
     ewbAction: function (co, act, ewbNo, x) {
-      var c = cfg(), key = { vehicle: 'ewbVehicle', extend: 'ewbExtend', cancel: 'ewbCancel', close: 'ewbClose' }[act], p;
-      if (act === 'vehicle') p = { ewbNo: Number(ewbNo), vehicleNo: x.vehicle, fromPlace: x.place, fromState: Number(x.stcd || String(co.gstin).slice(0, 2)), reasonCode: String(x.reason || '4'), reasonRem: 'Updated from TL Pathak Billing', transMode: '1' };
-      if (act === 'extend') p = { ewbNo: Number(ewbNo), vehicleNo: x.vehicle, fromPlace: x.place, fromState: Number(String(co.gstin).slice(0, 2)), remainingDistance: Number(x.remainingKm) || 0, transMode: '1', consignmentStatus: 'M', extnRsnCode: Number(x.reason || 99), extnRemarks: 'Extended from TL Pathak Billing', fromPincode: Number(co.pin) };
+      var c = cfg(), key = { vehicle: 'ewbVehicle', extend: 'ewbExtend', cancel: 'ewbCancel', close: 'ewbClose' }[act], p, f = null;
+      var st = Number(x.stcd || String(co.gstin).slice(0, 2));
+      if (act === 'vehicle') p = { ewbNo: Number(ewbNo), vehicleNo: x.vehicle, fromPlace: x.place, fromState: st, reasonCode: String(x.reason || '4'), reasonRem: 'Updated from TL Pathak Billing', transMode: '1' };
+      if (act === 'extend') p = { ewbNo: Number(ewbNo), vehicleNo: x.vehicle, fromPlace: x.place, fromState: st, remainingDistance: Number(x.remainingKm) || 0, transMode: '1', consignmentStatus: 'M', extnRsnCode: Number(x.reason || 99), extnRemarks: 'Extended from TL Pathak Billing', fromPincode: Number(co.pin) };
       if (act === 'cancel') p = { ewbNo: Number(ewbNo), cancelRsnCode: Number(x.reason || 4), cancelRmrk: 'Cancelled from TL Pathak Billing' };
       if (act === 'close') p = { ewbNo: Number(ewbNo) };
-      return norm(call(c, key, wrap(c, co, p)), c);
+      if (c.name === 'gstinapi') {
+        f = { ewaybill_no: String(ewbNo) };
+        if (act === 'vehicle') { f.vehicle_no = x.vehicle; f.from_place = x.place; f.from_state = st; f.reason_code = String(x.reason || '4'); f.reason_remark = 'Updated from TL Pathak Billing'; f.trans_mode = '1'; }
+        if (act === 'extend') { f.vehicle_no = x.vehicle; f.from_place = x.place; f.from_state = st; f.from_pincode = Number(co.pin); f.remaining_distance = Number(x.remainingKm) || 0; f.extension_reason_code = Number(x.reason || 99); f.extension_remark = 'Extended from TL Pathak Billing'; f.consignment_status = 'M'; f.trans_mode = '1'; }
+        if (act === 'cancel') { f.cancel_reason = Number(x.reason || 4); f.cancel_remark = 'Cancelled from TL Pathak Billing'; f.cancel_reason_code = Number(x.reason || 4); }
+      }
+      return norm(call(c, key, wrap(c, co, p, 'ewb', f)), c);
     },
     gstin: function (g) {
       var c = cfg(), j = call(c, 'gstin', { gstinLookup: g }, 'get'), d = j.data || j;

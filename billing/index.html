@@ -1291,8 +1291,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     var title = inv.type === 'B2B' || inv.type === 'B2C' ? d.title : ({ EXP: 'EXPORT INVOICE', SEZ: 'TAX INVOICE (SEZ)', CRN: 'CREDIT NOTE', DBN: 'DEBIT NOTE', CHL: 'DELIVERY CHALLAN' }[inv.type]);
     var supplyNote = inv.type === 'EXP' ? (inv.withPay ? 'Supply meant for export on payment of IGST' : 'Supply meant for export under LUT without payment of IGST') :
       inv.type === 'SEZ' ? (inv.withPay ? 'Supply to SEZ on payment of IGST' : 'Supply to SEZ under LUT without payment of IGST') : '';
-    var qr = '';
-    if (s.qr && inv.signedQr && window.qrcode) {
+    var qr = s.qr && inv.signedQrImg ? '<img src="' + h(inv.signedQrImg) + '" alt="QR" style="width:100%;height:100%">' : '';
+    if (!qr && s.qr && inv.signedQr && window.qrcode) {
       try { var q = window.qrcode(0, 'L'); q.addData(inv.signedQr); q.make(); qr = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch (e) { qr = ''; }
     }
     var cls = 'doc t-' + d.template;
@@ -1612,7 +1612,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (btn) { btn.disabled = true; btn.textContent = 'Sending to GST portal…'; }
     var payload = kind === 'irn' ? C.buildEinvoice(d, c) : C.buildEwb(d, c);
     api.generate(d, payload, kind).then(function (r) {
-      var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, test: !!r.test };
+      var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, signedQrImg: r.signedQrImg, test: !!r.test };
       if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); }
       if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; }
       commitInvoice(extra, andNew); toast(kind === 'irn' ? 'IRN generated' : 'E-way bill made');
