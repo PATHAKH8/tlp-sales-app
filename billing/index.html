@@ -1094,6 +1094,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     out.push('<button class="btn line sm" id="waShare">' + ICON.wa + ' WhatsApp</button>');
     if (countsForMoney(inv) && dueOf(inv) > 0.5) out.push('<button class="btn line sm" data-payfor="' + inv.id + '">Record payment</button>');
     if (!inv.ewbNo && can('ewb') && !inv.cancelled && inv.status !== 'draft') out.push('<button class="btn line sm" id="mkEwb">Make e-way bill</button>');
+    if (inv.ewbNo && !inv.ewbCancelled) out.push('<button class="btn line sm" id="ewbPdf">' + ICON.print + ' E-way bill PDF</button>');
     if (inv.irn && !inv.cancelled && can('crn') && inv.type !== 'CRN') out.push('<button class="btn line sm" id="mkNote">Credit note</button>');
     if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && !inv.ewbNo) out.push('<button class="btn line sm bad" id="cxIrn">Cancel IRN</button>');
     return out.join('');
@@ -1930,8 +1931,20 @@ if (typeof module !== 'undefined') module.exports = Core;
           };
         });
       };
+      if ((x = $('#ewbPdf'))) x.onclick = function () {
+        var b = this; if (!api.live()) { toast('E-way bill PDF works once the server is connected'); return; }
+        b.disabled = true; toast('Getting e-way bill PDF…');
+        api.call('ewbPdf', { invoiceId: inv.id, ewbNo: inv.ewbNo, companyId: inv.companyId }).then(function (r) {
+          b.disabled = false;
+          var bin = atob(r.pdf), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' })), a = document.createElement('a');
+          a.href = url; a.download = 'EWB-' + inv.ewbNo + '.pdf'; document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+          if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; save(); }
+        }).catch(function (e) { b.disabled = false; sheet('Could not get the e-way bill PDF', '<div class="bad">' + h(e.message) + '</div>' + (/^TEST/i.test(String(inv.ewbNo)) || inv.test ? '<p class="mut">This is a Sandbox (test) e-way bill — the portal may not have a PDF for it. Real e-way bills download fine.</p>' : '')); });
+      };
       if ((x = $('#noteAdd'))) x.onclick = function () { var t = $('#noteIn').value.trim(); if (!t) return; logIt(inv, t); api.saveInvoice(inv); save(); render(); };
-      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn'].forEach(function (id) {
+      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf'].forEach(function (id) {
         var f = $('#' + id) && $('#' + id).onclick; if (f) $$('[id="' + id + '"]').forEach(function (el) { el.onclick = f; });
       });
     },

@@ -107,6 +107,10 @@ var ACTIONS = {
     log_(u, 'cancelIrn', d.companyId, d.irn, 'ok', '');
     return r;
   },
+  ewbPdf: function (d, u) {
+    canCompany_(u, d.companyId);
+    return Provider.ewbPdf(company_(d.companyId), d.ewbNo, d.printType || 'detailed');
+  },
   ewbAction: function (d, u) {
     need_(u, d.act === 'cancel' ? 'cancel' : 'ewb'); canCompany_(u, d.companyId);
     var r = Provider.ewbAction(company_(d.companyId), d.act, d.ewbNo, d.extra || {});
@@ -126,7 +130,7 @@ var Provider = (function () {
     gstinapi: {
       base: 'https://www.gstinapi.in', header: 'x-api-key',
       paths: { einvoice: '/v1/einvoice', einvoiceCancel: '/v1/einvoice/cancel', ewb: '/v1/ewaybill', ewbVehicle: '/v1/ewaybill/update-vehicle',
-        ewbExtend: '/v1/ewaybill/extend-validity', ewbCancel: '/v1/ewaybill/cancel', ewbClose: '/v1/ewaybill/close', ewbFromIrn: '/v1/ewaybill/from-irn', gstin: '/v1/gstin/{gstin}' }
+        ewbExtend: '/v1/ewaybill/extend-validity', ewbCancel: '/v1/ewaybill/cancel', ewbClose: '/v1/ewaybill/close', ewbFromIrn: '/v1/ewaybill/from-irn', ewbPdf: '/v1/ewaybill/pdf', gstin: '/v1/gstin/{gstin}' }
     },
     apisathi: { base: '', header: 'Authorization', paths: {} },
     custom: { base: '', header: 'Authorization', paths: {} }
@@ -236,6 +240,12 @@ var Provider = (function () {
         if (act === 'cancel') { f.cancel_reason = Number(x.reason || 4); f.cancel_remark = 'Cancelled from TL Pathak Billing'; f.cancel_reason_code = Number(x.reason || 4); }
       }
       return norm(call(c, key, wrap(c, co, p, 'ewb', f)), c);
+    },
+    ewbPdf: function (co, ewbNo, type) {
+      var c = cfg(), j = call(c, 'ewbPdf', wrap(c, co, null, 'ewb', { ewaybill_no: String(ewbNo), print_type: type, format: 'base64' }));
+      var pdf = find(j, ['pdf_base64', 'pdf', 'PdfBase64']);
+      if (!pdf) throw new Error('The provider sent no PDF for e-way bill ' + ewbNo);
+      return { pdf: pdf, credits: find(j, ['credits_remaining']) };
     },
     fromIrnOk: function () { var c = cfg(); return !!c.paths.ewbFromIrn; },
     ewbFromIrn: function (co, irn, t) {
