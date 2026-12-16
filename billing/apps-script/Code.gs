@@ -20,7 +20,7 @@ function setup() {
   ensureTab_(ss, 'Invoices', ['id', 'companyId', 'type', 'no', 'date', 'buyer', 'buyerGstin', 'total', 'irn', 'ackNo', 'ewbNo', 'ewbValidTill', 'status', 'cancelled', 'createdBy', 'updatedAt', 'json']);
   ensureTab_(ss, 'State', ['key', 'json', 'updatedAt']);
   ensureTab_(ss, 'Log', ['time', 'user', 'action', 'companyId', 'docNo', 'result', 'detail']);
-  if (!PROPS.getProperty('APP_SHEET_ID')) PROPS.setProperty('APP_SHEET_ID', '1rc06IMufPw-KEmPgOEtDzoitoMIDm45SpJ3CcaLP32g');
+  if (!PROPS.getProperty('APP_SHEET_ID')) PROPS.setProperty('APP_SHEET_ID', '1k5CiScn8wOirHdnOFpRc0aTJSUG8Xvj9XtdIggbm-IU');
   Logger.log('Billing data sheet: ' + ss.getUrl());
   if (!PROPS.getProperty('APP_TOKEN_SECRET')) Logger.log('STILL TO DO: add Script property APP_TOKEN_SECRET = TOKEN_SECRET from the Sales app script.');
   try { Logger.log('Sales app sheet OK: ' + salesSheet_().getName()); } catch (e) { Logger.log('Cannot open the Sales app sheet: ' + e.message); }
