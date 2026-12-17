@@ -4770,7 +4770,9 @@ async function clickSyncButton() {
         if (!alreadyLoaded) {
             set('qp-machine', p.name); set('qp-capacity', '');
             set('qp-rate', Math.round(Number(p.price) || 0) || '');
-            set('qp-specs', '');
+            var sl = qpProdSpecLines(p);
+            set('qp-specs', sl.specs.join('\n'));
+            if (sl.features.length) set('qp-features', sl.features.join('\n'));
             set('qp-desc', String(p.rawDescription || p.salesDescription || p.description || '').trim());
             set('qp-links', links(p).map(m => m.label + ' | ' + m.url).join('\n'));
             set('qp-image-urls', getProductImageCandidates(p, 1200).filter(Boolean).join('\n'));
@@ -13050,6 +13052,41 @@ async function tlpPlDelete() {
 
 var QP_PICK_MAX = 12;
 
+// What a machine actually has worth printing. The catalogue mixes three things
+// into one spec map: real parameters, "Key Feature N" lines, and a mangled copy
+// of the company sentence that got split at "ISO 9001:". Only the first two are
+// any use to a client, so the boilerplate is dropped here.
+function qpSpecJunk(k, v, name) {
+    if (!k || !v) return true;
+    var kl = String(k).toLowerCase(), vl = String(v).toLowerCase().trim();
+    if (vl === 'undefined' || !vl) return true;
+    if (vl === String(name || '').toLowerCase().trim()) return true;   // "Key Feature 1: <the machine's own name>"
+    if (k.length > 38) return true;                                    // a whole sentence used as a column heading
+    if (/manufactured by|iso 90|certified company|years of engineer/i.test(kl)) return true;
+    if (/manufactured by tl pathak/i.test(vl)) return true;
+    if (String(v).length > 320) return true;
+    if (/^(external id|product type|machines? audio|described video|working videos?|catalogue|presentation|machine image)/i.test(kl)) return true;
+    return false;
+}
+function qpProdSpecLines(p) {
+    var specs = [], feats = [], seen = {}, name = p.name || '';
+    var take = function (k, v) {
+        if (qpSpecJunk(k, v, name)) return;
+        k = String(k).trim(); v = String(v).trim();
+        var id = (k + '|' + v).toLowerCase();
+        if (seen[id]) return;
+        seen[id] = 1;
+        if (/^key feature/i.test(k)) feats.push(v);   // the number is ours, not the client's business
+        else specs.push(k.charAt(0).toUpperCase() + k.slice(1) + ' | ' + v);
+    };
+    var src = p.specs, k;
+    if (src && typeof src === 'object') for (k in src) if (Object.prototype.hasOwnProperty.call(src, k)) take(k, src[k]);
+    // a few machines carry a proper Specifications group as well
+    var g = (p.fieldGroups || {})['Specifications'];
+    if (g && typeof g === 'object') for (k in g) if (Object.prototype.hasOwnProperty.call(g, k)) take(k, g[k]);
+    return { specs: specs, features: feats };
+}
+
 function qpProdList() {
     try { return (typeof products !== 'undefined' && Array.isArray(products)) ? products : []; }
     catch (e) { return []; }
@@ -13297,6 +13334,9 @@ function qpProdPick(id) {
         set('qp-capacity', p.model || '');
         set('qp-rate', Math.round(Number(p.price) || 0) || '');
         set('qp-desc', desc);
+        var sl = qpProdSpecLines(p);
+        set('qp-specs', sl.specs.join('\n'));
+        if (sl.features.length) set('qp-features', sl.features.join('\n'));
         set('qp-links', links.map(function (m) { return m.label + ' | ' + m.url; }).join('\n'));
         set('qp-image-urls', imgs.join('\n'));
         var modal = document.getElementById('quotepdf-modal');
@@ -13311,7 +13351,11 @@ function qpProdPick(id) {
         }
         window.qpExtraProducts.push({
             id: p.id, name: p.name, qty: 1, rate: Math.round(Number(p.price) || 0) || '', hsn: '', unit: '',
-            desc: desc, links: links.map(function (m) { return { label: m.label, url: m.url }; }), imageUrls: imgs.slice(0, 3)
+            desc: (function () {
+                var sl = qpProdSpecLines(p), extra = sl.specs.concat(sl.features);
+                return extra.length ? (desc ? desc + '\n\n' : '') + extra.join('\n') : desc;
+            })(),
+            links: links.map(function (m) { return { label: m.label, url: m.url }; }), imageUrls: imgs.slice(0, 3)
         });
         if (typeof qpRenderProducts === 'function') qpRenderProducts();
         if (typeof showNotification === 'function') showNotification(p.name + ' added \u2014 ' + (window.qpExtraProducts.length + 1) + ' products on this quotation.', 'success');
