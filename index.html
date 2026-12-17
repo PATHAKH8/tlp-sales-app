@@ -13195,7 +13195,11 @@ function qpSpecJunk(k, v, name) {
     var kl = String(k).toLowerCase(), vl = String(v).toLowerCase().trim();
     if (vl === 'undefined' || !vl) return true;
     if (vl === String(name || '').toLowerCase().trim()) return true;   // "Key Feature 1: <the machine's own name>"
-    if (k.length > 38) return true;                                    // a whole sentence used as a column heading
+    // A real parameter can have a long name ("Maximum workpiece diameter over
+    // carriage"), so length alone must not throw it away. What is junk is a whole
+    // sentence: the company blurb landed in the headings when a comma split it.
+    if (k.length > 70) return true;
+    if (k.length > 40 && /\s(the|and|with|under|an|of|for)\s/i.test(kl)) return true;
     if (/manufactured by|iso 90|certified company|years of engineer/i.test(kl)) return true;
     if (/manufactured by tl pathak/i.test(vl)) return true;
     if (String(v).length > 320) return true;
