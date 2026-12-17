@@ -1125,7 +1125,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!inv.ewbNo && can('ewb') && !inv.cancelled && inv.status !== 'draft') out.push('<button class="btn line sm" id="mkEwb">Make e-way bill</button>');
     if (inv.ewbNo && !inv.ewbCancelled) out.push('<button class="btn line sm" id="ewbPdf">' + ICON.print + ' E-way bill PDF</button>');
     if (inv.irn && !inv.cancelled && can('crn') && inv.type !== 'CRN') out.push('<button class="btn line sm" id="mkNote">Credit note</button>');
-    if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && !inv.ewbNo) out.push('<button class="btn line sm bad" id="cxIrn">Cancel IRN</button>');
+    var ewbLive = inv.ewbNo && !inv.ewbCancelled && !inv.ewbClosed, ewbAt = inv.ewbAt || inv.ackDt, ewbAge = ewbAt ? (Date.now() - new Date(ewbAt)) / 36e5 : 99;
+    if (ewbLive && can('cancel') && ewbAge < 24) out.push('<button class="btn line sm bad" id="cxEwb">Cancel e-way bill (' + Math.max(1, Math.floor(24 - ewbAge)) + ' h left)</button>');
+    if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && (!ewbLive || ewbAge < 24)) out.push('<button class="btn line sm bad" id="cxIrn">' + (ewbLive ? 'Cancel IRN + e-way bill' : 'Cancel IRN') + ' (' + Math.max(1, Math.floor(24 - irnAge)) + ' h left)</button>');
+    if (inv.irn && !inv.cancelled && irnAge >= 24 && can('cancel')) out.push('<span class="mut sm">IRN can no longer be cancelled (24 h passed) — use Credit note</span>');
     return out.join('');
   }
 
@@ -1929,11 +1932,26 @@ if (typeof module !== 'undefined') module.exports = Core;
       };
       if ((x = $('#cxIrn'))) x.onclick = function () {
         sheet('Cancel IRN', field('Reason', '<select class="in" id="cxr"><option value="1">Duplicate</option><option value="2">Data entry mistake</option><option value="3">Order cancelled</option><option value="4">Other</option></select>') +
-          field('Remarks', '<input class="in" id="cxm" maxlength="100">') + '<p class="mut sm">Allowed within 24 hours of the IRN. The number cannot be used again.</p><button class="btn red mt10" id="cxGo" style="width:100%">Cancel this IRN</button>', function (el) {
+          field('Remarks', '<input class="in" id="cxm" maxlength="100">') + '<p class="mut sm">Allowed within 24 hours of the IRN. The bill number cannot be used again.' + (inv.ewbNo && !inv.ewbCancelled && !inv.ewbClosed ? ' The e-way bill ' + h(inv.ewbNo) + ' is cancelled first.' : '') + '</p><button class="btn red mt10" id="cxGo" style="width:100%">Cancel this IRN</button>', function (el) {
           $('#cxGo', el).onclick = function () {
-            api.cancelIrn(inv, { code: $('#cxr').value, remark: $('#cxm').value || 'Cancelled' }).then(function () {
+            var btn = this; btn.disabled = true; btn.textContent = 'Cancelling…';
+            var ewbFirst = inv.ewbNo && !inv.ewbCancelled && !inv.ewbClosed
+              ? api.ewbAction(inv, 'cancel', { reason: { '1': '1', '2': '3', '3': '2', '4': '4' }[$('#cxr').value] || '4' }).then(function () { inv.ewbCancelled = true; logIt(inv, 'E-way bill ' + inv.ewbNo + ' cancelled'); api.saveInvoice(inv); save(); })
+              : Promise.resolve();
+            ewbFirst.then(function () { return api.cancelIrn(inv, { code: $('#cxr').value, remark: $('#cxm').value || 'Cancelled' }); }).then(function () {
               inv.cancelled = true; inv.cancelledAt = new Date().toISOString(); logIt(inv, 'IRN cancelled'); api.saveInvoice(inv); save(); closeSheet(); render(); toast('IRN cancelled');
-            }).catch(function (er) { toast(er.message); });
+            }).catch(function (er) { btn.disabled = false; btn.textContent = 'Try again'; render(); sheet('Could not cancel', '<div class="bad">' + h(er.message) + '</div>'); });
+          };
+        });
+      };
+      if ((x = $('#cxEwb'))) x.onclick = function () {
+        sheet('Cancel e-way bill ' + inv.ewbNo, field('Reason', '<select class="in" id="er"><option value="1">Duplicate</option><option value="2">Order cancelled</option><option value="3">Data entry mistake</option><option value="4">Others</option></select>') +
+          '<p class="mut sm">Allowed within 24 hours of making it, if the goods have not moved. The invoice and IRN stay valid.</p><button class="btn red mt10" id="eGo" style="width:100%">Cancel e-way bill</button>', function (el) {
+          $('#eGo', el).onclick = function () {
+            var btn = this; btn.disabled = true; btn.textContent = 'Cancelling…';
+            api.ewbAction(inv, 'cancel', { reason: $('#er', el).value }).then(function () {
+              inv.ewbCancelled = true; logIt(inv, 'E-way bill ' + inv.ewbNo + ' cancelled'); api.saveInvoice(inv); save(); closeSheet(); render(); toast('E-way bill cancelled');
+            }).catch(function (e) { btn.disabled = false; btn.textContent = 'Try again'; toast(e.message); });
           };
         });
       };
@@ -1973,7 +1991,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         }).catch(function (e) { b.disabled = false; sheet('Could not get the e-way bill PDF', '<div class="bad">' + h(e.message) + '</div>' + (/^TEST/i.test(String(inv.ewbNo)) || inv.test ? '<p class="mut">This is a Sandbox (test) e-way bill — the portal may not have a PDF for it. Real e-way bills download fine.</p>' : '')); });
       };
       if ((x = $('#noteAdd'))) x.onclick = function () { var t = $('#noteIn').value.trim(); if (!t) return; logIt(inv, t); api.saveInvoice(inv); save(); render(); };
-      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf'].forEach(function (id) {
+      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf', 'cxEwb'].forEach(function (id) {
         var f = $('#' + id) && $('#' + id).onclick; if (f) $$('[id="' + id + '"]').forEach(function (el) { el.onclick = f; });
       });
     },
