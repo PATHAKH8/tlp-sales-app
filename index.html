@@ -13805,14 +13805,7 @@ async function tlxOpen(productId) {
 // nothing is taken off the list rather than printed as a blank box on a quotation.
 async function tlxSettleImages(p, st) {
     if (!st || !st.imgs.length) return;
-    var chains = [];
-    try {
-        var all = (getProductImageCandidates(p, 1200) || []).filter(Boolean);
-        st.imgs.forEach(function (row) {
-            var own = all.filter(function (u) { return u === row.source || u.indexOf(encodeURIComponent(row.source.replace(/^https?:\/\//i, ''))) >= 0; });
-            chains.push(own.length ? own : [row.source]);
-        });
-    } catch (e) { chains = st.imgs.map(function (r) { return [r.source]; }); }
+    var chains = st.imgs.map(function (r) { return qpPicChain(r.source); });
     for (var i = 0; i < st.imgs.length; i++) {
         if (tlxState !== st) return;                      // another machine was picked meanwhile
         var url = await qpFirstWorkingUrl(chains[i]);
@@ -13823,6 +13816,29 @@ async function tlxSettleImages(p, st) {
     if (tlxState !== st) return;
     st.imgs = st.imgs.filter(function (r) { return !r.dead; });
     tlxRender();
+}
+
+// Every way one picture can be fetched. Pairing a photograph with the app's big
+// candidate list by string does not work: a Drive "/file/d/<id>/view" link is
+// rewritten into lh3 and thumbnail forms that contain none of the original, so
+// the chain is built here from the file id instead.
+function qpPicChain(src) {
+    var out = [], url = String(src || '').trim();
+    if (!url) return out;
+    var id = (url.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/)
+        || url.match(/[?&]id=([A-Za-z0-9_-]{10,})/)
+        || url.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
+    if (id) {
+        out.push('https://lh3.googleusercontent.com/d/' + id + '=w1200');
+        out.push('https://lh3.googleusercontent.com/d/' + id);
+        out.push('https://drive.google.com/thumbnail?id=' + id + '&sz=w1200');
+        out.push('https://drive.usercontent.google.com/download?id=' + id + '&export=view');
+    }
+    if (!/\/view|docs\.google|drive\.google\.com\/file/.test(url)) out.push(url);
+    var bare = url.replace(/^https?:\/\//i, '');
+    out.push('https://images.weserv.nl/?url=' + encodeURIComponent(bare) + '&w=1200&fit=contain');
+    out.push('https://wsrv.nl/?url=' + encodeURIComponent(bare) + '&w=1200&fit=contain');
+    return out.filter(function (u, i, a) { return u && a.indexOf(u) === i; });
 }
 
 // --- Which picture goes on the quotation ----------------------------------
@@ -13885,18 +13901,20 @@ async function qpPicLoad(p) {
     qpPicRender();
     var sources = [];
     try { sources = (typeof getProductImageSourceUrls === 'function' ? getProductImageSourceUrls(p) : []) || []; } catch (e) {}
-    var all = [];
-    try { all = (getProductImageCandidates(p, 1200) || []).filter(Boolean); } catch (e) {}
     for (var i = 0; i < sources.length && i < 8; i++) {
         if (!qpPicState || qpPicState.id !== mine) return;        // another machine was chosen
-        var own = all.filter(function (u) {
-            return u === sources[i] || u.indexOf(encodeURIComponent(String(sources[i]).replace(/^https?:\/\//i, ''))) >= 0;
-        });
-        var url = await qpFirstWorkingUrl(own.length ? own : [sources[i]]);
+        var url = await qpFirstWorkingUrl(qpPicChain(sources[i]));
         if (url && qpPicState && qpPicState.id === mine) {
             qpPicState.shots.push({ url: url });
             qpPicRender();
         }
+    }
+    if (!qpPicState || qpPicState.id !== mine) return;
+    if (!qpPicState.shots.length) {
+        // nothing came of the listed pictures: try whatever else the app can find
+        var any = null;
+        try { any = await qpFirstWorkingUrl((getProductImageCandidates(p, 1200) || []).filter(Boolean)); } catch (e) {}
+        if (any && qpPicState && qpPicState.id === mine) qpPicState.shots.push({ url: any });
     }
     if (!qpPicState || qpPicState.id !== mine) return;
     qpPicState.checking = false;
