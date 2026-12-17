@@ -4776,6 +4776,7 @@ async function clickSyncButton() {
             set('qp-desc', String(p.rawDescription || p.salesDescription || p.description || '').trim());
             set('qp-links', links(p).map(m => m.label + ' | ' + m.url).join('\n'));
             set('qp-image-urls', getProductImageCandidates(p, 1200).filter(Boolean).join('\n'));
+            try { qpPicLoad(p); } catch (e) {}
             modal.dataset.productId = String(p.id);
         }
         const old = window.qpExtraProducts || [];
@@ -9350,6 +9351,7 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div id="qp-prod-results" class="hidden" style="margin-top:6px;max-height:280px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px"></div>
                     <p class="qp-hint" id="qp-prod-hint">Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.</p>
                 </div>
+      <div id="qp-pics" class="hidden" style="margin-top:10px"></div>
       <div id="tlx-panel" class="hidden" style="margin-top:9px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff">
         <div style="background:#0f2a4a;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:9px">
           <b style="font-size:12.5px;font-weight:800;letter-spacing:.2px">WHAT TO PRINT FOR THIS MACHINE</b>
@@ -13592,6 +13594,7 @@ function tlxBuild(p, saved, catSaved) {
     fromCatalog.features.forEach(function (f) { specs.push({ k: '', v: f, on: true, src: 'feature' }); });
     (saved.specs || []).forEach(function (row) {
         var k = String(row[0] || '').trim(), v = String(row[1] || '').trim();
+        if (k === '__desc__') return;                 // kept, but it is not a parameter
         if (!k && !v) return;
         if (k && seen[k.toLowerCase()]) {           // a typed value wins over the catalogue's
             for (var i = 0; i < specs.length; i++) if (specs[i].k.toLowerCase() === k.toLowerCase()) { specs[i].v = v; specs[i].src = 'saved'; }
@@ -13629,7 +13632,15 @@ function tlxBuild(p, saved, catSaved) {
         });
     } catch (e) {}
 
-    return { product: p, cat: tlxCat(p), specs: specs, acc: acc, imgs: imgs, links: links };
+    // The description: whatever the catalogue holds is left alone; where there is
+    // none, what gets typed here is kept against the machine. It rides in the
+    // saved specs under a reserved key rather than needing a column of its own.
+    var savedDesc = '';
+    (saved.specs || []).forEach(function (row) { if (String(row[0]) === '__desc__') savedDesc = String(row[1] || ''); });
+    var catDesc = String(p.rawDescription || p.salesDescription || '').trim();
+    var desc = { text: savedDesc || catDesc, src: savedDesc ? 'saved' : (catDesc ? 'catalog' : '') };
+
+    return { product: p, cat: tlxCat(p), desc: desc, specs: specs, acc: acc, imgs: imgs, links: links };
 }
 
 // --- drawing it ------------------------------------------------------------
@@ -13666,6 +13677,23 @@ function tlxRender() {
     h += '<div style="padding:9px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569">'
         + '<b style="color:#0f172a;font-size:13px">' + tlxEsc(st.product.name) + '</b>'
         + (st.cat ? ' &nbsp;\u00b7&nbsp; ' + tlxEsc(st.cat) : '') + '</div>';
+
+    // description
+    h += '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f8fafc">'
+        + '<b style="font-size:11px;font-weight:800;color:#0f2a4a;text-transform:uppercase;letter-spacing:.5px">Description</b>'
+        + (st.desc.src === 'catalog'
+            ? '<span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:#dbeafe;color:#1d4ed8">from the catalogue</span>'
+            : st.desc.src === 'saved'
+                ? '<span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:#dcfce7;color:#166534">yours, kept</span>'
+                : '<span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:#fef3c7;color:#92400e">none yet</span>')
+        + '</div>'
+        + '<div style="padding:8px 12px;border-top:1px solid #f1f5f9">'
+        + '<textarea oninput="tlxDesc(this.value)" rows="3" placeholder="What this machine is, in the words the client should read."'
+        + ' style="width:100%;font-size:12px;color:#0f172a;border:1px solid #e2e8f0;border-radius:7px;padding:7px 8px;line-height:1.5;resize:vertical">'
+        + tlxEsc(st.desc.text) + '</textarea>'
+        + (st.desc.src === 'catalog'
+            ? '<p style="margin:5px 0 0;font-size:10.5px;color:#64748b">The catalogue already has this one, so it is left as it is. Change it here and your version is kept against the machine instead.</p>'
+            : '') + '</div>';
 
     // specifications
     var onN = st.specs.filter(function (x) { return x.on; }).length;
@@ -13715,12 +13743,18 @@ function tlxRender() {
     box.innerHTML = h;
     var ft = document.getElementById('tlx-count');
     if (ft) {
-        var n = st.specs.filter(function (x) { return x.on; }).length
+        var n = (String(st.desc.text || '').trim() ? 1 : 0)
+            + st.specs.filter(function (x) { return x.on; }).length
             + st.acc.filter(function (x) { return x.on; }).length
             + st.imgs.filter(function (x) { return x.on; }).length
             + st.links.filter(function (x) { return x.on; }).length;
         ft.textContent = n + (n === 1 ? ' line' : ' lines') + ' will be printed';
     }
+}
+function tlxDesc(v) {
+    if (!tlxState) return;
+    tlxState.desc.text = v;
+    tlxState.desc.src = 'saved';        // the moment you change it, it is yours
 }
 function tlxGroup(g) { return g === 0 ? tlxState.specs : g === 1 ? tlxState.acc : g === 2 ? tlxState.imgs : tlxState.links; }
 function tlxTick(g, i) { var L = tlxGroup(g); if (L[i]) { L[i].on = !L[i].on; tlxRender(); } }
@@ -13791,6 +13825,89 @@ async function tlxSettleImages(p, st) {
     tlxRender();
 }
 
+// --- Which picture goes on the quotation ----------------------------------
+// The addresses were set on a hidden field and whatever loaded first was used,
+// so there was no way to say which photograph the client should see, or that
+// there should be none. This shows the machine's real pictures as tiles.
+var qpPicState = null;        // { id, shots: [{url}], chosen: index or -1 }
+
+function qpPicBox() { return document.getElementById('qp-pics'); }
+function qpPicRender() {
+    var box = qpPicBox();
+    if (!box) return;
+    var st = qpPicState;
+    if (!st || (!st.shots.length && !st.checking)) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    var tile = function (inner, on, onclick, title) {
+        return '<button type="button" onclick="' + onclick + '" title="' + tlxEsc(title || '') + '" '
+            + 'style="position:relative;width:76px;height:62px;border-radius:9px;overflow:hidden;flex:none;background:#f1f5f9;'
+            + 'border:2px solid ' + (on ? '#2563eb' : '#e2e8f0') + ';box-shadow:' + (on ? '0 0 0 3px rgba(37,99,235,.15)' : 'none') + '">'
+            + inner
+            + (on ? '<span style="position:absolute;right:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#2563eb;'
+                  + 'color:#fff;font-size:10px;line-height:15px;font-weight:800">\u2713</span>' : '')
+            + '</button>';
+    };
+    var h = '<label class="qp-l" style="display:block;margin-bottom:5px">Picture on the quotation</label>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
+    h += tile('<span style="display:flex;align-items:center;justify-content:center;height:100%;font-size:10.5px;font-weight:700;color:#64748b;padding:0 5px;text-align:center">No picture</span>',
+        st.chosen === -1, 'qpPicChoose(-1)', 'Send the quotation with no photograph');
+    st.shots.forEach(function (sh, i) {
+        h += tile('<img src="' + tlxEsc(sh.url) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">',
+            st.chosen === i, 'qpPicChoose(' + i + ')', 'Use this photograph');
+    });
+    if (st.checking) h += '<span style="font-size:11px;color:#94a3b8">looking for this machine\u2019s photographs\u2026</span>';
+    h += '</div>';
+    if (!st.shots.length && !st.checking) h += '<p class="qp-hint">This machine has no photograph in the catalogue.</p>';
+    box.innerHTML = h;
+}
+function qpPicChoose(i) {
+    if (!qpPicState) return;
+    qpPicState.chosen = i;
+    var el = document.getElementById('qp-image-urls');
+    if (el) el.value = (i >= 0 && qpPicState.shots[i]) ? qpPicState.shots[i].url : '';
+    qpPicRender();
+    // keep the tick panel in step, so the two never disagree
+    try {
+        if (tlxState && tlxState.imgs) {
+            tlxState.imgs.forEach(function (r, k) { r.on = (k === i); });
+            tlxRender();
+        }
+    } catch (e) {}
+    qpLiveNudge();
+}
+// Work out the machine's real photographs, one tile each, and leave the first
+// one chosen so nothing changes for anyone who does not care.
+async function qpPicLoad(p) {
+    var box = qpPicBox();
+    if (!box || !p) return;
+    var mine = String(p.id);
+    qpPicState = { id: mine, shots: [], chosen: 0, checking: true };
+    qpPicRender();
+    var sources = [];
+    try { sources = (typeof getProductImageSourceUrls === 'function' ? getProductImageSourceUrls(p) : []) || []; } catch (e) {}
+    var all = [];
+    try { all = (getProductImageCandidates(p, 1200) || []).filter(Boolean); } catch (e) {}
+    for (var i = 0; i < sources.length && i < 8; i++) {
+        if (!qpPicState || qpPicState.id !== mine) return;        // another machine was chosen
+        var own = all.filter(function (u) {
+            return u === sources[i] || u.indexOf(encodeURIComponent(String(sources[i]).replace(/^https?:\/\//i, ''))) >= 0;
+        });
+        var url = await qpFirstWorkingUrl(own.length ? own : [sources[i]]);
+        if (url && qpPicState && qpPicState.id === mine) {
+            qpPicState.shots.push({ url: url });
+            qpPicRender();
+        }
+    }
+    if (!qpPicState || qpPicState.id !== mine) return;
+    qpPicState.checking = false;
+    if (!qpPicState.shots.length) qpPicState.chosen = -1;
+    var el = document.getElementById('qp-image-urls');
+    if (el) el.value = qpPicState.shots.length ? qpPicState.shots[0].url : '';
+    qpPicRender();
+    qpLiveNudge();
+}
+function qpPicClear() { qpPicState = null; qpPicRender(); }
+
 function tlxClose() {
     var panel = document.getElementById('tlx-panel');
     if (panel) panel.classList.add('hidden');
@@ -13811,6 +13928,7 @@ function tlxApply() {
     });
     set('qp-specs', specLines.join('\n'));
     set('qp-features', featLines.join('\n'));
+    if (String(st.desc.text || '').trim()) set('qp-desc', st.desc.text);
 
     var supply = [], options = [];
     st.acc.forEach(function (r) {
@@ -13822,7 +13940,14 @@ function tlxApply() {
     set('qp-supply', supply.join('\n'));
     set('qp-options', options.join('\n'));
 
-    set('qp-image-urls', st.imgs.filter(function (r) { return r.on && r.url; }).map(function (r) { return r.url; }).join('\n'));
+    var picked = st.imgs.filter(function (r) { return r.on && r.url; }).map(function (r) { return r.url; });
+    set('qp-image-urls', picked.join('\n'));
+    try {
+        if (qpPicState) {
+            qpPicState.chosen = picked.length ? qpPicState.shots.findIndex(function (sh) { return sh.url === picked[0]; }) : -1;
+            qpPicRender();
+        }
+    } catch (e) {}
     set('qp-links', st.links.filter(function (r) { return r.on; }).map(function (r) { return r.label + ' | ' + r.url; }).join('\n'));
 
     if (typeof qpLivePreview === 'function' && window.qpLiveOn) qpLivePreview();
@@ -13850,6 +13975,9 @@ async function tlxSave(scope) {
     // left in the catalogue, so correcting it there is not overridden by a stale
     // copy; and a machine does not hoard its category's list.
     var specs = [], specAt = {};
+    if (scope !== 'category' && st.desc.src === 'saved' && String(st.desc.text || '').trim()) {
+        specs.push(['__desc__', String(st.desc.text).trim()]);
+    }
     st.specs.forEach(function (r) {
         if (r.src !== 'saved' || !String(r.k || r.v || '').trim()) return;
         var pair = [String(r.k || '').trim(), String(r.v || '').trim()];
@@ -13939,6 +14067,7 @@ function qpProdPick(id) {
         if (modal) modal.dataset.productId = String(p.id);
         if (typeof showNotification === 'function') showNotification(p.name + ' is now the main product on this quotation.', 'success');
         try { tlxOpen(p.id); } catch (e) {}
+        try { qpPicLoad(p); } catch (e) {}
         qpLiveNudge();
     } else {
         window.qpExtraProducts = window.qpExtraProducts || [];
@@ -14176,6 +14305,7 @@ async function qpLivePreview() {
             try {
                 var sz = document.getElementById('qp-size');
                 if (sz) sz.value = qpSizeWanted();
+                try { if (!String((document.getElementById('qp-machine') || {}).value || '').trim()) qpPicClear(); } catch (e) {}
                 if (qpLiveWanted() && !qpLiveOn) setTimeout(function () { qpLiveToggle(true); }, 250);
                 else if (qpLiveOn) setTimeout(qpLivePreview, 250);
             } catch (e) {}
