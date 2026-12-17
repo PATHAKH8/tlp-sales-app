@@ -9765,7 +9765,7 @@ function qpParseDesc(text) {
 // seconds to build. They are raced in small batches instead, and what loads is
 // kept for the rest of the session, so the second quotation is instant.
 window.qpImgCache = window.qpImgCache || {};
-const QP_IMG_TIMEOUT = 4500;
+const QP_IMG_TIMEOUT = 3500;
 const QP_IMG_BATCH = 8;
 
 function qpFetchOneImage(url) {
@@ -9792,21 +9792,34 @@ async function qpImageToJpeg(img) {
     const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
     return blob ? await blob.arrayBuffer() : null;
 }
+// All the addresses go out at once and the first picture to arrive wins. Batching
+// was not enough: a dead Drive address does not always fail, some just hang, so a
+// batch could sit on its timeout and a quotation still took ten seconds.
+function qpRaceImages(list) {
+    return new Promise(resolve => {
+        let left = list.length, settled = false;
+        const finish = v => { if (!settled) { settled = true; resolve(v); } };
+        const cap = setTimeout(() => finish(null), QP_IMG_TIMEOUT + 1500);
+        list.forEach(u => {
+            qpFetchOneImage(u).then(img => {
+                if (img) { clearTimeout(cap); finish(img); }
+                else if (--left <= 0) { clearTimeout(cap); finish(null); }
+            });
+        });
+        if (!list.length) { clearTimeout(cap); finish(null); }
+    });
+}
 async function qpLoadImage(urls) {
     const list = (urls || []).filter(Boolean);
     if (!list.length) return null;
     const key = list[0];
     if (Object.prototype.hasOwnProperty.call(window.qpImgCache, key)) return window.qpImgCache[key];
-    for (let i = 0; i < list.length; i += QP_IMG_BATCH) {
-        const batch = list.slice(i, i + QP_IMG_BATCH);
-        const imgs = await Promise.all(batch.map(qpFetchOneImage));
-        const hit = imgs.find(Boolean);
-        if (hit) {
-            try {
-                const bytes = await qpImageToJpeg(hit);
-                if (bytes) { window.qpImgCache[key] = bytes; return bytes; }
-            } catch (e) { /* try the next batch */ }
-        }
+    const hit = await qpRaceImages(list);
+    if (hit) {
+        try {
+            const bytes = await qpImageToJpeg(hit);
+            if (bytes) { window.qpImgCache[key] = bytes; return bytes; }
+        } catch (e) { /* fall through to the miss below */ }
     }
     window.qpImgCache[key] = null;        // remember the misses too, so they are not retried
     return null;
@@ -9815,13 +9828,8 @@ async function qpLoadImage(urls) {
 // so it offers real photographs instead of three dozen addresses for the same one.
 async function qpFirstWorkingUrl(urls) {
     const list = (urls || []).filter(Boolean);
-    for (let i = 0; i < list.length; i += QP_IMG_BATCH) {
-        const batch = list.slice(i, i + QP_IMG_BATCH);
-        const imgs = await Promise.all(batch.map(qpFetchOneImage));
-        const k = imgs.findIndex(Boolean);
-        if (k >= 0) return batch[k];
-    }
-    return null;
+    const img = await qpRaceImages(list);
+    return img ? img.src : null;
 }
 
 function qpRefreshNo() {
