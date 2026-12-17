@@ -3365,6 +3365,87 @@ const _postWa=catsPostRender;catsPostRender=function(){_postWa();
   document.querySelectorAll('#view a[href^="https://wa.me/?text"], #sheetCard a[href^="https://wa.me/?text"]').forEach(a=>{if(a.closest('#waRoot'))return;const id=ui.view==='item'?ui.itemId:(typeof sheetItem!=='undefined'?sheetItem:'');if(!id)return;const it=S.items.find(x=>x.id===id);if(!it||a.getAttribute('href')!==waLink(it))return;
     const b=document.createElement('button');b.className=a.className||'btn ghost';b.dataset.wash=id;b.style.cssText=a.style.cssText;b.style.background='#1FA855';b.style.color='#fff';b.innerHTML='💬 Share on WhatsApp';a.replaceWith(b)})};
 const _openSheetWa=openSheet;openSheet=function(){_openSheetWa.apply(this,arguments);try{catsPostRender()}catch(e){}};
+
+/* ================= LINKING: Exact · Small difference · Not in catalogue (to-do) ================= */
+catNeedsCheck=function(i){const st=i.matchStatus||(i.catalogKey?'ok':'check');return live(i)&&st!=='ok'&&st!=='todo'};
+const catTodoItems=()=>S.items.filter(i=>live(i)&&i.matchStatus==='todo'&&!i.catalogKey&&catCanConfirmItem(i));
+/* one match % from the words and the specs */
+function matchPct(i,e,score){const T=specTable(i,e),w=Math.min(1,score==null?0.5:score);return Math.round(T.both?w*55+(T.match/T.both)*45:w*85)}
+function bestFor(i){const s=catSuggest({name:i.name,group:groupOf(i),type:i.type,size:i.size,brand:i.brand,model:i.model},1)[0];return s?{e:s.c,pct:s.learned?96:matchPct(i,s.c,s.score)}:null}
+/* small-difference sheet — default: close match with a note */
+const DIFFS=['Size / length','Motor / HP','Brand / make','Accessories','Model / year','Colour','Condition'];
+function openClose(itemId,key){const i=S.items.find(x=>x.id===itemId),e=catByKey(key);if(!i||!e)return;
+  const T=specTable(i,e),bad=T.rows.filter(r=>r.same===false),dd=catSpecDiff(e,i.specs);
+  const auto=bad.map(r=>r.label+' '+r.a+(r.b?' (catalogue '+r.b+')':'')).join('; ');
+  const st={chips:new Set(),mode:'close',note:auto,vl:(dd[0]||bad[0]||{}).label||'',vv:(dd[0]||{}).mine||(bad[0]||{}).a||''};
+  const draw=()=>{$('#clRoot').innerHTML=`<div class="sh-t">Same machine, small difference</div><div class="sh-s">Linking <b>${esc(i.name||groupOf(i))}</b> to <b>${esc(e.name)}</b></div>
+    <div class="h" style="margin-top:10px">What is different? (tap)</div><div>${DIFFS.map(d=>`<button data-clchip="${esc(d)}" class="chip${st.chips.has(d)?' on':''}" style="display:inline-block;border:1.5px solid ${st.chips.has(d)?'#f5a524':'var(--line)'};background:${st.chips.has(d)?'#fff4dc':'#fff'};border-radius:16px;padding:5px 10px;font-size:12.5px;margin:0 5px 6px 0;font-weight:${st.chips.has(d)?700:500}">${esc(d)}</button>`).join('')}</div>
+    <div class="h">Save it as</div>
+    <label class="card row" style="gap:10px;padding:10px;align-items:flex-start;${st.mode==='close'?'border-color:#1d8a4f;background:#f2fbf5':''}"><input type="radio" name="clm" value="close" ${st.mode==='close'?'checked':''} style="margin-top:3px"><div><b>Close match — keep a note</b><div class="muted" style="font-size:12.5px">Linked to “${esc(e.name)}”. Sales sees the note next to “Ready stock”.</div></div></label>
+    ${st.mode==='close'?`<label class="fld"><span>Note (what is different)</span><input class="inp" id="clNote" value="${esc(st.note)}" placeholder="e.g. bed 5 ft instead of 6 ft"></label>`:''}
+    <label class="card row" style="gap:10px;padding:10px;align-items:flex-start;${st.mode==='size'?'border-color:#1d8a4f;background:#f2fbf5':''}"><input type="radio" name="clm" value="size" ${st.mode==='size'?'checked':''} style="margin-top:3px"><div><b>New size of the same product</b><div class="muted" style="font-size:12.5px">The catalogue gets this size as its own variant; the next machine like it links by itself.</div></div></label>
+    ${st.mode==='size'?`<div class="grid2"><label class="fld"><span>Spec</span><input class="inp" id="clVl" value="${esc(st.vl)}" placeholder="e.g. Bed length"></label><label class="fld"><span>Our value</span><input class="inp" id="clVv" value="${esc(st.vv)}" placeholder="e.g. 5 ft"></label></div>`:''}
+    <button class="btn block" id="clGo" style="margin-top:6px">Save link</button><button class="btn ghost block" style="margin-top:8px" onclick="closeSheet()">Cancel</button>`;
+    root.querySelectorAll('input[name=clm]').forEach(r=>r.onchange=()=>{keep();st.mode=r.value;draw()});
+    root.querySelectorAll('[data-clchip]').forEach(b=>b.onclick=()=>{keep();const d=b.dataset.clchip;st.chips.has(d)?st.chips.delete(d):st.chips.add(d);draw()});
+    $('#clGo').onclick=async()=>{keep();const tags=[...st.chips].join(', ');
+      if(st.mode==='close'){const note=[tags,st.note].filter(Boolean).join(' — ')||'small difference';
+        if(await act('matchItem',{id:i.id,catalogKey:e.key,catalogName:e.name,kind:'close',note},'Linked as close match ≈ '+e.name)){closeSheet();renderView()}}
+      else{if(!st.vl||!st.vv){toast('Say which spec and our value');return}
+        if(await act('saveVariant',{variant:{familyKey:e.key,label:st.vl,value:st.vv,name:e.name,category:e.category}},'')){CATL.variants.push({familyKey:e.key,label:st.vl,value:st.vv,name:e.name,category:e.category});
+          if(await act('matchItem',{id:i.id,catalogKey:e.key,catalogName:e.name+' — '+st.vv,kind:'exact'},'New size saved and linked: '+st.vv)){closeSheet();renderView()}}}}};
+  const keep=()=>{const n=$('#clNote');if(n)st.note=n.value;const a=$('#clVl'),b=$('#clVv');if(a)st.vl=a.value;if(b)st.vv=b.value};
+  openSheet('<div id="clRoot"></div>');const root=$('#clRoot');draw()}
+async function sendTodo(ids,undo){if(await act('catTodo',{ids,undo:!!undo},undo?'Back on the Confirm screen':(ids.length>1?ids.length+' machines':'Machine')+' put on the catalogue to-do list')){CF.sel.clear();closeSheet();renderView()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cfclose],[data-cftodo],[data-cftodoback],[data-todogo],[data-linknow]');if(!b)return;const d=b.dataset;
+  if(d.cfclose){const [id,key]=d.cfclose.split('||');openClose(id,key);return}
+  if(d.cftodo){sendTodo(d.cftodo.split(','));return}
+  if(d.cftodoback){sendTodo(d.cftodoback.split(','),true);return}
+  if(d.todogo){openProdsMgr('todo');return}
+  if(d.linknow){const i=S.items.find(x=>x.id===d.linknow);const s=i&&bestFor(i);s?openCompare(i.id,s.e.key):openCatPicker([d.linknow])}});
+/* Confirm screen: match %, ✓ Exact / ≈ Close on every suggestion, ✗ Not in catalogue on every card and in the bulk bar */
+const _postL3=catsPostRender;catsPostRender=function(){_postL3();
+  if(ui.view==='confirm'){
+    document.querySelectorAll('#view [data-catfix][data-catkey]').forEach(btn=>{if(btn.dataset.l3)return;btn.dataset.l3='1';const i=S.items.find(x=>x.id===btn.dataset.catfix),e=catByKey(btn.dataset.catkey);if(!i||!e)return;
+      const row=btn.closest('.catrow');const s=catSuggest({name:i.name,group:groupOf(i),type:i.type,size:i.size,brand:i.brand,model:i.model},5).find(x=>x.c.key===e.key);const p=s&&s.learned?96:matchPct(i,e,s?s.score:null);
+      const name=row&&row.querySelector('div[style*="font-weight:700"], b');if(name&&!row.querySelector('.mpct'))name.insertAdjacentHTML('beforeend',` <span class="mpct" style="font-size:11.5px;font-weight:800;border-radius:10px;padding:1px 7px;background:${p>=80?'#e7f7ee':p>=55?'#fff4dc':'#fdecec'};color:${p>=80?'#0b7a3b':p>=55?'#9a6200':'#c0352b'}">${p}%</span>`);
+      btn.textContent='✓ Exact';btn.insertAdjacentHTML('afterend',`<button class="btn" data-cfclose="${esc(i.id+'||'+e.key)}" style="padding:7px 10px;font-size:13px;margin-left:6px;background:#f5a524;color:#fff">≈ Close</button>`);
+      /* buttons on their own line under the name, so the name stays readable on a phone */
+      if(row&&!row.querySelector('.l3btns')){row.style.flexWrap='wrap';const bx=document.createElement('div');bx.className='l3btns';bx.style.cssText='display:flex;gap:6px;width:100%;margin-top:8px;justify-content:flex-end;flex-wrap:wrap';
+        row.querySelectorAll(':scope > button:not([data-lbset]), :scope > .btn').forEach(x=>{x.style.marginLeft='0';bx.appendChild(x)});row.appendChild(bx)}});
+    document.querySelectorAll('#view .card').forEach(c=>{[...c.querySelectorAll('div,p')].forEach(d=>{if(d.children.length===0&&/^Choosing a machine whose spec differs/.test(d.textContent.trim()))d.textContent='✓ Exact = this very machine · ≈ Close = same machine with a small difference (you say what) · ✗ Not in catalogue = goes on the catalogue to-do list.'})});
+    document.querySelectorAll('#view [data-cfnew]').forEach(b=>{if(b.dataset.l3)return;b.dataset.l3='1';if(!catCanConfirm())return;b.insertAdjacentHTML('afterend',`<button class="btn ghost" data-cftodo="${esc(b.dataset.cfnew)}" style="padding:7px 11px;font-size:13px">✗ Not in catalogue</button>`)});
+    const bar=document.querySelector('#view .cfbar');if(bar&&CF.sel.size&&!bar.querySelector('[data-cftodo]'))bar.insertAdjacentHTML('beforeend',`<button class="btn ghost" data-cftodo="${esc([...CF.sel].join(','))}">✗ Not in catalogue</button>`);
+    const n=catTodoItems().length,h=document.querySelector('#view h2');if(n&&h&&!document.getElementById('todoLink'))h.insertAdjacentHTML('afterend',`<div id="todoLink" class="muted" style="font-size:13px;margin:-2px 0 8px">${n} machine${n>1?'s':''} on the <button data-todogo="1" style="color:var(--blue);font-weight:700;text-decoration:underline">catalogue to-do list</button></div>`)}
+  if(ui.view==='item'&&!document.getElementById('linkBanner')){const i=S.items.find(x=>x.id===ui.itemId);const g=document.querySelector('#view .flds');if(i&&g&&live(i)){
+      const can=catCanConfirmItem(i);let h='';
+      if(i.catalogKey&&i.matchKind==='close')h=`<div class="card" id="linkBanner" style="padding:9px 12px;background:#fff8e8;border-color:#f3d38a;font-size:13px">≈ <b>Close match</b> to ${esc(i.catalogName)} — ${esc(i.matchNote||'small difference')}</div>`;
+      else if(!i.catalogKey)h=`<div class="card" id="linkBanner" style="padding:9px 12px;background:${i.matchStatus==='todo'?'#f4f6f9':'#fdf3f2'};font-size:13px;display:flex;gap:8px;align-items:center"><span style="flex:1">${i.matchStatus==='todo'?'🗂 On the catalogue to-do list — not quotable yet':'⚠ Not linked to the catalogue yet — sales cannot quote it'}</span>${can?`<button class="btn soft" data-linknow="${esc(i.id)}" style="padding:6px 10px;font-size:12.5px">Link now</button>`:''}</div>`;
+      if(h)g.insertAdjacentHTML('beforebegin',h)}}
+  if(ui.view==='home'&&!document.getElementById('todoTodo')&&catCanConfirm()){const T=catTodoItems();if(T.length){const groups=new Set(T.map(i=>groupOf(i).toLowerCase())).size;const cm=costMap(),val=T.reduce((a,i)=>a+(cm[groupOf(i)]||0)*q(i),0);
+      const btn=`<button id="todoTodo" data-todogo="1">🗂 ${groups} product${groups>1?'s':''} to add to the catalogue${canCost()&&val?' · '+money(val)+' not quotable':''} ›</button>`;const t=document.querySelector('#view .todo');if(t)t.insertAdjacentHTML('beforeend',btn)}}};
+/* Compare sheet: three answers */
+const _drawCompareL3=drawCompare;drawCompare=function(){_drawCompareL3();const r=$('#cmpRoot');if(!r)return;const ok=r.querySelector('[data-cmpok]');if(ok&&!r.querySelector('[data-cmpclose]')){
+  ok.textContent='✓ Exactly this machine';ok.insertAdjacentHTML('afterend',`<button class="btn" data-cmpclose="1" style="grid-column:1/-1;background:#f5a524">≈ Same machine, small difference</button>${catCanConfirm()?`<button class="btn ghost" data-cftodo="${esc(CMP.itemId)}" style="grid-column:1/-1">✗ Not in catalogue yet → to-do list</button>`:''}`)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cmpclose]');if(b){const id=CMP.itemId,key=CMP.keys[CMP.ix];closeSheet();setTimeout(()=>openClose(id,key),50)}});
+/* Catalogue products → new tab “To add”: machines in stock the catalogue lacks, biggest first */
+function todoGroups(){const cm=costMap(),G={};catTodoItems().forEach(i=>{const k=groupOf(i).toLowerCase();const g=G[k]=G[k]||{name:groupOf(i)||i.name,items:[],qty:0,val:0,locs:new Set()};g.items.push(i);g.qty+=q(i);g.val+=(cm[groupOf(i)]||0)*q(i);g.locs.add(locNm(i.locationId))});
+  return Object.values(G).map(g=>{const s=bestFor(g.items[0]);g.best=s&&s.pct>=70?s:null;g.pri=g.val>=200000||g.qty>=4?'HIGH':g.val>=50000||g.qty>=2?'MED':'LOW';return g}).sort((a,b)=>(b.val-a.val)||(b.qty-a.qty))}
+const _drawProdsL3=drawProds;drawProds=function(){const root=$('#pmRoot');if(!root)return;
+  if(PM.tab!=='todo'){_drawProdsL3();const tb=root.querySelector('[data-pmtab="all"]');if(tb&&catCanConfirm()&&!root.querySelector('[data-pmtab="todo"]'))tb.insertAdjacentHTML('afterend',`<button class="btn soft" data-pmtab="todo" style="padding:6px 11px;font-size:13px">To add (${todoGroups().length})</button>`);return}
+  const G=todoGroups(),tot=G.reduce((a,g)=>a+g.val,0),newM=G.filter(g=>g.best).length;
+  root.innerHTML=`<div class="sh-t">Catalogue products</div><div class="sh-s">Machines in stock that the catalogue does not have yet — biggest first.</div>
+   <div class="row" style="gap:6px;margin:10px 0"><button class="btn soft" data-pmtab="uncat" style="padding:6px 11px;font-size:13px">Needs a category</button><button class="btn soft" data-pmtab="all" style="padding:6px 11px;font-size:13px">All</button><button class="btn" data-pmtab="todo" style="padding:6px 11px;font-size:13px">To add (${G.length})</button></div>
+   <div class="row" style="gap:8px;margin-bottom:10px"><div class="card" style="flex:1;margin:0;text-align:center;padding:9px"><b style="font-size:20px">${G.length}</b><div class="muted" style="font-size:12px">products to add</div></div>${canCost()?`<div class="card" style="flex:1;margin:0;text-align:center;padding:9px"><b style="font-size:20px">${tot?money(tot):'—'}</b><div class="muted" style="font-size:12px">stock not quotable</div></div>`:''}</div>
+   ${newM?`<div class="card" style="background:#f2fbf5;border-color:#bfe5cd;font-size:13px;padding:9px 12px">🔁 The catalogue now has a likely match for <b>${newM}</b> of these — tap “Compare”.</div>`:''}
+   ${G.map(g=>{const i=g.items[0],ids=g.items.map(x=>x.id).join(',');const ph=(i.photos||[]).find(okUrl);
+     return `<div class="card" style="padding:10px 12px"><div class="row" style="gap:10px">${ph?`<div class="th" style="${cssUrl(ph,200)};width:54px;height:44px;border-radius:8px;flex:none"></div>`:''}<div style="flex:1;min-width:0"><b>${esc(g.name)}</b><div class="muted" style="font-size:12px">${g.qty} nos · ${[...g.locs].map(esc).join(', ')}${canCost()&&g.val?' · '+money(g.val):''}</div></div><span style="font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;background:${g.pri==='HIGH'?'#fdecec':g.pri==='MED'?'#fff4dc':'#eef0f4'};color:${g.pri==='HIGH'?'#c0352b':g.pri==='MED'?'#9a6200':'#556'}">${g.pri}</span></div>
+      ${g.best?`<div style="font-size:12.5px;margin-top:6px">Possible match now: <b>${esc(g.best.e.name)}</b> <span class="muted">${g.best.pct}%</span></div>`:''}
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${g.best?`<button class="btn" data-cmp="${esc(i.id+'||'+g.best.e.key)}" style="padding:6px 10px;font-size:12.5px">⇄ Compare</button>`:''}<button class="btn soft" data-cfnew="${esc(ids)}" style="padding:6px 10px;font-size:12.5px">＋ Add from stock</button><button class="btn ghost" data-cfsearch="${esc(i.id)}" style="padding:6px 10px;font-size:12.5px">🔍 Search</button><button class="btn ghost" data-cftodoback="${esc(ids)}" style="padding:6px 10px;font-size:12.5px">↩ Back to Confirm</button></div></div>`}).join('')||'<div class="empty">Nothing waiting — every machine is in the catalogue.</div>'}
+   <button class="btn soft block" style="margin-top:8px" onclick="closeSheet()">Close</button>`};
+/* the Add-from-stock / Search buttons in this list act on all machines of the group */
+document.addEventListener('click',e=>{const b=e.target.closest('#pmRoot [data-cfnew], #pmRoot [data-cfsearch]');if(!b)return;e.stopImmediatePropagation();
+  if(b.dataset.cfnew)openNewProduct(b.dataset.cfnew.split(','));else openCatPicker([b.dataset.cfsearch])},true);
 </script>
 </body>
 

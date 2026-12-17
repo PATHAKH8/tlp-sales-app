@@ -49,7 +49,7 @@ const PUR_COLS = ['invoiceId','date','supplier','invoiceNo','group','desc','hsn'
 const ITEM_COLS = ['id','name','category','type','size','group','brand','model','serial','condition','specsJson','specsText',
   'locationId','locationName','qty','status','reservedFor','notes','photos','addedBy','updatedBy','createdAt','updatedAt','soldAt',
   // the tie to the Quote Maker catalog. catalogKey is "category|name" in lower case, the same key the price list uses.
-  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory','videos','voice'];
+  'catalogKey','catalogName','matchStatus','matchedBy','matchedAt','subcategory','videos','voice','matchKind','matchNote'];
 const LOC_COLS = ['id','name','kind','city','createdAt'];
 const LOG_COLS = ['at','by','action','itemId','itemName','qty','from','to','note','fromName','toName'];
 const CATS = ["Machine Tools","CNC","Sheet Metal","Construction","Material Handling","Wood & uPVC","Recycling","Special Purpose","Spares & Tools","Other"];
@@ -232,7 +232,8 @@ function handle_(p, isPost) {
         case 'sell': res = sell_(p.id, +p.qty || 1, p.note || '', by); break;
         case 'reserve': res = reserve_(p.id, !!p.on, p.name || '', by); break;
         case 'deleteItem': if (!admin) throw new Error('Admins only'); res = deleteItem_(p.id, by); break;
-        case 'matchItem': res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by, me); break;
+        case 'matchItem': res = matchItem_(p.id, p.catalogKey || '', p.catalogName || '', by, me, p.kind, p.note); break;
+        case 'catTodo': res = catTodo_(p.ids || [], !!p.undo, p.note || '', by, me); break;
         case 'unmatchItem': res = matchItem_(p.id, '', '', by, me); break;
         case 'saveVariant': if (!canConfirmAny_(me)) throw new Error('Only an admin or a branch in-charge adds a variant'); res = saveVariant_(p.variant || {}, by); break;
         case 'vidDone': res = vidDone_(p, by); break;
@@ -249,7 +250,7 @@ function handle_(p, isPost) {
         case 'catMedia': if (!admin) throw new Error('Admins only'); res = catMedia_(p.items || []); break;
         case 'aiCompare': res = aiCompare_(String(p.itemId || ''), String(p.key || '').toLowerCase(), me); break;
         case 'decideProduct': res = decideProduct_(String(p.id || ''), !!p.ok, p.patch || null, by, me); break;
-        case 'bulkMatch': res = (p.ids || []).slice(0, 200).map(id => matchItem_(String(id), p.catalogKey || '', p.catalogName || '', by, me)).length; break;
+        case 'bulkMatch': res = (p.ids || []).slice(0, 200).map(id => matchItem_(String(id), p.catalogKey || '', p.catalogName || '', by, me, p.kind, p.note)).length; break;
         case 'saveLocation': if (!admin) throw new Error('Admins only'); res = saveLoc_(p.loc || {}); break;
         case 'deleteLocation': if (!admin) throw new Error('Admins only'); res = deleteLoc_(p.id); break;
         case 'addPhotos': res = addPhotos_(p.id, p.photos || [], by); break;
@@ -307,7 +308,7 @@ function perms_(email, role, location) {
   PERMS.forEach(k => o[k] = v && v[k] !== undefined ? !!v[k] : (k === 'confirm' ? !!location : true));
   return o;
 }
-const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm', vidDone: 'add', addVideo: 'add', removeVideo: 'edit', voiceNote: 'add', removeVoice: 'edit' };
+const NEED = { countStart: 'count', countAdd: 'count', fillSpecs: 'edit', addItem: 'add', addPhotos: 'add', updateItem: 'edit', reserve: 'edit', move: 'move', sell: 'sell', saveSale: 'sell', savePurchase: 'buy', linkBillLine: 'buy', matchItem: 'confirm', unmatchItem: 'confirm', bulkMatch: 'confirm', catTodo: 'confirm', saveProduct: 'add', decideProduct: 'confirm', saveCat: 'add', editProduct: 'confirm', saveVariant: 'confirm', mergeItems: 'confirm', vidDone: 'add', addVideo: 'add', removeVideo: 'edit', voiceNote: 'add', removeVoice: 'edit' };
 const NEED_TXT = { add: 'add stock', edit: 'change stock details', move: 'move stock', sell: 'sell or record sales bills', buy: 'record purchase bills', confirm: 'confirm machines', count: 'do stock counts' };
 function vis_(email, admin, cost) {
   if (admin) return { b: ['*'], s: ['*'] };
@@ -339,7 +340,7 @@ function toItem_(r) {
     createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, soldAt: +r.soldAt || 0,
     catalogKey: String(r.catalogKey || ''), catalogName: String(r.catalogName || ''),
     matchStatus: String(r.matchStatus || '') || (r.catalogKey ? 'ok' : 'check'),
-    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || ''), videos: vids_(r.videos), voice: vids_(r.voice) };
+    matchedBy: String(r.matchedBy || ''), matchedAt: +r.matchedAt || 0, subcategory: String(r.subcategory || ''), videos: vids_(r.videos), voice: vids_(r.voice), matchKind: String(r.matchKind || ''), matchNote: String(r.matchNote || '') };
 }
 function locs_() { return rows_(SH_LOC, LOC_COLS).map(r => ({ id: String(r.id), name: r.name, kind: r.kind || 'showroom', city: r.city })); }
 function locName_(id) { const l = locs_().find(x => x.id === id); return l ? l.name : ''; }
@@ -499,6 +500,7 @@ function keys_(location) {
     const K = out[k] = out[k] || { total: 0, free: 0, byLocation: {} };
     K.total += i.qty; if (i.status === 'In stock') K.free += i.qty;
     const nm = ln(i.locationId); K.byLocation[nm] = (K.byLocation[nm] || 0) + i.qty;
+    if (i.matchKind === 'close') (K.close = K.close || []).push({ qty: i.qty, note: i.matchNote || 'small difference', at: nm });
   });
   return { keys: out, ver: P.getProperty('VER') || '0' };
 }
@@ -538,18 +540,35 @@ function canConfirm_(me, item) {
   return !!(item && (me.allBranches || (me.location && String(item.locationId || '') === String(me.location))));
 }
 
-function matchItem_(id, catalogKey, catalogName, by, me) {
+/* kind: 'exact' (this very machine) or 'close' (same machine, small difference — the note says what differs) */
+function matchItem_(id, catalogKey, catalogName, by, me, kind, note) {
   const r = findItem_(id), it = toItem_(r);
   if (!canConfirm_(me, it)) throw new Error('You can confirm only the machines at your own branch.');
   it.catalogKey = String(catalogKey || '').trim().toLowerCase();
   it.catalogName = String(catalogName || '');
   it.matchStatus = it.catalogKey ? 'ok' : 'check';
+  it.matchKind = it.catalogKey ? (kind === 'close' ? 'close' : 'exact') : '';
+  it.matchNote = it.catalogKey && kind === 'close' ? String(note || '').trim().slice(0, 200) : '';
   it.matchedBy = by; it.matchedAt = it.catalogKey ? Date.now() : '';
   it.updatedAt = Date.now(); it.updatedBy = by;
   writeItem_(r._row, it);
-  log_({ by: by, action: it.catalogKey ? 'match' : 'unmatch', itemId: it.id, itemName: it.name, qty: it.qty, note: it.catalogName });
+  log_({ by: by, action: it.catalogKey ? 'match' : 'unmatch', itemId: it.id, itemName: it.name, qty: it.qty, note: it.catalogName + (it.matchKind === 'close' ? ' ≈ ' + (it.matchNote || 'small difference') : '') });
   bump_();
   return { catalogKey: it.catalogKey, matchStatus: it.matchStatus };
+}
+/* Not in the catalogue yet: park it on the catalogue to-do list (or bring it back to the Confirm screen) */
+function catTodo_(ids, undo, note, by, me) {
+  let n = 0;
+  ids.slice(0, 200).forEach(id => {
+    const r = findItem_(String(id)), it = toItem_(r);
+    if (!canConfirm_(me, it) || it.catalogKey) return;
+    it.matchStatus = undo ? 'check' : 'todo'; it.matchKind = ''; it.matchNote = undo ? '' : String(note || '').slice(0, 200);
+    it.matchedBy = by; it.matchedAt = Date.now(); it.updatedAt = Date.now(); it.updatedBy = by;
+    writeItem_(r._row, it); n++;
+    log_({ by: by, action: 'edit', itemId: it.id, itemName: it.name, qty: it.qty, note: undo ? 'Back to Confirm' : 'Not in catalogue yet — on the catalogue to-do list' });
+  });
+  if (n) bump_();
+  return { n: n };
 }
 
 // A variant is the same family with one deciding spec different. It is written to the Quote Maker

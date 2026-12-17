@@ -9171,7 +9171,8 @@ function tlpStockBadge(p, small) {
 function tlpStockWhere(p) {
     if (!tlpStockMap) return ''; const s = tlpStockOf(p); if (!s.total) return '';
     const w = Object.keys(s.byLocation || {}).map(k => tlpE(k.replace(/ (main )?(showroom|warehouse)$/i, '')) + ' ' + s.byLocation[k]).join(' · ');
-    return `<p class="mt-2 text-[11.5px] font-bold text-emerald-700">📍 ${w}${s.total > s.free ? ` <span class="text-slate-400 font-semibold">(${s.total - s.free} reserved / on the way)</span>` : ''}</p>`;
+    const close = (s.close || []).map(c => `≈ ${c.qty} at ${tlpE(String(c.at || '').replace(/ (main )?(showroom|warehouse)$/i, ''))}: ${tlpE(c.note)}`).join(' · ');   // same machine with a small difference — say what differs
+    return `<p class="mt-2 text-[11.5px] font-bold text-emerald-700">📍 ${w}${s.total > s.free ? ` <span class="text-slate-400 font-semibold">(${s.total - s.free} reserved / on the way)</span>` : ''}</p>${close ? `<p class="mt-1 text-[11px] font-semibold text-amber-700">${close}</p>` : ''}`;
 }
 function tlpToggleStockOnly() {
     tlpStockOnly = !tlpStockOnly; const b = document.getElementById('stk-only-btn');
