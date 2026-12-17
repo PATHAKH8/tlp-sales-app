@@ -9350,6 +9350,20 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div id="qp-prod-results" class="hidden" style="margin-top:6px;max-height:280px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px"></div>
                     <p class="qp-hint" id="qp-prod-hint">Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.</p>
                 </div>
+      <div id="tlx-panel" class="hidden" style="margin-top:9px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff">
+        <div style="background:#0f2a4a;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:9px">
+          <b style="font-size:12.5px;font-weight:800;letter-spacing:.2px">WHAT TO PRINT FOR THIS MACHINE</b>
+          <span style="margin-left:auto;font-size:10.5px;opacity:.75;font-weight:600">tick what the client should see</span>
+          <button type="button" onclick="tlxClose()" aria-label="Close" style="font-size:16px;line-height:1;opacity:.8;background:none;color:#fff">&times;</button>
+        </div>
+        <div id="tlx-body" style="max-height:52vh;overflow:auto"></div>
+        <div style="display:flex;gap:8px;padding:10px 12px;background:#f8fafc;align-items:center;flex-wrap:wrap">
+          <span id="tlx-count" style="font-size:11.5px;color:#475569;font-weight:600"></span>
+          <button type="button" id="tlx-save-cat" onclick="tlxSave('category')" class="bg-white border border-slate-300 text-slate-800" style="margin-left:auto;font-size:11.5px;font-weight:700;padding:7px 11px;border-radius:9px">Save accessories to this category</button>
+          <button type="button" id="tlx-save-machine" onclick="tlxSave('machine')" class="bg-white border border-slate-300 text-slate-800" style="font-size:11.5px;font-weight:700;padding:7px 11px;border-radius:9px">Save to this machine</button>
+          <button type="button" onclick="tlxApply()" style="background:#2563eb;color:#fff;font-size:12px;font-weight:800;padding:8px 14px;border-radius:9px">Put on the quotation</button>
+        </div>
+      </div>
                 <div class="qp-box">
                     <p class="qp-l" style="font-weight:800;color:#0f172a">Main product (from the catalog, or type it yourself)</p>
                     <div class="qp-grid">
@@ -9403,6 +9417,39 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                         </select></div>
                     <div><label class="qp-l" for="qp-gst-rate">GST rate % (18 for most machines)</label><input id="qp-gst-rate" class="qp-in" type="number" value="18" min="0" step="0.01" oninput="qpUpdateTotals()"></div>
                 </div>
+                <div class="qp-grid">
+                    <div><label class="qp-l" for="qp-currency">Currency</label>
+                        <select id="qp-currency" class="qp-in" onchange="qpUpdateTotals(); if (window.qpLiveOn) qpLivePreview();">
+                            <option value="INR" selected>Indian Rupees (Rs.)</option>
+                            <option value="USD">US Dollars (USD)</option>
+                            <option value="EUR">Euro (EUR)</option>
+                            <option value="GBP">Pounds Sterling (GBP)</option>
+                            <option value="AED">UAE Dirhams (AED)</option>
+                        </select></div>
+                    <div><label class="qp-l" for="qp-incoterm">Delivery term (Incoterms 2020) &mdash; leave blank for a home quotation</label>
+                        <select id="qp-incoterm" class="qp-in" onchange="if (window.qpLiveOn) qpLivePreview();">
+                            <option value="" selected>&mdash; not an export quotation &mdash;</option>
+                            <option value="EXW">EXW &mdash; Ex Works</option>
+                            <option value="FCA">FCA &mdash; Free Carrier</option>
+                            <option value="FAS">FAS &mdash; Free Alongside Ship</option>
+                            <option value="FOB">FOB &mdash; Free On Board</option>
+                            <option value="CFR">CFR &mdash; Cost and Freight</option>
+                            <option value="CIF">CIF &mdash; Cost, Insurance and Freight</option>
+                            <option value="CPT">CPT &mdash; Carriage Paid To</option>
+                            <option value="CIP">CIP &mdash; Carriage and Insurance Paid To</option>
+                            <option value="DAP">DAP &mdash; Delivered At Place</option>
+                            <option value="DPU">DPU &mdash; Delivered At Place Unloaded</option>
+                            <option value="DDP">DDP &mdash; Delivered Duty Paid</option>
+                        </select></div>
+                </div>
+                <div class="qp-grid">
+                    <div><label class="qp-l" for="qp-incoterm-place">Named place or port for the delivery term</label><input id="qp-incoterm-place" class="qp-in" placeholder="Jebel Ali" oninput="if (window.qpLiveOn) qpLivePreview();"></div>
+                    <div><label class="qp-l" for="qp-port-load">Port of loading</label><input id="qp-port-load" class="qp-in" placeholder="Kolkata (Haldia), India" oninput="if (window.qpLiveOn) qpLivePreview();"></div>
+                </div>
+                <div class="qp-grid">
+                    <div><label class="qp-l" for="qp-port-discharge">Port of discharge</label><input id="qp-port-discharge" class="qp-in" placeholder="Jebel Ali, UAE" oninput="if (window.qpLiveOn) qpLivePreview();"></div>
+                    <div><label class="qp-l" for="qp-country">Country of final destination</label><input id="qp-country" class="qp-in" placeholder="United Arab Emirates" oninput="if (window.qpLiveOn) qpLivePreview();"></div>
+                </div>
                 <div id="qp-totals" class="qp-box" style="margin-top:10px;font-size:12px"></div>
             </div>
 
@@ -9423,6 +9470,7 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div><label class="qp-l" for="qp-note">Highlight note</label><input id="qp-note" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-components">Components &amp; brands: component | make</label><textarea id="qp-components" class="qp-in" placeholder="Hydraulic pump | Bosch Rexroth"></textarea></div>
                     <div><label class="qp-l" for="qp-supply">Standard supply, one per line</label><textarea id="qp-supply" class="qp-in"></textarea></div>
+                    <div><label class="qp-l" for="qp-options">Optional extras at extra cost: item | rate, one per line (printed with rates, NOT added to this quotation's total)</label><textarea id="qp-options" class="qp-in" placeholder="4-jaw independent chuck | 38000"></textarea></div>
                     <div><label class="qp-l" for="qp-site">Site requirements (customer scope), one per line</label><textarea id="qp-site" class="qp-in"></textarea></div>
                 </div>
             </details>
@@ -9478,8 +9526,21 @@ function qpSellerFor(id) {
         coverCity: c.cover_city || c.city || 'Howrah', prefix: c.quote_prefix || 'TLPG/QT/', jurisdiction: c.jurisdiction || ''
     };
 }
+// Terms carry {PRICE} and {CUR}. An older saved set still says "Rs. {PRICE}", so on
+// an export quotation that is put right here rather than going out to a client.
+function qpTermText(t, v) {
+    var s = String(t || '');
+    var c = qpCur();
+    if (!c.indian) {
+        s = s.replace(/Rs\.\s*\{PRICE\}/g, '{CUR} {PRICE}');
+        if (v && v.taxes && v.taxes.length && /Nil|zero-rated/i.test(String(v.taxes[0][0]))) {
+            s = s.replace(/,?\s*plus GST as shown( above)?\./gi, '. Export supply, zero-rated: no Indian GST is charged.');
+        }
+    }
+    return s.replace(/\{PRICE\}/g, qpMoney(v.taxable)).replace(/\{CUR\}/g, c.indian ? 'Rs.' : c.code);
+}
 const QP_DEFAULT_TERMS = [
-    'Price | Rs. {PRICE}/- as per specification, plus GST as shown above.',
+    'Price | {CUR} {PRICE}/- as per specification, plus GST as shown above.',
     'Delivery | As instructed by the customer. Onward freight, transit insurance and unloading are in the customer scope.',
     'Payment | As mutually agreed at order confirmation.',
     'Delivery period | To be confirmed at order, subject to stock.',
@@ -9495,19 +9556,39 @@ const qpLuma = h => { h = h.replace('#', ''); const c = [0, 2, 4].map(i => parse
 const qpHex = h => { h = h.replace('#', ''); return PDFLib.rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255); };
 // Standard PDF fonts cannot draw ₹ or non-Latin characters, so they are replaced.
 const qpClean = s => String(s ?? '').replace(/₹/g, 'Rs. ').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF–—‘’“”•]/g, '');
+// --- Currency -------------------------------------------------------------
+// Export quotations are priced in the buyer's currency. Only the figures change;
+// nothing is converted, because the rate on the day is the seller's decision.
+const QP_CURRENCIES = {
+    INR: { code: 'INR', label: 'Rs. ', words: 'Rupees', sub: 'Paise', indian: true },
+    USD: { code: 'USD', label: 'USD ', words: 'US Dollars', sub: 'Cents' },
+    EUR: { code: 'EUR', label: 'EUR ', words: 'Euro', sub: 'Cents' },
+    GBP: { code: 'GBP', label: 'GBP ', words: 'Pounds Sterling', sub: 'Pence' },
+    AED: { code: 'AED', label: 'AED ', words: 'UAE Dirhams', sub: 'Fils' }
+};
+const qpCur = () => QP_CURRENCIES[(qpEl('qp-currency') || {}).value || 'INR'] || QP_CURRENCIES.INR;
+const qpCurLabel = () => qpCur().label;
+// column headings: rupee quotations keep saying Rs., as they always have
+const qpCurCol = () => qpCur().indian ? 'Rs.' : qpCur().code;
+
 const qpMoney = n => {
     const v = Math.round((Number(n) || 0) * 100) / 100;
-    const [i, d] = v.toFixed(2).split('.');
-    const last = i.slice(-3), rest = i.slice(0, -3);
-    const head = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '';
-    return head + last + '.' + d;
+    const [i, d] = Math.abs(v).toFixed(2).split('.');
+    let head;
+    if (qpCur().indian) {
+        const last = i.slice(-3), rest = i.slice(0, -3);
+        head = (rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + last;
+    } else {
+        head = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    return (v < 0 ? '-' : '') + head + '.' + d;
 };
 const qpWords = n => {
     const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
     const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
     const two = x => x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? ' ' + ones[x % 10] : '');
     const three = x => { const h = Math.floor(x / 100), r = x % 100; return (h ? ones[h] + ' Hundred' + (r ? ' ' : '') : '') + (r ? two(r) : ''); };
-    const conv = x => {
+    const indian = x => {
         if (x === 0) return 'Zero';
         const parts = [];
         const cr = Math.floor(x / 1e7), la = Math.floor((x % 1e7) / 1e5), th = Math.floor((x % 1e5) / 1e3), rest = x % 1000;
@@ -9517,13 +9598,58 @@ const qpWords = n => {
         if (rest) parts.push(three(rest));
         return parts.join(' ');
     };
+    // millions and billions for everyone else, so an export quotation reads right
+    const western = x => {
+        if (x === 0) return 'Zero';
+        const parts = [], units = [[1e9, 'Billion'], [1e6, 'Million'], [1e3, 'Thousand']];
+        units.forEach(([size, name]) => {
+            const q = Math.floor(x / size);
+            if (q) { parts.push(three(q) + ' ' + name); x -= q * size; }
+        });
+        if (x) parts.push(three(x));
+        return parts.join(' ');
+    };
+    const c = qpCur();
     const v = Math.round((Number(n) || 0) * 100);
-    const rupees = Math.floor(v / 100), paise = v % 100;
-    return 'Rupees ' + conv(rupees) + (paise ? ' and ' + two(paise) + ' Paise' : '') + ' Only';
+    const whole = Math.floor(v / 100), frac = v % 100;
+    return c.words + ' ' + (c.indian ? indian(whole) : western(whole))
+        + (frac ? ' and ' + two(frac) + ' ' + c.sub : '') + ' Only';
 };
+
+// --- Incoterms ------------------------------------------------------------
+const QP_INCOTERMS = {
+    EXW: 'Ex Works - buyer collects from our works and bears all costs and risk from there.',
+    FCA: 'Free Carrier - we hand the goods, cleared for export, to the carrier the buyer names.',
+    FAS: 'Free Alongside Ship - we deliver alongside the vessel at the port of loading.',
+    FOB: 'Free On Board - we deliver on board the vessel at the port of loading; risk passes there.',
+    CFR: 'Cost and Freight - we pay carriage to the port of discharge; risk passes on loading.',
+    CIF: 'Cost, Insurance and Freight - we pay carriage and insurance to the port of discharge; risk passes on loading.',
+    CPT: 'Carriage Paid To - we pay carriage to the named place; risk passes to the first carrier.',
+    CIP: 'Carriage and Insurance Paid To - we pay carriage and insurance to the named place.',
+    DAP: 'Delivered At Place - we deliver at the named place, ready for unloading; import duties are the buyer\u2019s.',
+    DPU: 'Delivered At Place Unloaded - we deliver and unload at the named place.',
+    DDP: 'Delivered Duty Paid - we deliver at the named place with import duties and clearance paid.'
+};
+function qpExportTerms(v) {
+    if (!v.incoterm) return [];
+    const rows = [];
+    const place = v.incotermPlace ? ' ' + v.incotermPlace : '';
+    rows.push(['Delivery term', v.incoterm + place + ' (Incoterms\u00ae 2020)']);
+    if (QP_INCOTERMS[v.incoterm]) rows.push(['What that covers', QP_INCOTERMS[v.incoterm]]);
+    if (v.portLoad) rows.push(['Port of loading', v.portLoad]);
+    if (v.portDischarge) rows.push(['Port of discharge', v.portDischarge]);
+    if (v.country) rows.push(['Country of final destination', v.country]);
+    rows.push(['Currency', qpCur().code + ' - all figures in this quotation are in ' + qpCur().code + '.']);
+    return rows;
+}
+
 const qpToday = d => (d || new Date()).toLocaleDateString('en-CA');
 const qpDMY = iso => { const [y, m, d] = (iso || '').split('-'); return y && m && d ? `${d}/${m}/${y}` : '—'; };
 const qpLines = id => (qpEl(id)?.value || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => s.split('|').map(x => x.trim()));
+const qpOptRows = list => list.map(o => {
+    const n = parseFloat(String(o[1] === undefined ? '' : o[1]).replace(/[^0-9.]/g, ''));
+    return [String(o[0] || ''), n > 0 ? qpCurLabel() + qpMoney(n) : 'On request'];
+});
 const qpBase = (iso, prefix) => {
     const d = new Date(iso + 'T00:00:00');
     const y = d.getFullYear(), m = d.getMonth() + 1;
@@ -9589,7 +9715,9 @@ function qpRead() {
         madeBy: { name: (qpEl('qp-madeby') && qpEl('qp-madeby').selectedOptions[0] ? qpEl('qp-madeby').selectedOptions[0].dataset.name || '' : ''), phone: g('qp-madeby-phone'), email: g('qp-madeby-email') },
         phone: g('qp-phone'), email: g('qp-email'), addressRaw: g('qp-address'), annex: !!(qpEl('qp-annex') && qpEl('qp-annex').checked),
         highlights: qpLines('qp-highlights'),
-        specs: qpLines('qp-specs'), features: qpLines('qp-features'), note: g('qp-note'),
+        specs: qpLines('qp-specs'), features: qpLines('qp-features'), options: qpLines('qp-options'), note: g('qp-note'),
+        currency: qpCur().code, incoterm: g('qp-incoterm'), incotermPlace: g('qp-incoterm-place'),
+        portLoad: g('qp-port-load'), portDischarge: g('qp-port-discharge'), country: g('qp-country'),
         components: qpLines('qp-components'),
         supply: g('qp-supply').split('\n').map(s => s.trim()).filter(Boolean),
         site: g('qp-site').split('\n').map(s => s.trim()).filter(Boolean),
@@ -9969,7 +10097,7 @@ async function generateQuotePdf() {
         const mb = v.madeBy || {}, madeByLine = (mb.name || mb.phone || mb.email) ? '\nContact: ' + [mb.name, mb.phone, mb.email].filter(Boolean).join(' · ') : '';
         const signed = n => (n < 0 ? '- ' : '') + qpMoney(Math.abs(n));
         const totalRows = () => v.totalLines.map(([l, a]) => ({ kind: 'sub', cells: [{ t: '' }, { t: l, span: 4, a: 'r' }, { t: signed(a), a: 'r' }] }))
-            .concat([{ kind: 'total', cells: [{ t: '' }, { t: 'GRAND TOTAL', span: 4, a: 'r' }, { t: 'Rs. ' + qpMoney(v.grand), a: 'r' }] }]);
+            .concat([{ kind: 'total', cells: [{ t: '' }, { t: 'GRAND TOTAL', span: 4, a: 'r' }, { t: qpCurLabel() + qpMoney(v.grand), a: 'r' }] }]);
         // Helpers shared by both layouts
         const linkTo = (x0, t0, x1, t1, url) => page.node.addAnnot(out.context.register(out.context.obj({
             Type: 'Annot', Subtype: 'Link', Rect: [x0, H - t1, x1, H - t0], Border: [0, 0, 0],
@@ -10054,11 +10182,11 @@ async function generateQuotePdf() {
                 { t: qpMoney(it.rate), a: 'r' }, { t: qpMoney(it.q * it.rate), a: 'r' }
             ] }));
             totalRows().forEach(r => rows.push(r));
-            table([28, 200, 50, 55, 75, 77], [{ t: 'Sr.', a: 'c' }, 'Description', { t: 'HSN', a: 'c' }, { t: 'Qty', a: 'c' }, { t: 'Rate (Rs.)', a: 'r' }, { t: 'Amount (Rs.)', a: 'r' }], rows);
+            table([28, 200, 50, 55, 75, 77], [{ t: 'Sr.', a: 'c' }, 'Description', { t: 'HSN', a: 'c' }, { t: 'Qty', a: 'c' }, { t: 'Rate (' + qpCurCol() + ')', a: 'r' }, { t: 'Amount (' + qpCurCol() + ')', a: 'r' }], rows);
             para('Amount in words: ' + qpWords(v.grand), 7.8, { gap: 2 });
 
             // ---- Page B: Videos & documents, description, specifications ----
-            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note || v.payback.length || v.answers.length;
+            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note || v.payback.length || v.answers.length || v.options.length || v.incoterm;
             if (hasDetails) startPage('Technical', (v.specs.length || v.features.length) ? 'Specifications' : 'Machine Details', 'Videos, documents, description and key parameters of the offered machine');
             if (v.links.length) { section('Videos & Documents (tap to open)'); linkGrid(v.links); }
             if (v.desc) { section('Product Description'); describe(v.desc); }
@@ -10107,13 +10235,15 @@ async function generateQuotePdf() {
                 section('Components & Brands');
                 table([118, 124.5, 118, 124.5], [{ t: 'Component' }, { t: 'Make' }, { t: 'Component' }, { t: 'Make' }], pairRows(v.components), true);
             }
+            if (v.incoterm) { section('Export \u0026 Delivery Terms'); bullets(qpExportTerms(v).map(function (r) { return r[0] + ': ' + r[1]; })); }
             if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
+            if (v.options.length) { section('Optional Extras at Extra Cost'); para('Available on request. These rates are over and above the price quoted above, and are not included in the total.', 7.6, { color: C.grey, gap: 6 }); table([150, 92.5, 150, 92.5], [{ t: 'Item' }, { t: 'Rate' }, { t: 'Item' }, { t: 'Rate' }], pairRows(qpOptRows(v.options)), true); }
             if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
             if (v.terms.length) {
                 section('Commercial Terms & Conditions');
                 table([96, 389], null, v.terms.map(([l, t]) => ({ cells: [
                     { t: l, bold: true, color: C.navy },
-                    { t: (t || '').replace(/\{PRICE\}/g, qpMoney(v.taxable)) }
+                    { t: qpTermText(t, v) }
                 ] })));
             }
             section('Bank Details');
@@ -10156,7 +10286,7 @@ async function generateQuotePdf() {
             const cols = [22, 255, 42, 40, 60, 66], cx = [QP_L]; cols.forEach((w, i) => cx.push(cx[i] + w));
             const head = () => {
                 R(QP_L, y, QP_R, y + 16, C.navy);
-                [['Sr.', 'c'], ['Product', 'l'], ['HSN', 'c'], ['Qty', 'c'], ['Rate (Rs.)', 'r'], ['Amount (Rs.)', 'r']].forEach(([t, a], i) => {
+                [['Sr.', 'c'], ['Product', 'l'], ['HSN', 'c'], ['Qty', 'c'], ['Rate (' + qpCurCol() + ')', 'r'], ['Amount (' + qpCurCol() + ')', 'r']].forEach(([t, a], i) => {
                     const w = W(t, 7.2, true), x = a === 'r' ? cx[i + 1] - 5 - w : a === 'c' ? cx[i] + (cols[i] - w) / 2 : cx[i] + 5;
                     T(t, x, y + 11, 7.2, { bold: true, color: C.white });
                 });
@@ -10191,7 +10321,7 @@ async function generateQuotePdf() {
             table(cols, null, tot);
             ensure(14); T(fitText('Amount in words: ' + qpWords(v.grand), 7.4, QP_R - QP_L), QP_L, y + 6, 7.4, { bold: true, color: C.navy }); y += 14;
 
-            const terms = v.terms.map(([l, t]) => [l, (t || '').replace(/\{PRICE\}/g, qpMoney(v.taxable))]);
+            const terms = v.terms.map(([l, t]) => [l, qpTermText(t, v)]);
             if (terms.length) {
                 mini('Terms & conditions');
                 terms.forEach(([l, t]) => {
@@ -10217,7 +10347,7 @@ async function generateQuotePdf() {
             y += 36;
 
             // Details page(s): each product with its videos, documents and full description
-            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length) {
+            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length || v.options.length || v.incoterm) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 catalogItems.forEach(it => {
                     if (!v.annex || (!it.links.length && !it.fullDesc)) return;
@@ -10228,7 +10358,9 @@ async function generateQuotePdf() {
                 if (v.specs.length) { section('Technical Specifications'); table([118, 124.5, 118, 124.5], [{ t: 'Parameter' }, { t: 'Value' }, { t: 'Parameter' }, { t: 'Value' }], pairRows(v.specs), true); }
                 if (v.features.length) { section('Key Features'); bullets(v.features.map(f => f[0] + (f[1] ? ': ' + f[1] : ''))); }
                 if (v.components.length) { section('Components & Brands'); table([118, 124.5, 118, 124.5], [{ t: 'Component' }, { t: 'Make' }, { t: 'Component' }, { t: 'Make' }], pairRows(v.components), true); }
-                if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
+                if (v.incoterm) { section('Export \u0026 Delivery Terms'); bullets(qpExportTerms(v).map(function (r) { return r[0] + ': ' + r[1]; })); }
+            if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
+            if (v.options.length) { section('Optional Extras at Extra Cost'); para('Available on request. These rates are over and above the price quoted above, and are not included in the total.', 7.6, { color: C.grey, gap: 6 }); table([150, 92.5, 150, 92.5], [{ t: 'Item' }, { t: 'Rate' }, { t: 'Item' }, { t: 'Rate' }], pairRows(qpOptRows(v.options)), true); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
                 if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
                 if (v.answers.length) { section('Answers to the Questions Buyers Usually Ask'); bullets(v.answers); }
@@ -10253,7 +10385,7 @@ async function generateQuotePdf() {
             let pairs = v.specs.filter(s => s[0]).map(s => [s[0], s[1] || '']).concat(pd.pairs);
             let feats = pd.bullets.concat(v.features.map(f => f[0] + (f[1] ? ': ' + f[1] : '')));
             const intro = pd.intro.join(' ');
-            const terms = v.terms.map(([l, t]) => [l, (t || '').replace(/\{PRICE\}/g, qpMoney(v.taxable))]);
+            const terms = v.terms.map(([l, t]) => [l, qpTermText(t, v)]);
             const priceRows = v.items.map((it, i) => ({ cells: [
                 { t: String(i + 1), a: 'c' }, { t: it.desc, color: C.ink },
                 { t: it.hsn, a: 'c' }, { t: it.qtyText, a: 'c' },
@@ -10362,7 +10494,7 @@ async function generateQuotePdf() {
             }
 
             mini('Price schedule');
-            table(PW, [{ t: 'Sr.', a: 'c' }, 'Description', { t: 'HSN', a: 'c' }, { t: 'Qty', a: 'c' }, { t: 'Rate (Rs.)', a: 'r' }, { t: 'Amount (Rs.)', a: 'r' }], priceRows, false, cfg.tb);
+            table(PW, [{ t: 'Sr.', a: 'c' }, 'Description', { t: 'HSN', a: 'c' }, { t: 'Qty', a: 'c' }, { t: 'Rate (' + qpCurCol() + ')', a: 'r' }, { t: 'Amount (' + qpCurCol() + ')', a: 'r' }], priceRows, false, cfg.tb);
             T(fitText('Amount in words: ' + qpWords(v.grand), 7.4, QP_R - QP_L), QP_L, y + 6, 7.4, { bold: true, color: C.navy });
             y += 14;
 
@@ -10393,14 +10525,16 @@ async function generateQuotePdf() {
 
             // A second page is added only when asked for, or when something was typed for it
             const fullAnnex = v.annex || cut > 0;   // nothing is ever dropped silently: what did not fit is printed overleaf
-            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length) {
+            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length || v.options.length || v.incoterm) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 if (fullAnnex && v.desc) { section('Product Description'); describe(v.desc); }
                 if (fullAnnex && v.specs.length) { section('Technical Specifications'); table([118, 124.5, 118, 124.5], [{ t: 'Parameter' }, { t: 'Value' }, { t: 'Parameter' }, { t: 'Value' }], pairRows(v.specs), true); }
                 if (fullAnnex && v.features.length) { section('Key Features'); bullets(v.features.map(f => f[0] + (f[1] ? ': ' + f[1] : ''))); }
                 if (v.note) para('Highlight: ' + v.note, 7.6, { gap: 4 });
                 if (v.components.length) { section('Components & Brands'); table([118, 124.5, 118, 124.5], [{ t: 'Component' }, { t: 'Make' }, { t: 'Component' }, { t: 'Make' }], pairRows(v.components), true); }
-                if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
+                if (v.incoterm) { section('Export \u0026 Delivery Terms'); bullets(qpExportTerms(v).map(function (r) { return r[0] + ': ' + r[1]; })); }
+            if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
+            if (v.options.length) { section('Optional Extras at Extra Cost'); para('Available on request. These rates are over and above the price quoted above, and are not included in the total.', 7.6, { color: C.grey, gap: 6 }); table([150, 92.5, 150, 92.5], [{ t: 'Item' }, { t: 'Rate' }, { t: 'Item' }, { t: 'Rate' }], pairRows(qpOptRows(v.options)), true); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
                 if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
                 if (v.answers.length) { section('Answers to the Questions Buyers Usually Ask'); bullets(v.answers); }
@@ -10481,7 +10615,7 @@ function qpRenderCharges() {
 function qpUpdateTotals() {
     const box = qpEl('qp-totals'); if (!box) return;
     let v; try { v = qpRead(); } catch (e) { return; }
-    const row = (l, a, bold) => '<div style="display:flex;justify-content:space-between;gap:12px;' + (bold ? 'font-weight:800;color:#0f172a;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px' : 'color:#475569') + '"><span>' + qpEsc(l) + '</span><span>' + (a < 0 ? '- ' : '') + 'Rs. ' + qpMoney(Math.abs(a)) + '</span></div>';
+    const row = (l, a, bold) => '<div style="display:flex;justify-content:space-between;gap:12px;' + (bold ? 'font-weight:800;color:#0f172a;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px' : 'color:#475569') + '"><span>' + qpEsc(l) + '</span><span>' + (a < 0 ? '- ' : '') + qpCurLabel() + qpMoney(Math.abs(a)) + '</span></div>';
     box.innerHTML = v.totalLines.map(([l, a]) => row(l, a)).join('') + row('Grand total', v.grand, true);
 }
 function qpAddManual() {
@@ -13293,6 +13427,340 @@ function qpProdSearch(q) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// "What to print for this machine" - the tick panel.
+// The catalogue is thin: 758 of 847 machines carry three spec lines, two of
+// which are boilerplate. So the panel shows what IS there, lets a spec be typed
+// once and kept against the machine, and keeps an accessory list per category
+// so a lathe always offers chucks and a steady rest without retyping.
+// ---------------------------------------------------------------------------
+var TLX_CACHE = { machine: {}, category: {}, loadedAt: 0 };
+var tlxState = null;          // what is on screen right now
+var TLX_KEEP_MS = 10 * 60 * 1000;
+
+function tlxCat(p) { return String((p && (p.category || p.subcategory || p.subCategory)) || '').trim().toUpperCase(); }
+function tlxEsc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+}
+function tlxMoney(n) {
+    n = Math.round(Number(n) || 0);
+    if (!n) return '';
+    var s = String(Math.abs(n)), last = s.slice(-3), rest = s.slice(0, -3);
+    if (rest) last = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last;
+    return last;
+}
+function tlxParse(json, fallback) {
+    if (!json) return fallback;
+    try { var v = JSON.parse(json); return v && typeof v === 'object' ? v : fallback; }
+    catch (e) { return fallback; }
+}
+
+// --- reading what has been saved -------------------------------------------
+async function tlxLoad(force) {
+    if (!force && TLX_CACHE.loadedAt && (Date.now() - TLX_CACHE.loadedAt) < TLX_KEEP_MS) return TLX_CACHE;
+    try {
+        var r = await dataClient.from('machine_extras').select();
+        var rows = (r && r.data) || [];
+        var byMachine = {}, byCategory = {};
+        rows.forEach(function (row) {
+            if (!row || row.active === false) return;
+            var bucket = String(row.scope) === 'category' ? byCategory : byMachine;
+            bucket[String(row.key)] = {
+                id: row.id,
+                specs: tlxParse(row.specs_json, []),
+                accessories: tlxParse(row.accessories_json, [])
+            };
+        });
+        TLX_CACHE = { machine: byMachine, category: byCategory, loadedAt: Date.now() };
+    } catch (e) {
+        // the panel still works on what the catalogue itself carries
+        if (!TLX_CACHE.loadedAt) TLX_CACHE = { machine: {}, category: {}, loadedAt: 0, failed: true };
+    }
+    return TLX_CACHE;
+}
+
+// --- what the panel shows for one machine ----------------------------------
+function tlxBuild(p, saved, catSaved) {
+    var fromCatalog = qpProdSpecLines(p);
+    var specs = [], seen = {};
+    fromCatalog.specs.forEach(function (line) {
+        var bits = line.split('|');
+        var k = (bits[0] || '').trim(), v = bits.slice(1).join('|').trim();
+        if (!k) return;
+        seen[k.toLowerCase()] = 1;
+        specs.push({ k: k, v: v, on: true, src: 'catalog' });
+    });
+    fromCatalog.features.forEach(function (f) { specs.push({ k: '', v: f, on: true, src: 'feature' }); });
+    (saved.specs || []).forEach(function (row) {
+        var k = String(row[0] || '').trim(), v = String(row[1] || '').trim();
+        if (!k && !v) return;
+        if (k && seen[k.toLowerCase()]) {           // a typed value wins over the catalogue's
+            for (var i = 0; i < specs.length; i++) if (specs[i].k.toLowerCase() === k.toLowerCase()) { specs[i].v = v; specs[i].src = 'saved'; }
+            return;
+        }
+        specs.push({ k: k, v: v, on: true, src: 'saved' });
+    });
+
+    // accessories: the category list first, then anything saved on this machine
+    var acc = [], accSeen = {};
+    var push = function (a, where) {
+        var name = String((a && a.name) || '').trim();
+        if (!name || accSeen[name.toLowerCase()]) return;
+        accSeen[name.toLowerCase()] = 1;
+        var extra = String((a && a.kind) || '') === 'extra';
+        acc.push({ name: name, rate: Number(a && a.rate) || 0, kind: extra ? 'extra' : 'standard', on: !extra, src: where });
+    };
+    (catSaved.accessories || []).forEach(function (a) { push(a, 'category'); });
+    (saved.accessories || []).forEach(function (a) { push(a, 'machine'); });
+
+    var imgs = [];
+    try {
+        (getProductImageCandidates(p, 1200) || []).filter(Boolean).forEach(function (u, i) {
+            imgs.push({ label: 'Photograph ' + (i + 1), url: u, on: i < 3 });
+        });
+    } catch (e) {}
+    var links = [];
+    try {
+        (tlpMediaButtons(p) || []).forEach(function (m) {
+            if (String(m.label).indexOf('Full-size photo') === 0) return;
+            links.push({ label: m.label, url: m.url, on: true });
+        });
+    } catch (e) {}
+
+    return { product: p, cat: tlxCat(p), specs: specs, acc: acc, imgs: imgs, links: links };
+}
+
+// --- drawing it ------------------------------------------------------------
+function tlxHead(title, badge, on, total, gi) {
+    return '<div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f8fafc">'
+        + '<b style="font-size:11px;font-weight:800;color:#0f2a4a;text-transform:uppercase;letter-spacing:.5px">' + tlxEsc(title) + '</b>'
+        + (badge ? '<span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:#dbeafe;color:#1d4ed8">' + tlxEsc(badge) + '</span>' : '')
+        + '<span style="margin-left:auto;font-size:10px;color:#64748b;font-weight:700">' + on + ' of ' + total + '</span>'
+        + (total ? '<button type="button" onclick="tlxAll(' + gi + ',' + (on < total ? 1 : 0) + ')" style="font-size:10.5px;color:#2563eb;font-weight:700;background:none">'
+            + (on < total ? 'all' : 'none') + '</button>' : '')
+        + '</div>';
+}
+function tlxBox(on, g, i) {
+    return '<button type="button" onclick="tlxTick(' + g + ',' + i + ')" aria-pressed="' + (on ? 'true' : 'false') + '" '
+        + 'style="width:18px;height:18px;border-radius:5px;flex:none;border:2px solid ' + (on ? '#2563eb' : '#cbd5e1') + ';background:' + (on ? '#2563eb' : '#fff') + ';position:relative">'
+        + (on ? '<span style="position:absolute;left:4px;top:0;width:4px;height:9px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(43deg)"></span>' : '')
+        + '</button>';
+}
+function tlxRow(inner) {
+    return '<div style="display:flex;align-items:center;gap:9px;padding:7px 12px;border-top:1px solid #f1f5f9">' + inner + '</div>';
+}
+function tlxInput(val, g, i, field, ph, wide) {
+    return '<input value="' + tlxEsc(val) + '" placeholder="' + tlxEsc(ph || '') + '" oninput="tlxEdit(' + g + ',' + i + ',\'' + field + '\',this.value)" '
+        + 'style="font-size:12px;color:#0f172a;border:1px solid #e2e8f0;border-radius:6px;padding:4px 7px;background:#fff;'
+        + (wide ? 'flex:1;min-width:0' : 'width:176px;flex:none') + '">';
+}
+function tlxRender() {
+    var box = document.getElementById('tlx-body');
+    if (!box) return;
+    var st = tlxState;
+    if (!st) { box.innerHTML = '<p style="padding:12px;font-size:12px;color:#64748b">Pick a machine from the catalogue first, then its specifications and accessories show up here.</p>'; return; }
+    var h = '';
+
+    h += '<div style="padding:9px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569">'
+        + '<b style="color:#0f172a;font-size:13px">' + tlxEsc(st.product.name) + '</b>'
+        + (st.cat ? ' &nbsp;\u00b7&nbsp; ' + tlxEsc(st.cat) : '') + '</div>';
+
+    // specifications
+    var onN = st.specs.filter(function (x) { return x.on; }).length;
+    h += tlxHead('Specifications', 'from the catalogue', onN, st.specs.length, 0);
+    if (!st.specs.length) {
+        h += '<div style="padding:10px 12px;font-size:11.5px;color:#92400e;background:#fffbeb;border-top:1px solid #fde68a">'
+            + '<b>This machine has no specifications in the catalogue.</b> Type them below \u2014 they are kept against the machine for everyone.</div>';
+    }
+    st.specs.forEach(function (r, i) {
+        h += tlxRow(tlxBox(r.on, 0, i)
+            + (r.src === 'feature'
+                ? tlxInput(r.v, 0, i, 'v', 'key feature', true)
+                : tlxInput(r.k, 0, i, 'k', 'parameter') + tlxInput(r.v, 0, i, 'v', 'value', true)));
+    });
+    h += '<button type="button" onclick="tlxAdd(0)" style="display:block;padding:7px 12px;font-size:11.5px;color:#2563eb;font-weight:700;background:none">+ add a specification</button>';
+
+    // accessories
+    onN = st.acc.filter(function (x) { return x.on; }).length;
+    h += tlxHead('Standard supply & accessories', st.cat ? st.cat.toLowerCase() + ' list' : '', onN, st.acc.length, 1);
+    st.acc.forEach(function (r, i) {
+        h += tlxRow(tlxBox(r.on, 1, i) + tlxInput(r.name, 1, i, 'name', 'accessory', true)
+            + '<button type="button" onclick="tlxKind(' + i + ')" style="font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:5px;white-space:nowrap;'
+            + (r.kind === 'extra' ? 'background:#fef3c7;color:#92400e' : 'background:#dcfce7;color:#166534') + '">'
+            + (r.kind === 'extra' ? 'extra cost' : 'included') + '</button>'
+            + '<input value="' + (r.rate ? tlxMoney(r.rate) : '') + '" placeholder="rate" oninput="tlxEdit(1,' + i + ',\'rate\',this.value)" '
+            + 'style="width:84px;flex:none;font-size:12px;text-align:right;border:1px solid #e2e8f0;border-radius:6px;padding:4px 7px">');
+    });
+    h += '<button type="button" onclick="tlxAdd(1)" style="display:block;padding:7px 12px;font-size:11.5px;color:#2563eb;font-weight:700;background:none">+ add an accessory</button>';
+
+    // photographs and documents
+    onN = st.imgs.filter(function (x) { return x.on; }).length;
+    h += tlxHead('Photographs', '', onN, st.imgs.length, 2);
+    st.imgs.forEach(function (r, i) {
+        h += tlxRow(tlxBox(r.on, 2, i)
+            + '<img src="' + tlxEsc(r.url) + '" alt="" loading="lazy" style="width:30px;height:30px;border-radius:5px;object-fit:cover;background:#f1f5f9;flex:none">'
+            + '<span style="font-size:12px;color:#475569">' + tlxEsc(r.label) + '</span>');
+    });
+    onN = st.links.filter(function (x) { return x.on; }).length;
+    h += tlxHead('Videos & documents', '', onN, st.links.length, 3);
+    st.links.forEach(function (r, i) {
+        h += tlxRow(tlxBox(r.on, 3, i) + '<span style="font-size:12px;color:#475569">' + tlxEsc(r.label) + '</span>');
+    });
+
+    box.innerHTML = h;
+    var ft = document.getElementById('tlx-count');
+    if (ft) {
+        var n = st.specs.filter(function (x) { return x.on; }).length
+            + st.acc.filter(function (x) { return x.on; }).length
+            + st.imgs.filter(function (x) { return x.on; }).length
+            + st.links.filter(function (x) { return x.on; }).length;
+        ft.textContent = n + (n === 1 ? ' line' : ' lines') + ' will be printed';
+    }
+}
+function tlxGroup(g) { return g === 0 ? tlxState.specs : g === 1 ? tlxState.acc : g === 2 ? tlxState.imgs : tlxState.links; }
+function tlxTick(g, i) { var L = tlxGroup(g); if (L[i]) { L[i].on = !L[i].on; tlxRender(); } }
+function tlxAll(g, on) { tlxGroup(g).forEach(function (r) { r.on = !!on; }); tlxRender(); }
+function tlxKind(i) {
+    var r = tlxState.acc[i]; if (!r) return;
+    r.kind = r.kind === 'extra' ? 'standard' : 'extra';
+    r.on = r.kind !== 'extra';
+    if (r.src === 'category') r.src = 'machine';
+    tlxRender();
+}
+function tlxEdit(g, i, field, val) {
+    var r = tlxGroup(g)[i]; if (!r) return;
+    r[field] = field === 'rate' ? (parseFloat(String(val).replace(/[^0-9.]/g, '')) || 0) : val;
+    // a line you change is yours from now on, so it is kept against the machine
+    // instead of being left to the catalogue or the category list
+    if (g === 0 && r.src === 'catalog') r.src = 'saved';
+    if (g === 1 && r.src === 'category') r.src = 'machine';
+}
+function tlxAdd(g) {
+    if (!tlxState) return;
+    if (g === 0) tlxState.specs.push({ k: '', v: '', on: true, src: 'saved' });
+    else tlxState.acc.push({ name: '', rate: 0, kind: 'standard', on: true, src: 'machine' });
+    tlxRender();
+    var rows = document.querySelectorAll('#tlx-body input');
+    for (var i = rows.length - 1; i >= 0; i--) { if (!rows[i].value) { rows[i].focus(); break; } }
+}
+
+// --- opening it ------------------------------------------------------------
+async function tlxOpen(productId) {
+    var list = qpProdList(), p = null;
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(productId)) { p = list[i]; break; }
+    if (!p) return;
+    var panel = document.getElementById('tlx-panel');
+    if (panel) panel.classList.remove('hidden');
+    tlxState = null; tlxRender();
+    var store = await tlxLoad(false);
+    tlxState = tlxBuild(p, store.machine[String(p.id)] || {}, store.category[tlxCat(p)] || {});
+    tlxRender();
+    if (store.failed) {
+        var b = document.getElementById('tlx-body');
+        if (b) b.insertAdjacentHTML('afterbegin', '<div style="padding:9px 12px;font-size:11.5px;color:#92400e;background:#fffbeb">'
+            + 'Saved specifications could not be read just now, so only what the catalogue carries is shown.</div>');
+    }
+}
+function tlxClose() {
+    var panel = document.getElementById('tlx-panel');
+    if (panel) panel.classList.add('hidden');
+}
+
+// --- putting the ticked lines on the quotation -----------------------------
+function tlxApply() {
+    if (!tlxState) return;
+    var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+    var st = tlxState;
+
+    var specLines = [], featLines = [];
+    st.specs.forEach(function (r) {
+        if (!r.on) return;
+        var k = String(r.k || '').trim(), v = String(r.v || '').trim();
+        if (!k && !v) return;
+        if (!k) featLines.push(v); else specLines.push(k + ' | ' + v);
+    });
+    set('qp-specs', specLines.join('\n'));
+    set('qp-features', featLines.join('\n'));
+
+    var supply = [], options = [];
+    st.acc.forEach(function (r) {
+        var name = String(r.name || '').trim();
+        if (!name) return;
+        if (r.kind === 'extra') options.push(name + ' | ' + (r.rate || ''));   // printed with its rate, priced separately
+        else if (r.on) supply.push(name);
+    });
+    set('qp-supply', supply.join('\n'));
+    set('qp-options', options.join('\n'));
+
+    set('qp-image-urls', st.imgs.filter(function (r) { return r.on; }).map(function (r) { return r.url; }).join('\n'));
+    set('qp-links', st.links.filter(function (r) { return r.on; }).map(function (r) { return r.label + ' | ' + r.url; }).join('\n'));
+
+    if (typeof qpLivePreview === 'function' && window.qpLiveOn) qpLivePreview();
+    if (typeof showNotification === 'function') {
+        showNotification('Put on the quotation: ' + specLines.length + ' specifications, ' + supply.length + ' supplied items'
+            + (options.length ? ' and ' + options.length + ' priced extras.' : '.'), 'success');
+    }
+    tlxClose();
+}
+
+// --- keeping it ------------------------------------------------------------
+async function tlxSave(scope) {
+    if (!tlxState) return;
+    var st = tlxState, btn = document.getElementById(scope === 'category' ? 'tlx-save-cat' : 'tlx-save-machine');
+    var was = btn ? btn.textContent : '';
+    if (btn) { btn.textContent = 'Saving\u2026'; btn.disabled = true; }
+    var key = scope === 'category' ? st.cat : String(st.product.id);
+    if (!key) {
+        if (typeof showNotification === 'function') showNotification('This machine has no category, so there is no category list to save to.', 'error');
+        if (btn) { btn.textContent = was; btn.disabled = false; }
+        return;
+    }
+    // only what was typed is kept - the catalogue's own lines stay in the catalogue
+    // Only what was typed here is kept. A value still coming from the catalogue is
+    // left in the catalogue, so correcting it there is not overridden by a stale
+    // copy; and a machine does not hoard its category's list.
+    var specs = [], specAt = {};
+    st.specs.forEach(function (r) {
+        if (r.src !== 'saved' || !String(r.k || r.v || '').trim()) return;
+        var pair = [String(r.k || '').trim(), String(r.v || '').trim()];
+        var id = pair[0].toLowerCase();
+        if (id && specAt[id] !== undefined) { specs[specAt[id]] = pair; return; }   // one row per parameter, the latest wins
+        if (id) specAt[id] = specs.length;
+        specs.push(pair);
+    });
+    var acc = st.acc.filter(function (r) {
+        if (!String(r.name || '').trim()) return false;
+        return scope === 'category' ? true : r.src !== 'category';
+    }).map(function (r) { return { name: String(r.name).trim(), rate: Number(r.rate) || 0, kind: r.kind === 'extra' ? 'extra' : 'standard' }; })
+      .filter(function (r, i, all) { return all.findIndex(function (x) { return x.name.toLowerCase() === r.name.toLowerCase(); }) === i; });
+    var row = {
+        scope: scope, key: key,
+        scope_key: scope + '|' + key,     // one row per machine and per category
+        specs_json: JSON.stringify(scope === 'category' ? [] : specs),
+        accessories_json: JSON.stringify(acc),
+        active: true,
+        updated_by: currentUser ? currentUser.id : '',
+        updated_by_name: currentUser ? (currentUser.name || '') : '',
+        updated_at: new Date().toISOString()
+    };
+    var existing = (scope === 'category' ? TLX_CACHE.category[key] : TLX_CACHE.machine[key]);
+    if (existing && existing.id) row.id = existing.id;
+    try {
+        await dataClient.from('machine_extras').upsert(row, { onConflict: 'scope_key' });
+        await tlxLoad(true);
+        if (typeof showNotification === 'function') {
+            showNotification(scope === 'category'
+                ? 'Accessory list kept for ' + key + '. Every machine in it will offer these.'
+                : 'Kept against ' + st.product.name + ' for everyone.', 'success');
+        }
+    } catch (e) {
+        if (typeof showNotification === 'function') showNotification('Could not save: ' + (e && e.message ? e.message : 'the server did not answer.'), 'error');
+    }
+    if (btn) { btn.textContent = was; btn.disabled = false; }
+}
+
 // The rows carry their id in an attribute and one listener reads it. An onclick
 // written into the markup broke on the quotes around the id, which is why clicking
 // a result did nothing at all.
@@ -13342,6 +13810,7 @@ function qpProdPick(id) {
         var modal = document.getElementById('quotepdf-modal');
         if (modal) modal.dataset.productId = String(p.id);
         if (typeof showNotification === 'function') showNotification(p.name + ' is now the main product on this quotation.', 'success');
+        try { tlxOpen(p.id); } catch (e) {}
     } else {
         window.qpExtraProducts = window.qpExtraProducts || [];
         var already = window.qpExtraProducts.some(function (x) { return String(x.id) === String(p.id); });
