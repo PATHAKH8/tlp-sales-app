@@ -121,6 +121,10 @@
         input:hover, select:hover, textarea:hover { border-color:#cbd5e1; }
         textarea { resize: vertical; min-height: 96px; }
         #products-catalog-grid > * { min-width: 0; }
+        /* the live view docks to the right, so the quotation form steps aside for it */
+        @media (min-width: 1024px) {
+            body.qp-live-open #quotepdf-modal { padding-right: 486px; }
+        }
         .mobile-bottom-nav { display:none; }
         .mobile-quick-search { display:none; }
         .ux-scroll-top { position:fixed; right:18px; bottom:22px; z-index:28; width:44px; height:44px; border-radius:14px; background:#0f172a; color:white; box-shadow:0 10px 30px rgba(15,23,42,.3); align-items:center; justify-content:center; opacity:0; pointer-events:none; transform:translateY(8px); transition:.2s; }
@@ -4756,7 +4760,14 @@ async function clickSyncButton() {
         const p = list[0] || cur, modal = document.getElementById('quotepdf-modal');
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         const links = x => tlpMediaButtons(x).filter(m => m.label.indexOf('Full-size photo') !== 0);
-        if (modal.dataset.productId !== String(p.id)) {
+        // The form used to be filled only when the product had changed. That meant the
+        // second quotation for the same machine came out blank: the tag still said that
+        // product, the fields had been emptied in between, and nothing refilled them.
+        // Fill whenever the name is missing; only hold off when that machine is already
+        // on the form, so a rate somebody edited by hand is not thrown away.
+        const alreadyLoaded = modal.dataset.productId === String(p.id)
+            && String((document.getElementById('qp-machine') || {}).value || '').trim();
+        if (!alreadyLoaded) {
             set('qp-machine', p.name); set('qp-capacity', '');
             set('qp-rate', Math.round(Number(p.price) || 0) || '');
             set('qp-specs', '');
@@ -5558,7 +5569,11 @@ async function clickSyncButton() {
         tlpCloseNewQuoteMenu();
         if (kind !== 'copy') closeQuotesRegister();
         if (kind === 'blank') { qpNewQuote(); document.getElementById('qp-mode').textContent = 'New blank quote: type the customer and the products.'; }
-        else if (kind === 'catalog') { showTab('dashboard'); showNotification('Open a machine, then press "Quotation PDF" or "Add to quote".', 'info'); }
+        else if (kind === 'catalog') {
+            qpNewQuote();
+            const m = document.getElementById('qp-mode'); if (m) m.textContent = 'Find your machines in the catalog, then fill the customer.';
+            setTimeout(() => { const b = document.getElementById('qp-prod-search'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); } }, 350);
+        }
         else if (kind === 'finder') showTab('finder');
         else if (kind === 'lead') showTab('leads');
         else openQuotesRegister();
@@ -9326,6 +9341,13 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
 
             <div>
                 <p class="qp-h">3. Products</p>
+                <div class="qp-box" style="margin-bottom:10px">
+                    <label class="qp-l" for="qp-prod-search" style="font-weight:800;color:#0f172a">Find a machine from your catalog</label>
+                    <input id="qp-prod-search" class="qp-in" type="search" placeholder="Start typing — press brake, idler, shearing…" autocomplete="off"
+                        oninput="qpProdSearch(this.value)" onfocus="qpProdSearch(this.value)">
+                    <div id="qp-prod-results" class="hidden" style="margin-top:6px;max-height:280px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px"></div>
+                    <p class="qp-hint" id="qp-prod-hint">Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.</p>
+                </div>
                 <div class="qp-box">
                     <p class="qp-l" style="font-weight:800;color:#0f172a">Main product (from the catalog, or type it yourself)</p>
                     <div class="qp-grid">
@@ -9404,8 +9426,9 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
             </details>
 
             <div class="sticky bottom-0 bg-white pt-3 pb-1 border-t border-slate-200">
-                <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">
-                    <button id="qp-preview" type="button" onclick="qpPreview()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-4 py-3 rounded-xl min-h-[46px]">Preview</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px">
+                    <button id="qp-live-btn" type="button" onclick="qpLiveToggle()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]" title="The page draws itself as you type. Your choice is kept for next time.">Live view: off</button>
+                    <button id="qp-preview" type="button" onclick="qpPreview()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]">Real PDF</button>
                     <button id="qp-go" type="button" onclick="generateQuotePdf()" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-sm px-5 py-3 rounded-xl min-h-[46px] flex items-center justify-center gap-2">Generate Quotation PDF</button>
                 </div>
                 <p id="qp-status" class="text-xs text-slate-600 mt-2 break-words"></p>
@@ -13007,6 +13030,354 @@ async function tlpPlDelete() {
     } catch (e) {
         if (typeof showNotification === 'function') showNotification('Could not remove it — ' + (e.message || 'try again'), 'error');
     }
+}
+
+</script>
+
+<!-- Finding a product from the quotation, and the live view -->
+<script>
+// ===========================================================================
+// Finding a machine from inside the quotation.
+//
+// Before this, a blank quotation had a client search but nothing for products: the
+// machine name was a typing box, and the 847 machines in the catalogue could not be
+// reached. Whoever started from a blank quote had to retype the name and the rate and
+// lost the description, the photographs and the links altogether.
+//
+// Picking the first machine fills the main product. Picking another adds it as its
+// own line, the same shape "Add to quote" produces from the catalogue screen.
+// ===========================================================================
+
+var QP_PICK_MAX = 12;
+
+function qpProdList() {
+    try { return (typeof products !== 'undefined' && Array.isArray(products)) ? products : []; }
+    catch (e) { return []; }
+}
+function qpPickEsc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+}
+function qpPickMoney(n) {
+    n = Math.round(Number(n) || 0);
+    var s = String(Math.abs(n)), last = s.slice(-3), rest = s.slice(0, -3);
+    if (rest) last = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last;
+    return (n < 0 ? '-' : '') + last;
+}
+
+// Every word typed has to appear somewhere in the machine's name, brand or category,
+// so "brake 100" finds the 100 ton press brake and nothing else.
+function qpProdMatch(list, q) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    var out = [];
+    for (var i = 0; i < list.length && out.length < 60; i++) {
+        var p = list[i];
+        var hay = ((p.name || '') + ' ' + (p.brand || '') + ' ' + (p.category || '') + ' '
+            + (p.subCategory || '') + ' ' + (p.model || '') + ' ' + (p.sku || '')).toLowerCase();
+        var ok = true;
+        for (var w = 0; w < words.length; w++) { if (hay.indexOf(words[w]) < 0) { ok = false; break; } }
+        if (!ok) continue;
+        // a name that starts with what was typed comes first
+        var starts = String(p.name || '').toLowerCase().indexOf(words[0]) === 0 ? 0 : 1;
+        out.push({ p: p, rank: starts });
+    }
+    out.sort(function (a, b) { return a.rank - b.rank; });
+    return out.map(function (x) { return x.p; }).slice(0, QP_PICK_MAX);
+}
+
+function qpProdSearch(q) {
+    var box = document.getElementById('qp-prod-results');
+    var hint = document.getElementById('qp-prod-hint');
+    if (!box) return;
+    var list = qpProdList();
+    if (!list.length) {
+        box.className = '';
+        box.innerHTML = '<p style="padding:10px;font-size:12px;color:#64748b">The catalog has not finished loading yet. Give it a moment, or type the machine in by hand below.</p>';
+        return;
+    }
+    var hits = qpProdMatch(list, q);
+    if (!String(q || '').trim()) { box.className = 'hidden'; box.innerHTML = ''; return; }
+    if (!hits.length) {
+        box.className = '';
+        box.innerHTML = '<p style="padding:10px;font-size:12px;color:#64748b">Nothing in the catalog matches that. Type the machine in by hand below \u2014 it will still go on the quotation.</p>';
+        return;
+    }
+    box.className = '';
+    box.innerHTML = hits.map(function (p) {
+        var img = '';
+        try {
+            var cands = (typeof getProductImageCandidates === 'function') ? getProductImageCandidates(p, 120) : [];
+            if (cands && cands[0]) img = '<img src="' + qpPickEsc(cands[0]) + '" alt="" loading="lazy" decoding="async" '
+                + 'style="width:40px;height:40px;border-radius:7px;object-fit:cover;background:#f1f5f9;flex:none">';
+        } catch (e) {}
+        var sub = [p.brand, p.category, p.model].filter(Boolean).join(' \u00b7 ');
+        var rate = Number(p.price) || 0;
+        return '<button type="button" onclick="qpProdPick(' + JSON.stringify(String(p.id)) + ')" '
+            + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
+            + img
+            + '<span style="flex:1;min-width:0">'
+            + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + qpPickEsc(p.name) + '</span>'
+            + (sub ? '<span style="display:block;font-size:10.5px;color:#64748b">' + qpPickEsc(sub) + '</span>' : '')
+            + '</span>'
+            + '<span style="flex:none;font-size:12px;font-weight:800;color:' + (rate ? '#0f172a' : '#94a3b8') + ';white-space:nowrap">'
+            + (rate ? '\u20b9 ' + qpPickMoney(rate) : 'no rate') + '</span></button>';
+    }).join('');
+    if (hint) hint.textContent = hits.length + ' found. Click one to put it on the quotation.';
+}
+
+// Put the chosen machine on the quotation: the first one becomes the main product,
+// every one after it becomes its own line.
+function qpProdPick(id) {
+    var list = qpProdList();
+    var p = null;
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) { p = list[i]; break; }
+    if (!p) return;
+    var set = function (fid, v) { var el = document.getElementById(fid); if (el) el.value = v; };
+    var get = function (fid) { var el = document.getElementById(fid); return el ? el.value : ''; };
+    var desc = String(p.rawDescription || p.salesDescription || p.description || '').trim();
+    var links = [];
+    try {
+        if (typeof tlpMediaButtons === 'function') {
+            links = tlpMediaButtons(p).filter(function (m) { return m.label.indexOf('Full-size photo') !== 0; });
+        }
+    } catch (e) { links = []; }
+    var imgs = [];
+    try { if (typeof getProductImageCandidates === 'function') imgs = getProductImageCandidates(p, 1200).filter(Boolean); }
+    catch (e) { imgs = []; }
+
+    var mainEmpty = !String(get('qp-machine')).trim();
+    if (mainEmpty) {
+        set('qp-machine', p.name);
+        set('qp-capacity', p.model || '');
+        set('qp-rate', Math.round(Number(p.price) || 0) || '');
+        set('qp-desc', desc);
+        set('qp-links', links.map(function (m) { return m.label + ' | ' + m.url; }).join('\n'));
+        set('qp-image-urls', imgs.join('\n'));
+        var modal = document.getElementById('quotepdf-modal');
+        if (modal) modal.dataset.productId = String(p.id);
+        if (typeof showNotification === 'function') showNotification(p.name + ' is now the main product on this quotation.', 'success');
+    } else {
+        window.qpExtraProducts = window.qpExtraProducts || [];
+        var already = window.qpExtraProducts.some(function (x) { return String(x.id) === String(p.id); });
+        if (already || String(get('qp-machine')).trim() === String(p.name).trim()) {
+            if (typeof showNotification === 'function') showNotification(p.name + ' is already on this quotation.', 'info');
+            return;
+        }
+        window.qpExtraProducts.push({
+            id: p.id, name: p.name, qty: 1, rate: Math.round(Number(p.price) || 0) || '', hsn: '', unit: '',
+            desc: desc, links: links.map(function (m) { return { label: m.label, url: m.url }; }), imageUrls: imgs.slice(0, 3)
+        });
+        if (typeof qpRenderProducts === 'function') qpRenderProducts();
+        if (typeof showNotification === 'function') showNotification(p.name + ' added \u2014 ' + (window.qpExtraProducts.length + 1) + ' products on this quotation.', 'success');
+    }
+    var sbox = document.getElementById('qp-prod-search');
+    if (sbox) { sbox.value = ''; sbox.focus(); }
+    var res = document.getElementById('qp-prod-results');
+    if (res) { res.className = 'hidden'; res.innerHTML = ''; }
+    var hint = document.getElementById('qp-prod-hint');
+    if (hint) hint.textContent = 'Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.';
+    if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
+    if (typeof qpLivePreview === 'function') qpLivePreview();
+}
+
+// ===========================================================================
+// The quotation as it is being typed.
+//
+// Building the real PDF takes two to four seconds and two megabytes, which is fine
+// once but useless while somebody is typing. This draws the offer page in HTML from
+// the same qpRead() the PDF is built from, so what shows here and what prints come
+// from one source. The real PDF is still one press away.
+//
+// It is a picture of the offer page only, and says so, so nobody mistakes it for the
+// finished document.
+// ===========================================================================
+
+var qpLiveOn = false, qpLiveTimer = null, qpLiveBound = false;
+
+// Whether the live view is wanted is remembered against the login, so somebody who
+// likes it gets it every time and somebody who does not is never shown it again.
+function qpLiveKey() {
+    var who = '';
+    try { who = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : ''; } catch (e) {}
+    return 'tlp_quote_live_' + who;
+}
+function qpLiveWanted() {
+    try { return localStorage.getItem(qpLiveKey()) === 'on'; } catch (e) { return false; }
+}
+function qpLiveRemember(on) {
+    try { localStorage.setItem(qpLiveKey(), on ? 'on' : 'off'); } catch (e) {}
+}
+
+function qpLiveEsc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+}
+function qpLiveMoney(n) {
+    n = Math.round(Number(n) || 0);
+    var neg = n < 0; n = Math.abs(n);
+    var s = String(n), last = s.slice(-3), rest = s.slice(0, -3);
+    if (rest) last = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last;
+    return (neg ? '-' : '') + last;
+}
+
+function qpLiveToggle(quiet) {
+    qpLiveOn = !qpLiveOn;
+    if (!quiet) qpLiveRemember(qpLiveOn);
+    var btn = document.getElementById('qp-live-btn');
+    if (btn) {
+        btn.textContent = qpLiveOn ? 'Live view: on' : 'Live view: off';
+        btn.title = qpLiveOn
+            ? 'The page draws itself as you type. Press to switch it off \u2014 it stays off on your login until you switch it back on.'
+            : 'Press to see the page draw itself as you type. It stays on for your login until you switch it off.';
+        btn.className = qpLiveOn
+            ? 'bg-slate-900 text-white font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]'
+            : 'bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]';
+    }
+    var panel = document.getElementById('qp-live-panel');
+    document.body.classList.toggle('qp-live-open', qpLiveOn && window.matchMedia('(min-width: 1024px)').matches);
+    if (!qpLiveOn) { if (panel) panel.remove(); document.body.classList.remove('qp-live-open'); return; }
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'qp-live-panel';
+        document.body.appendChild(panel);
+    }
+    qpLiveBind();
+    qpLivePreview();
+}
+
+// Redraw a moment after typing stops, not on every keystroke.
+function qpLiveBind() {
+    if (qpLiveBound) return;
+    var modal = document.getElementById('quotepdf-modal');
+    if (!modal) return;
+    var kick = function () {
+        if (!qpLiveOn) return;
+        clearTimeout(qpLiveTimer);
+        qpLiveTimer = setTimeout(qpLivePreview, 180);
+    };
+    modal.addEventListener('input', kick);
+    modal.addEventListener('change', kick);
+    qpLiveBound = true;
+}
+
+function qpLiveRead() {
+    try { return qpRead(); } catch (e) { return null; }
+}
+
+function qpLivePreview() {
+    var panel = document.getElementById('qp-live-panel');
+    if (!panel || !qpLiveOn) return;
+    var v = qpLiveRead();
+    var onPhone = window.matchMedia('(max-width: 1023px)').matches;
+    panel.setAttribute('style', onPhone
+        ? 'position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;overflow:auto'
+        : 'position:fixed;top:0;right:0;bottom:0;width:470px;z-index:120;background:#eef2f7;border-left:1px solid #cbd5e1;box-shadow:-10px 0 30px rgba(15,42,74,.12);overflow-y:auto;padding:14px');
+
+    if (!v) {
+        panel.innerHTML = qpLiveShell('<p style="padding:24px;font-size:13px;color:#64748b">Fill the customer and the product and the page will draw itself here.</p>', onPhone);
+        return;
+    }
+    var items = v.items || [];
+    var rows = items.map(function (it, i) {
+        var amt = (Number(it.q) || 0) * (Number(it.rate) || 0);
+        return '<tr>'
+            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;color:#64748b">' + (i + 1) + '</td>'
+            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7">'
+            + '<b style="color:#0f172a">' + qpLiveEsc(it.desc || '\u2014') + '</b>'
+            + (it.hsn && it.hsn !== '\u2014' ? '<span style="display:block;color:#64748b;font-size:9.5px">HSN ' + qpLiveEsc(it.hsn) + '</span>' : '')
+            + '</td>'
+            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right;white-space:nowrap">' + qpLiveEsc(it.qtyText || it.q || 1) + '</td>'
+            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right">' + qpLiveMoney(it.rate) + '</td>'
+            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right;font-weight:700">' + qpLiveMoney(amt) + '</td>'
+            + '</tr>';
+    }).join('');
+    if (!rows) rows = '<tr><td colspan="5" style="padding:14px;text-align:center;color:#94a3b8">No product on the quotation yet</td></tr>';
+
+    var charges = (v.charges || []).map(function (c) {
+        return '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">' + qpLiveEsc(c.label || 'Charge') + '</span>'
+            + '<span>' + qpLiveMoney(c.amount) + '</span></div>';
+    }).join('');
+    // GST comes back as one line per tax (CGST, SGST or IGST)
+    var taxes = (v.taxes || []).map(function (t) {
+        return '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">' + qpLiveEsc(t[0]) + '</span>'
+            + '<span>' + qpLiveMoney(t[1]) + '</span></div>';
+    }).join('');
+
+    var body = ''
+        + '<div style="background:#0f2a4a;color:#fff;padding:11px 14px;display:flex;justify-content:space-between;align-items:center">'
+        + '<div><div style="font-size:13px;font-weight:800;line-height:1.1">' + qpLiveEsc((v.seller && v.seller.name) || 'TL PATHAK GROUP') + '</div>'
+        + '<div style="font-size:8.5px;color:#9fb4cd;letter-spacing:.08em;font-weight:700">MACHINES FOR FUTURE</div></div>'
+        + '<div style="text-align:right"><div style="font-size:8px;letter-spacing:.14em;color:#f87171;font-weight:800">QUOTATION</div>'
+        + '<div style="font-size:10px;font-weight:700">' + qpLiveEsc(v.quoteNo || 'number on generate') + '</div>'
+        + '<div style="font-size:9px;color:#9fb4cd">' + qpLiveEsc(v.date || '') + '</div></div></div>'
+
+        + '<div style="padding:12px 14px">'
+        + '<div style="font-size:8px;letter-spacing:.14em;color:#64748b;font-weight:800">TO</div>'
+        + '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px">' + qpLiveEsc(v.customer || 'Customer name') + '</div>'
+        + (v.attn ? '<div style="font-size:10.5px;color:#475569">Kind attention: ' + qpLiveEsc(v.attn) + '</div>' : '')
+        + (v.addr ? '<div style="font-size:10.5px;color:#475569">' + qpLiveEsc(v.addr) + '</div>' : '')
+        + (v.gstin ? '<div style="font-size:10.5px;color:#475569">GSTIN: ' + qpLiveEsc(v.gstin) + '</div>' : '')
+
+        + '<table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:11px">'
+        + '<thead><tr style="background:#f1f5f9">'
+        + '<th style="padding:5px 6px;text-align:left;font-size:8px;letter-spacing:.09em;color:#64748b">#</th>'
+        + '<th style="padding:5px 6px;text-align:left;font-size:8px;letter-spacing:.09em;color:#64748b">DESCRIPTION</th>'
+        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">QTY</th>'
+        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">RATE</th>'
+        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">AMOUNT</th>'
+        + '</tr></thead><tbody>' + rows + '</tbody></table>'
+
+        + '<div style="margin-left:auto;width:60%;font-size:10.5px;margin-top:9px">'
+        + '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">Subtotal</span><span>' + qpLiveMoney(v.sub) + '</span></div>'
+        + charges
+        + (charges ? '<div style="display:flex;justify-content:space-between;padding:2px 0;border-top:1px solid #e2e8f0;margin-top:2px"><span style="color:#64748b">Taxable value</span><span>' + qpLiveMoney(v.taxable) + '</span></div>' : '')
+        + taxes
+        + '<div style="display:flex;justify-content:space-between;border-top:2px solid #0f2a4a;margin-top:4px;padding-top:5px;font-weight:800;font-size:13px">'
+        + '<span>Total</span><span>\u20b9 ' + qpLiveMoney(v.grand) + '</span></div></div>'
+        + '</div>';
+
+    panel.innerHTML = qpLiveShell(body, onPhone);
+    if (onPhone) {
+        panel.onclick = function (e) { if (e.target === panel) qpLiveToggle(); };
+    }
+}
+
+// The live view follows the quotation: it opens with it for whoever asked to have it,
+// and closes with it. Closing it that way is not taken as changing your mind.
+(function () {
+    var close = window.closeQuotePdf, open = window.openQuotePdf;
+    if (typeof close === 'function') {
+        window.closeQuotePdf = function () {
+            try { if (qpLiveOn) qpLiveToggle(true); } catch (e) {}
+            return close.apply(this, arguments);
+        };
+    }
+    if (typeof open === 'function') {
+        window.openQuotePdf = function () {
+            var r = open.apply(this, arguments);
+            try {
+                if (qpLiveWanted() && !qpLiveOn) setTimeout(function () { qpLiveToggle(true); }, 250);
+                else if (qpLiveOn) setTimeout(qpLivePreview, 250);
+            } catch (e) {}
+            return r;
+        };
+    }
+})();
+
+function qpLiveShell(inner, onPhone) {
+    return '<div style="' + (onPhone ? 'width:100%;max-width:520px;margin:auto 0 0;border-radius:18px 18px 0 0' : 'border-radius:12px')
+        + ';background:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(15,42,74,.14)">'
+        + '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0">'
+        + '<span style="font-size:10px;font-weight:800;letter-spacing:.12em;color:#64748b">LIVE VIEW</span>'
+        + '<span style="flex:1;font-size:10px;color:#94a3b8">the offer page, as you type</span>'
+        + '<button type="button" onclick="qpLiveToggle()" style="font-size:11px;font-weight:800;color:#475569">Close</button></div>'
+        + inner
+        + '<p style="padding:9px 12px;margin:0;font-size:9.5px;color:#94a3b8;border-top:1px solid #f1f5f9;line-height:1.5">'
+        + 'This is the offer page only. Specifications, scope, terms, drawings and the bank page come with the real PDF \u2014 press <b>Real PDF</b> to see all of it.</p>'
+        + '</div>';
 }
 
 </script>
