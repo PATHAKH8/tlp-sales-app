@@ -438,7 +438,7 @@ var Core = (function () {
         Ph: company.phone ? String(company.phone).replace(/\D/g, '').slice(-10) : undefined, Em: company.email || undefined
       },
       BuyerDtls: {
-        Gstin: isExp ? 'URP' : String(b.gstin || '').toUpperCase(), LglNm: b.name, Pos: isExp ? '96' : (inv.pos || b.stcd),
+        Gstin: isExp ? 'URP' : String(b.gstin || '').toUpperCase(), LglNm: b.name, TrdNm: b.trade || undefined, Pos: isExp ? '96' : (inv.pos || b.stcd),
         Addr1: ba[0], Addr2: ba[1], Loc: b.city, Pin: isExp ? 999999 : Number(b.pin), Stcd: isExp ? '96' : b.stcd,
         Ph: b.phone ? String(b.phone).replace(/\D/g, '').slice(-10) : undefined
       },
@@ -488,7 +488,7 @@ var Core = (function () {
       docNo: inv.no, docDate: dmy(inv.date),
       fromGstin: company.gstin, fromTrdName: company.name, fromAddr1: addrLines(company.addr)[0], fromPlace: company.city,
       fromPincode: Number(company.pin), fromStateCode: Number(company.stcd), actFromStateCode: Number(company.stcd),
-      toGstin: b.gstin && validGstin(b.gstin) ? b.gstin.toUpperCase() : 'URP', toTrdName: b.name,
+      toGstin: b.gstin && validGstin(b.gstin) ? b.gstin.toUpperCase() : 'URP', toTrdName: b.trade || b.name,
       toAddr1: addrLines(to.addr)[0], toPlace: to.city, toPincode: Number(to.pin),
       toStateCode: Number(inv.type === 'EXP' ? 99 : (inv.pos || b.stcd)), actToStateCode: Number(to.stcd || b.stcd),
       transactionType: inv.ship && !inv.ship.same ? 2 : 1,
@@ -1303,7 +1303,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     var cls = 'doc t-' + d.template;
     var head = '<div class="d-head"><div class="d-seller">' + (s.logo && c.logo ? '<img class="d-logo" src="' + h(c.logo) + '" alt="">' : '') +
-      '<div><div class="d-name">' + h(c.legalName || c.name) + '</div><div>' + h(c.addr) + ', ' + h(c.city) + ' ' + h(c.pin) + '</div>' +
+      '<div><div class="d-name">' + h(c.legalName || c.name) + '</div>' + (c.legalName && c.name && c.name !== c.legalName ? '<div><b>' + h(c.name) + '</b></div>' : '') + '<div>' + h(c.addr) + ', ' + h(c.city) + ' ' + h(c.pin) + '</div>' +
       '<div>GSTIN: <b>' + h(c.gstin || '[GSTIN]') + '</b> · State: ' + h(C.STATES[c.stcd] || '') + ' (' + h(c.stcd) + ')</div>' +
       '<div>' + [c.email, c.phone].filter(Boolean).map(h).join(' · ') + '</div></div></div>' +
       '<div class="d-title"><div class="d-t">' + h(title) + '</div>' + (spec.irn ? '<span class="d-pill">e-Invoice</span>' : '') +
@@ -1313,7 +1313,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (s.ewb && inv.ewbNo ? '<div><small>E-way bill no. / valid till</small>' + h(inv.ewbNo) + (inv.ewbValidTill ? ' · ' + h(fmtDT(inv.ewbValidTill)) : ' · Part B pending') + '</div>' : '') + '</div></div></div>' :
       (s.ewb && inv.ewbNo ? '<div class="d-irn"><div class="d-irnf"><div><small>E-way bill no. / valid till</small>' + h(inv.ewbNo) + (inv.ewbValidTill ? ' · ' + h(fmtDT(inv.ewbValidTill)) : '') + '</div></div></div>' : '');
     var ship = inv.ship && !inv.ship.same ? inv.ship : null;
-    var parties = '<div class="d-parties"><div><small>' + (inv.type === 'CHL' ? 'CONSIGNEE' : 'BILL TO') + '</small><b>' + h(b.name) + '</b><div>' + h(b.addr) + ', ' + h(b.city) + ' ' + h(b.pin) + '</div>' +
+    var parties = '<div class="d-parties"><div><small>' + (inv.type === 'CHL' ? 'CONSIGNEE' : 'BILL TO') + '</small><b>' + h(b.name) + '</b>' + (b.trade && b.trade !== b.name ? '<div>Trade name: ' + h(b.trade) + '</div>' : '') + '<div>' + h(b.addr) + ', ' + h(b.city) + ' ' + h(b.pin) + '</div>' +
       (b.gstin ? '<div>GSTIN: ' + h(b.gstin) + '</div>' : (inv.type === 'B2C' ? '<div>Unregistered</div>' : '')) + (b.phone ? '<div>Ph: ' + h(b.phone) + '</div>' : '') + '</div>' +
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
@@ -1529,7 +1529,7 @@ if (typeof module !== 'undefined') module.exports = Core;
           b.onclick = function () {
             var q = r[0][Number(b.dataset.q)], cl = typeof q.client === 'number' ? r[1][q.client] : q.client;
             var d = S.draft;
-            d.buyer = Object.assign({ name: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, cl);
+            d.buyer = Object.assign({ name: '', trade: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, cl);
             if (!d.buyer.stcd && d.buyer.gstin) d.buyer.stcd = C.stateFromGstin(d.buyer.gstin);
             d.pos = d.type === 'EXP' ? '96' : d.buyer.stcd;
             d.items = q.items.map(function (x) { return Object.assign({ unit: 'NOS', disc: 0, gst: 18 }, x); });
@@ -1711,19 +1711,19 @@ if (typeof module !== 'undefined') module.exports = Core;
   function partySheet(p, forDraft) {
     var isNew = !p || !p.name; p = p || { name: '', gstin: '', addr: '', city: '', pin: '', stcd: co().stcd, phone: '' };
     sheet(isNew ? 'New party' : p.name, field('GSTIN (if registered)', '<div class="row g8"><input class="in f1" id="pa_gstin" value="' + h(p.gstin) + '" maxlength="15"><button class="btn line sm" id="pa_fetch">Fetch</button></div>') + '<div id="pa_msg"></div>' +
-      field('Name *', '<input class="in" id="pa_name" value="' + h(p.name) + '">') + field('Address', '<input class="in" id="pa_addr" value="' + h(p.addr) + '">') +
+      field('Legal name (as on GST) *', '<input class="in" id="pa_name" value="' + h(p.name) + '">') + field('Trade name (if different)', '<input class="in" id="pa_trade" value="' + h(p.trade || '') + '">') + field('Address', '<input class="in" id="pa_addr" value="' + h(p.addr) + '">') +
       '<div class="grid2">' + field('City', '<input class="in" id="pa_city" value="' + h(p.city) + '">') + field('PIN', '<input class="in" id="pa_pin" value="' + h(p.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
       field('State', '<select class="in" id="pa_stcd">' + stateOpts(p.stcd || co().stcd) + '</select>') + field('Phone', '<input class="in" id="pa_phone" value="' + h(p.phone) + '" inputmode="tel">') +
       (!isNew && !forDraft ? partyBills(p) : '') +
       '<div class="row g8 mt10">' + (!forDraft && !isNew && p.due > 0.5 ? '<button class="btn line f1" data-paynew="1" data-party-name="' + h(p.name) + '">Payment in</button>' : '') +
       '<button class="btn red f1" id="pa_ok">' + (forDraft ? 'Use on this bill' : isNew ? 'Save party' : 'New invoice for party') + '</button></div>', function (el) {
-      var read = function () { return { name: $('#pa_name', el).value.trim(), gstin: $('#pa_gstin', el).value.toUpperCase().trim(), addr: $('#pa_addr', el).value, city: $('#pa_city', el).value, pin: $('#pa_pin', el).value, stcd: $('#pa_stcd', el).value, phone: $('#pa_phone', el).value }; };
+      var read = function () { return { name: $('#pa_name', el).value.trim(), trade: $('#pa_trade', el).value.trim(), gstin: $('#pa_gstin', el).value.toUpperCase().trim(), addr: $('#pa_addr', el).value, city: $('#pa_city', el).value, pin: $('#pa_pin', el).value, stcd: $('#pa_stcd', el).value, phone: $('#pa_phone', el).value }; };
       $('#pa_gstin', el).oninput = function () { var g = this.value.toUpperCase().trim(); if (g.length === 15 && C.validGstin(g)) $('#pa_stcd', el).value = C.stateFromGstin(g); };
       $('#pa_fetch', el).onclick = function () {
         var g = $('#pa_gstin', el).value.toUpperCase().trim();
         if (!C.validGstin(g)) { $('#pa_msg', el).innerHTML = '<small class="bad">✕ This GSTIN is not valid</small>'; return; }
         $('#pa_msg', el).innerHTML = '<small class="mut">Looking up…</small>';
-        api.gstin(g).then(function (r) { ['name', 'addr', 'city', 'pin'].forEach(function (k) { if (r[k]) $('#pa_' + k, el).value = r[k]; }); $('#pa_stcd', el).value = r.stcd || C.stateFromGstin(g); $('#pa_msg', el).innerHTML = '<small class="ok">✓ ' + h(r.status || 'Found') + '</small>'; })
+        api.gstin(g).then(function (r) { ['name', 'addr', 'city', 'pin'].forEach(function (k) { if (r[k]) $('#pa_' + k, el).value = r[k]; }); var tn = r.trade || (String(r.status || '').split(' · ')[1] || ''); if (tn) $('#pa_trade', el).value = tn; $('#pa_stcd', el).value = r.stcd || C.stateFromGstin(g); $('#pa_msg', el).innerHTML = '<small class="ok">✓ ' + h(r.status || 'Found') + '</small>'; })
           .catch(function (e) { $('#pa_msg', el).innerHTML = '<small class="amb">' + h(e.message) + '</small>'; });
       };
       $('#pa_ok', el).onclick = function () {
@@ -1735,7 +1735,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         if (forDraft || (!isNew && !forDraft)) {
           if (!forDraft) { S.draft = newDraft(newTypes().length ? (n.gstin && can('b2b') ? 'B2B' : newTypes()[0][0]) : 'B2C'); }
           readEdit(); var d = S.draft;
-          d.buyer = Object.assign({ name: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, n);
+          d.buyer = Object.assign({ name: '', trade: '', gstin: '', addr: '', city: '', pin: '', stcd: '', phone: '' }, n);
           d.pos = d.type === 'EXP' ? '96' : n.stcd;
           if (d.type === 'B2B' && !n.gstin && can('b2c')) { d.type = 'B2C'; d.no = C.nextNo(co(d.companyId), 'B2C', d.date); }
           closeSheet(); if (view === 'edit') render(); else go('edit');
@@ -1759,7 +1759,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         $$('[data-c]', el).forEach(function (b) {
           b.onclick = function () {
             var c = list[Number(b.dataset.c)], d = S.draft; readEdit();
-            d.buyer = { name: c.name || '', gstin: c.gstin || '', addr: c.addr || '', city: c.city || '', pin: c.pin || '', stcd: c.stcd || C.stateFromGstin(c.gstin), phone: c.phone || '' };
+            d.buyer = { name: c.name || '', trade: c.trade || '', gstin: c.gstin || '', addr: c.addr || '', city: c.city || '', pin: c.pin || '', stcd: c.stcd || C.stateFromGstin(c.gstin), phone: c.phone || '' };
             d.pos = d.type === 'EXP' ? '96' : d.buyer.stcd;
             if (d.type === 'B2B' && !d.buyer.gstin && can('b2c')) { d.type = 'B2C'; d.no = C.nextNo(co(d.companyId), 'B2C', d.date); toast('No GSTIN — switched to cash bill'); }
             closeSheet(); render();
