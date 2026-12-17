@@ -13094,17 +13094,21 @@ function qpProdSpecText(p) {
 }
 function qpProdHay(p) {
     if (p.__qpHay) return p.__qpHay;
-    var strong = qpProdNorm([p.name, p.category, p.subcategory, p.subCategory,
-        p.brand, p.model, p.sku, qpProdSpecText(p)].filter(Boolean).join(' '));
-    var weak = qpProdNorm(String(p.rawDescription || p.salesDescription || '').slice(0, 600));
-    var tokens = strong ? strong.split(' ') : [];
-    var glued = [];
-    for (var i = 0; i < tokens.length - 1; i++) glued.push(tokens[i] + tokens[i + 1]);
+    // Three layers, worth different amounts. The name is what the machine IS.
+    // The spec fields carry the model numbers. The sales write-up repeats the
+    // same company sentence on all 847 machines, so it counts for almost nothing.
+    var nameN = qpProdNorm(p.name);
+    var specN = qpProdNorm([p.category, p.subcategory, p.subCategory, p.brand,
+        p.model, p.sku, qpProdSpecText(p)].filter(Boolean).join(' '));
+    var weakN = qpProdNorm(String(p.rawDescription || p.salesDescription || '').slice(0, 600));
+    var nameT = nameN ? nameN.split(' ') : [];
+    var specT = specN ? specN.split(' ') : [];
+    var glued = [], all = nameT.concat(specT), i;
+    for (i = 0; i < all.length - 1; i++) glued.push(all[i] + all[i + 1]);
     var h = {
-        flat: strong, weak: weak, tokens: tokens, glued: glued,
-        name: qpProdNorm(p.name),
-        model: qpProdNorm(p.model || ''),
-        sku: qpProdNorm(p.sku || '')
+        nameT: nameT, specT: specT, glued: glued,
+        flat: nameN + ' ' + specN, weak: weakN,
+        name: nameN, model: qpProdNorm(p.model || ''), sku: qpProdNorm(p.sku || '')
     };
     try { Object.defineProperty(p, '__qpHay', { value: h, enumerable: false }); } catch (e) { p.__qpHay = h; }
     return h;
@@ -13123,22 +13127,30 @@ function qpProdNear(a, b) {
     return true;
 }
 function qpProdWordScore(h, w) {
-    var best = 0, t, k;
-    for (k = 0; k < h.tokens.length; k++) {
-        t = h.tokens[k];
-        if (t === w) { best = Math.max(best, /^\d+$/.test(w) ? 11 : 10); continue; }
-        if (t.indexOf(w) === 0) { best = Math.max(best, 7); continue; }
-        if (t.indexOf(w) > 0) { best = Math.max(best, 4); continue; }
-        if (qpProdNear(t, w)) best = Math.max(best, 3);
+    var best = 0, nameBest = 0, t, k, num = /^\d+$/.test(w);
+    // the name counts for most, and a typo is only forgiven here - "driving" in a
+    // stacker's write-up must not turn it into a drilling machine
+    for (k = 0; k < h.nameT.length; k++) {
+        t = h.nameT[k];
+        if (t === w) { nameBest = Math.max(nameBest, 14); continue; }
+        if (t.indexOf(w) === 0) { nameBest = Math.max(nameBest, 10); continue; }
+        if (t.indexOf(w) > 0) { nameBest = Math.max(nameBest, 6); continue; }
+        if (qpProdNear(t, w)) nameBest = Math.max(nameBest, 5);
     }
-    if (!best) { for (k = 0; k < h.glued.length; k++) if (h.glued[k] === w || h.glued[k].indexOf(w) === 0) { best = 9; break; } }
+    best = nameBest;
+    // model numbers and categories: matched as written, not guessed at
+    for (k = 0; k < h.specT.length; k++) {
+        t = h.specT[k];
+        if (t === w) { best = Math.max(best, num ? 11 : 10); continue; }
+        if (t.indexOf(w) === 0) { best = Math.max(best, 7); continue; }
+        if (t.indexOf(w) > 0) best = Math.max(best, 4);
+    }
+    if (best < 9) { for (k = 0; k < h.glued.length; k++) if (h.glued[k] === w || h.glued[k].indexOf(w) === 0) { best = Math.max(best, 9); break; } }
     if (!best && w.length >= 3 && h.flat.indexOf(w) >= 0) best = 3;
-    // last resort: the sales write-up. Worth little, so it never outranks a real name.
-    if (!best && w.length >= 3 && h.weak.indexOf(w) >= 0) best = 2;
-    return best;
+    if (!best && w.length >= 4 && h.weak.indexOf(w) >= 0) best = 2;
+    return { s: best, name: nameBest > 0 };
 }
-// What to print under the name so two machines called the same thing can be told
-// apart. The model is the best thing to show; otherwise the first real feature.
+
 function qpProdTag(p) {
     var sp = p.specs, k, v, name = String(p.name || '').trim().toLowerCase(), best = '';
     if (sp && typeof sp === 'object') {
@@ -13164,10 +13176,10 @@ function qpProdMatch(list, q) {
     for (i = 0; i < list.length; i++) {
         var p = list[i], h = qpProdHay(p);
         if (!h.flat) continue;
-        var score = 0, hitWords = 0, firstHit = 0;
+        var score = 0, hitWords = 0, firstHit = 0, nameHits = 0;
         for (j = 0; j < words.length; j++) {
-            var s = qpProdWordScore(h, words[j]);
-            if (s) { score += s; hitWords++; if (j === 0) firstHit = s; }
+            var r = qpProdWordScore(h, words[j]);
+            if (r.s) { score += r.s; hitWords++; if (r.name) nameHits++; if (j === 0) firstHit = r.s; }
         }
         if (!hitWords) continue;
         // a close match still has to match the first word typed, which is almost
@@ -13177,9 +13189,10 @@ function qpProdMatch(list, q) {
         // a model or part number typed whole beats everything else
         if (h.model && (h.model === query || h.model.replace(/ /g, '') === query.replace(/ /g, ''))) score += 25;
         if (h.sku && h.sku.replace(/ /g, '') === query.replace(/ /g, '')) score += 25;
+        if (nameHits && h.nameT.length) score += 9 * (nameHits / h.nameT.length);
         if (h.name.indexOf(words[0]) === 0) score += 6;
         if (h.name === query) score += 20;
-        if (p.inStock || p.stock > 0) score += 1;
+        if (p.inStock === true || Number(p.stock) > 0 || /in stock/i.test(String(p.stock || ''))) score += 1;
         var row = { p: p, score: score, exact: hitWords === words.length };
         if (row.exact) full.push(row); else part.push(row);
     }
