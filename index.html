@@ -10707,6 +10707,9 @@ function qpUpdateTotals() {
     let v; try { v = qpRead(); } catch (e) { return; }
     const row = (l, a, bold) => '<div style="display:flex;justify-content:space-between;gap:12px;' + (bold ? 'font-weight:800;color:#0f172a;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px' : 'color:#475569') + '"><span>' + qpEsc(l) + '</span><span>' + (a < 0 ? '- ' : '') + qpCurLabel() + qpMoney(Math.abs(a)) + '</span></div>';
     box.innerHTML = v.totalLines.map(([l, a]) => row(l, a)).join('') + row('Grand total', v.grand, true);
+    // Everything that fills the form in code ends up here, so this is the one
+    // reliable place to tell the live view that the quotation has changed.
+    if (typeof qpLiveNudge === 'function') qpLiveNudge();
 }
 function qpAddManual() {
     const g = id => (qpEl(id).value || '').trim(), name = g('qpm-name');
@@ -13936,6 +13939,7 @@ function qpProdPick(id) {
         if (modal) modal.dataset.productId = String(p.id);
         if (typeof showNotification === 'function') showNotification(p.name + ' is now the main product on this quotation.', 'success');
         try { tlxOpen(p.id); } catch (e) {}
+        qpLiveNudge();
     } else {
         window.qpExtraProducts = window.qpExtraProducts || [];
         var already = window.qpExtraProducts.some(function (x) { return String(x.id) === String(p.id); });
@@ -14064,6 +14068,15 @@ function qpLiveRead() {
 // there was a second button for the real thing. It now builds the actual
 // quotation and shows it, every page of it, so what is on screen is what the
 // client receives. Pictures and the template are cached, so a redraw is quick.
+// Filling a field from code does not raise an input event, so the live view never
+// heard about a machine picked from the catalogue, a turnkey plant put on the
+// quotation, or the tick panel. Anything that fills the form calls this.
+function qpLiveNudge() {
+    if (!window.qpLiveOn) return;
+    clearTimeout(window.qpLiveNudgeTimer);
+    window.qpLiveNudgeTimer = setTimeout(function () { try { qpLivePreview(); } catch (e) {} }, 220);
+}
+
 var qpLiveSeq = 0, qpLiveUrl = null, qpLiveBusy = false, qpLiveAgain = false;
 
 function qpLivePanelStyle(onPhone) {
@@ -14118,8 +14131,13 @@ async function qpLivePreview() {
         if (frame) frame.src = next + '#toolbar=0&navpanes=0&view=FitH';
         if (qpLiveUrl) URL.revokeObjectURL(qpLiveUrl);
         qpLiveUrl = next;
-    } else if (!document.getElementById('qp-live-frame')) {
-        panel.innerHTML = qpLiveShell('<p style="padding:20px;font-size:12.5px;color:#92400e;background:#fffbeb">Could not draw the quotation: ' + qpLiveEsc(failed) + '</p>', onPhone);
+    } else {
+        // No bytes came back. Saying so beats an empty white panel that looks broken.
+        panel.innerHTML = qpLiveShell('<p style="padding:20px;font-size:12.5px;color:#92400e;background:#fffbeb;line-height:1.6">'
+            + (failed ? 'Could not draw the quotation: ' + qpLiveEsc(failed)
+                      : 'Nothing to draw yet \u2014 choose the template and a machine, and this fills in.')
+            + '</p>', onPhone);
+        if (qpLiveUrl) { URL.revokeObjectURL(qpLiveUrl); qpLiveUrl = null; }
     }
     var b2 = document.getElementById('qp-live-busy');
     if (b2) b2.style.display = 'none';
