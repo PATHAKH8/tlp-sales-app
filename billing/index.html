@@ -113,7 +113,7 @@ textarea.in{height:auto;padding:8px 10px;resize:vertical}
 .d-title{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .d-t{font-size:1.8em;font-weight:800;letter-spacing:.04em;color:var(--a2)}
 .d-pill{font-size:.85em;font-weight:700;color:var(--a);border:1px solid var(--a);border-radius:6px;padding:1px 8px}
-.d-copy{font-size:.85em;color:#5B6478}
+.d-copy{font-size:.85em;color:#5B6478;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .d-irn{display:flex;gap:14px;background:#F4F6FA;border-radius:10px;padding:12px;align-items:center}
 .d-qr{width:110px;height:110px;flex:none;background:#fff;padding:4px}.d-qr svg{width:100%;height:100%}
 .d-irnf{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
@@ -1140,6 +1140,33 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<aside class="dside chatter"><div class="row g6"><input class="fin f1" id="noteIn" placeholder="Log a note…" aria-label="Log a note"><button class="btn line sm" id="noteAdd">Log</button></div>' + chatter(inv) + '</aside></div></div>' +
       printHolder(inv, c);
   }
+  var COPY_LABELS = ['Original for recipient', 'Duplicate for transporter', 'Triplicate for supplier'];
+  function printSheet(inv, c) {
+    var pick = (S.settings.printCopies || [true, true, true]).slice();
+    sheet('Print / PDF', '<p class="mut sm">Tick the copies to print. Each copy prints on its own page.</p>' +
+      COPY_LABELS.map(function (l, i) { return '<label class="chk"><input type="checkbox" data-cp="' + i + '"' + (pick[i] ? ' checked' : '') + '> ' + h(l) + '</label>'; }).join('') +
+      '<button class="btn red mt10" id="cpGo" style="width:100%">' + ICON.print + ' Print selected copies</button>', function (el) {
+      $('#cpGo', el).onclick = function () {
+        var sel = $$('[data-cp]', el).map(function (x) { return x.checked; });
+        if (!sel.some(Boolean)) { toast('Tick at least one copy'); return; }
+        S.settings.printCopies = sel; save(); closeSheet();
+        printCopies(inv, c, COPY_LABELS.filter(function (l, i) { return sel[i]; }));
+      };
+    });
+  }
+  function printCopies(inv, c, labels) {
+    var html = labels.map(function (l, i) { return '<div class="pcopy' + (i ? ' pbreak' : '') + '">' + docHtml(inv, c, null, l) + '</div>'; }).join('');
+    var w = null; try { w = window.open('', '_blank'); } catch (e) {}
+    if (!w) { var pa = $('#printArea'); if (pa) { var keep = pa.innerHTML; pa.innerHTML = html; window.print(); setTimeout(function () { pa.innerHTML = keep; }, 1500); } else window.print(); return; }
+    var css = Array.prototype.map.call(document.querySelectorAll('style'), function (x) { return x.outerHTML; }).join('');
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + h(inv.no) + '</title>' + css +
+      '<style>html,body{margin:0;background:#fff;overflow:visible!important;height:auto!important}body *{visibility:visible!important}' +
+      '.pbreak{break-before:page;page-break-before:always}.pcopy .doc{margin:0 auto;box-shadow:none!important;min-height:1090px}' +
+      '@media print{@page{size:A4;margin:0}.pcopy .doc{min-height:1090px}}@media screen{.pcopy{margin:12px auto}}</style></head><body>' + html +
+      '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.focus();window.print();},300);};</scr' + 'ipt></body></html>');
+    w.document.close();
+  }
   function printHolder(inv, c) { return '<div class="offscreen" aria-hidden="true"><div id="printArea">' + docHtml(inv, c) + '</div></div>'; }
   function chatter(inv) {
     var log = (inv.log || []).slice().reverse();
@@ -1366,7 +1393,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   function field(label, inner) { return '<label class="fld"><span>' + label + '</span>' + inner + '</label>'; }
-  function docHtml(inv, c, design) {
+  function docHtml(inv, c, design, copyLabel) {
     var d = design || c.design || DEFAULT_DESIGN, s = d.show, t = C.computeTotals(inv, c), b = inv.buyer || {};
     var spec = C.DOC_TYPES[inv.type];
     var title = inv.type === 'B2B' || inv.type === 'B2C' ? d.title : ({ EXP: 'EXPORT INVOICE', SEZ: 'TAX INVOICE (SEZ)', CRN: 'CREDIT NOTE', DBN: 'DEBIT NOTE', CHL: 'DELIVERY CHALLAN' }[inv.type]);
@@ -1382,7 +1409,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div>GSTIN: <b>' + h(c.gstin || '[GSTIN]') + '</b> · State: ' + h(C.STATES[c.stcd] || '') + ' (' + h(c.stcd) + ')</div>' +
       '<div>' + [c.email, c.phone].filter(Boolean).map(h).join(' · ') + '</div></div></div>' +
       '<div class="d-title"><div class="d-t">' + h(title) + '</div>' + (spec.irn ? '<span class="d-pill">e-Invoice</span>' : '') +
-      '<div class="d-copy">' + h((d.copies || ['Original for recipient'])[0]) + '</div></div></div>';
+      '<div class="d-copy">' + h(copyLabel || (d.copies || ['Original for recipient'])[0]) + '</div></div></div>';
     var irnBlock = inv.irn ? '<div class="d-irn">' + (qr ? '<div class="d-qr">' + qr + '</div>' : '') + '<div class="d-irnf">' +
       '<div><small>IRN</small><code>' + h(inv.irn) + '</code></div><div class="d-g2"><div><small>Ack no. / date</small>' + h(inv.ackNo) + ' · ' + h(fmtDT(inv.ackDt)) + '</div>' +
       (s.ewb && inv.ewbNo ? '<div><small>E-way bill no. / valid till</small>' + h(inv.ewbNo) + (inv.ewbValidTill ? ' · ' + h(fmtDT(inv.ewbValidTill)) : ' · Part B pending') + '</div>' : '') + '</div></div></div>' :
@@ -1397,9 +1424,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
       '<div>Reverse charge: ' + (inv.reverseCharge ? 'Yes' : 'No') + '</div></div></div>';
     var cols = t.kind === 'INTRA' ? ['CGST', 'SGST'] : t.kind === 'INTER' ? ['IGST'] : [];
-    var table = '<table class="d-tbl"><thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th class="r">Qty</th><th class="r">Rate ₹</th><th class="r">Disc ₹</th><th class="r">Taxable ₹</th>' +
+    var table = '<table class="d-tbl"><thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate ₹</th><th class="r">Disc ₹</th><th class="r">Taxable ₹</th>' +
       (cols.length ? '<th class="r">GST %</th>' : '') + '</tr></thead><tbody>' + t.lines.map(function (l) {
-        return '<tr><td>' + l.sl + '</td><td>' + h(l.desc) + '</td><td>' + h(l.hsn) + '</td><td class="r">' + l.qty + ' ' + h(l.unit) + '</td><td class="r">' + C.fmtINR(l.rate) +
+        return '<tr><td>' + l.sl + '</td><td>' + h(l.desc) + '</td><td>' + h(l.hsn) + '</td><td>' + h(l.unit || 'NOS') + '</td><td class="r">' + l.qty + '</td><td class="r">' + C.fmtINR(l.rate) +
           '</td><td class="r">' + (l.disc ? C.fmtINR(l.disc) : '—') + '</td><td class="r">' + C.fmtINR(l.taxable) + '</td>' + (cols.length ? '<td class="r">' + l.gst + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
     var totals = '<div class="d-tot"><div><span>Taxable value</span><b>' + C.fmtINR(t.taxable) + '</b></div>' +
@@ -1948,9 +1975,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       var inv = S.invoices.find(function (i) { return i.id === viewArg; }); if (!inv) return;
       var c = co(inv.companyId), x;
       $$('[data-dtab]').forEach(function (b) { b.onclick = function () { docTab = b.dataset.dtab; render(); }; });
-      if ((x = $('#printBtn'))) x.onclick = function () { window.print(); };
+      if ((x = $('#printBtn'))) x.onclick = function () { printSheet(inv, c); };
       if ((x = $('#viewBill'))) x.onclick = function () {
-        sheet('Bill preview', '<div class="docwrap"><div>' + docHtml(inv, c) + '</div></div><button class="btn line mt10" id="pv_print" style="width:100%">' + ICON.print + ' Print / save as PDF</button>', function (el) { fitDocs(); $('#pv_print', el).onclick = function () { closeSheet(); window.print(); }; });
+        sheet('Bill preview', '<div class="docwrap"><div>' + docHtml(inv, c) + '</div></div><button class="btn line mt10" id="pv_print" style="width:100%">' + ICON.print + ' Print / save as PDF</button>', function (el) { fitDocs(); $('#pv_print', el).onclick = function () { closeSheet(); printSheet(inv, c); }; });
       };
       if ((x = $('#waShare'))) x.onclick = function () {
         var msg = 'Dear ' + inv.buyer.name + ',\n' + C.DOC_TYPES[inv.type].label + ' ' + inv.no + ' dated ' + C.dmy(inv.date) + '\nAmount: ₹' + C.fmtINR(inv.total) + (countsForMoney(inv) && dueOf(inv) > 0.5 ? '\nDue by ' + C.dmy(dueDate(inv).toISOString().slice(0, 10)) : '') +
