@@ -9418,6 +9418,11 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div><label class="qp-l" for="qp-gst-rate">GST rate % (18 for most machines)</label><input id="qp-gst-rate" class="qp-in" type="number" value="18" min="0" step="0.01" oninput="qpUpdateTotals()"></div>
                 </div>
                 <div class="qp-grid">
+                    <div><label class="qp-l" for="qp-size">File size</label>
+                        <select id="qp-size" class="qp-in" onchange="qpSizeRemember(this.value); if (window.qpLiveOn) qpLivePreview();">
+                            <option value="full" selected>Full &mdash; with the About Us page (about 1.2 MB)</option>
+                            <option value="light">Light &mdash; no About Us page (about 350 KB, better for email and WhatsApp)</option>
+                        </select></div>
                     <div><label class="qp-l" for="qp-currency">Currency</label>
                         <select id="qp-currency" class="qp-in" onchange="qpUpdateTotals(); if (window.qpLiveOn) qpLivePreview();">
                             <option value="INR" selected>Indian Rupees (Rs.)</option>
@@ -9775,14 +9780,16 @@ function qpFetchOneImage(url) {
     });
 }
 async function qpImageToJpeg(img) {
-    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cap = (typeof qpIsLight === 'function' && qpIsLight()) ? 1000 : 1400;
+    const scale = Math.min(1, cap / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    const q = (typeof qpIsLight === 'function' && qpIsLight()) ? 0.72 : 0.9;
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
     return blob ? await blob.arrayBuffer() : null;
 }
 async function qpLoadImage(urls) {
@@ -9929,9 +9936,14 @@ async function generateQuotePdf() {
         setF('partner_id__commercial_partner_id__vat', v.gstin);
         setF('client_order_ref', v.ref);
         mf.flatten();
-        const [coverPage, aboutPage] = await out.copyPages(master, [0, 1]);
+        const light = qpIsLight();
+        // Copy only the pages that are wanted. Copying the About Us page and then
+        // not adding it still carried all of its artwork into the file, which is
+        // why leaving it out saved almost nothing.
+        const copied = await out.copyPages(master, light ? [0] : [0, 1]);
+        const coverPage = copied[0], aboutPage = light ? null : copied[1];
         out.addPage(coverPage);
-        out.addPage(aboutPage);                         // About Us page, unchanged (page 02)
+        if (!light) out.addPage(aboutPage);             // About Us page, unchanged (page 02)
 
         // Cover "Our Presence" strip: the branch the quote is made from is the one marked red
         const cityKey = String(SL.coverCity || '').trim().toLowerCase(), cx = QP_COVER_CITIES[cityKey];
@@ -9991,8 +10003,12 @@ async function generateQuotePdf() {
         }
 
         // 3. Quote pages sit on the About-Us page frame (page 2 of the master).
-        const aboutRef = await out.embedPage(master.getPage(1));
-        let page = null, y = 0, pageNo = 3, cur = null;
+        // Embed the copy that is already in this document, not the master's page:
+        // embedding from the master brought a second copy of every picture on it.
+        // In light mode it is not embedded at all: that page's artwork is the 872 KB,
+        // and a plain header in the same colours is drawn in its place.
+        const aboutRef = light ? null : await out.embedPage(aboutPage);
+        let page = null, y = 0, pageNo = light ? 2 : 3, cur = null;
         const H = QP_H;
         const R = (x0, t0, x1, t1, color) => page.drawRectangle({ x: x0, y: H - t1, width: x1 - x0, height: t1 - t0, color });
         const T = (s, x, base, size, o = {}) => page.drawText(qpClean(s), { x, y: H - base, size, font: o.bold ? F.bold : F.reg, color: o.color || C.ink });
@@ -10014,7 +10030,28 @@ async function generateQuotePdf() {
         const ensure = h => { if (y + h > QP_BOT) startPage(cur.label, cur.title + ' (contd.)', cur.subtitle); };
         const startPage = (label, title, subtitle) => {
             page = out.addPage([QP_W, H]);
-            page.drawPage(aboutRef, { x: 0, y: 0, width: QP_W, height: H });
+            if (aboutRef) page.drawPage(aboutRef, { x: 0, y: 0, width: QP_W, height: H });
+            else {
+                // The About Us page carried the branding on every sheet as well as
+                // 872 KB of artwork. Drawn here instead, for almost no bytes: the
+                // navy spine, the wordmark, the rule under the header and the
+                // footer line, so a light quotation is still plainly ours.
+                R(0, 0, QP_W, 116, qpHex('#ebedef'));
+                R(0, 116, QP_W, QP_H, C.white);
+                R(0, 0, 66, QP_H, C.navy);                                  // the spine
+                R(66, 114, QP_W, 117, qpHex('#17a2a8'));                    // rule under the header
+                T('TLP', 80, 52, 21, { bold: true, color: qpHex('#0c7cc0') });
+                T('PATHAK', 126, 52, 21, { bold: true, color: C.navy });
+                T('GROUP', 126, 66, 9.5, { bold: true, color: C.navy });
+                T('Machines for Future', 80, 80, 7.5, { bold: true, color: qpHex('#0c7cc0') });
+                page.drawText(qpClean('TL PATHAK GROUP  \u2014  MACHINES FOR FUTURE  \u2014  SINCE 1960'), {
+                    x: 26, y: 150, size: 7, font: F.reg, color: qpHex('#7f93ad'),
+                    rotate: PDFLib.degrees(90)
+                });
+                T('Think Machines, Think Us.', QP_L, QP_BOT + 18, 8.5, { bold: true, color: C.navy });
+                var foot = String(SL.contact || 'info@pathak.in \u00b7 www.tlpathakgroup.com');
+                T(foot, 565 - W(foot, 8), QP_BOT + 18, 8, { color: C.grey });
+            }
             R(300, 28, 568, 100, qpHex('#ebedef'));        // remove About-Us title and pill (header tint)
             R(0, 62, 52, 116, C.red);                      // page tab
             R(66, QP_TOP, 574, 799, C.white);             // clear the About-Us body incl. card edges
@@ -13935,6 +13972,17 @@ var qpLiveOn = false, qpLiveTimer = null, qpLiveBound = false;
 
 // Whether the live view is wanted is remembered against the login, so somebody who
 // likes it gets it every time and somebody who does not is never shown it again.
+// The About Us page is 872 KB of a 1.2 MB quotation. Leaving it out brings the
+// file to about 350 KB, which matters on WhatsApp and on a slow connection.
+function qpSizeKey() {
+    var who = '';
+    try { who = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : ''; } catch (e) {}
+    return 'tlp_quote_size_' + who;
+}
+function qpSizeRemember(v) { try { localStorage.setItem(qpSizeKey(), v === 'light' ? 'light' : 'full'); } catch (e) {} }
+function qpSizeWanted() { try { return localStorage.getItem(qpSizeKey()) === 'light' ? 'light' : 'full'; } catch (e) { return 'full'; } }
+function qpIsLight() { var el = document.getElementById('qp-size'); return (el ? el.value : qpSizeWanted()) === 'light'; }
+
 function qpLiveKey() {
     var who = '';
     try { who = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : ''; } catch (e) {}
@@ -14069,6 +14117,33 @@ async function qpLivePreview() {
     if (b2) b2.style.display = 'none';
     if (qpLiveAgain) { qpLiveAgain = false; qpLivePreview(); }
 }
+
+
+// The live view follows the quotation: it opens with it for whoever asked to have
+// it, and closes with it. Closing it that way is not taken as changing your mind.
+// (This wrapper was lost when the preview was rewritten; without it the panel
+// stayed open after the quotation was closed.)
+(function () {
+    var close = window.closeQuotePdf, open = window.openQuotePdf;
+    if (typeof close === 'function') {
+        window.closeQuotePdf = function () {
+            try { if (qpLiveOn) qpLiveToggle(true); } catch (e) {}
+            return close.apply(this, arguments);
+        };
+    }
+    if (typeof open === 'function') {
+        window.openQuotePdf = function () {
+            var r = open.apply(this, arguments);
+            try {
+                var sz = document.getElementById('qp-size');
+                if (sz) sz.value = qpSizeWanted();
+                if (qpLiveWanted() && !qpLiveOn) setTimeout(function () { qpLiveToggle(true); }, 250);
+                else if (qpLiveOn) setTimeout(qpLivePreview, 250);
+            } catch (e) {}
+            return r;
+        };
+    }
+})();
 
 function qpLiveShell(inner, onPhone) {
     return '<div style="' + (onPhone ? 'width:100%;max-width:520px;margin:auto 0 0;border-radius:18px 18px 0 0' : 'border-radius:12px')
