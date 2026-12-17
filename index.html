@@ -14112,14 +14112,27 @@ async function qpLivePreview() {
     qpLiveBusy = true;
     var bytes = null, failed = '';
     var wasPreview = window.qpPreviewOnly;
+    var statusEl = document.getElementById('qp-status');
+    var statusWas = statusEl ? statusEl.textContent : '';
+    // generateQuotePdf catches its own errors: it writes the reason to the status
+    // line and returns normally. So a refusal arrives here as "no bytes and no
+    // error", and the reason has to be read back off that line. While the live
+    // view is drawing, its toasts are held back - one per keystroke is no help.
+    var noteWas = window.showNotification;
+    if (typeof noteWas === 'function') window.showNotification = function () {};
     try {
         window.qpPreviewOnly = true; window.qpPreviewBytes = null;
         await generateQuotePdf();
         bytes = window.qpPreviewBytes;
+        if (!bytes && statusEl) {
+            failed = String(statusEl.textContent || '').replace(/^Could not create the PDF:\s*/i, '').trim();
+        }
     } catch (e) {
         failed = (e && e.message) ? e.message : 'the quotation could not be drawn';
     } finally {
         window.qpPreviewOnly = wasPreview;
+        if (typeof noteWas === 'function') window.showNotification = noteWas;
+        if (statusEl) statusEl.textContent = statusWas;      // the form's own status is not the live view's to use
         qpLiveBusy = false;
     }
     if (seq !== qpLiveSeq || !qpLiveOn) { if (qpLiveAgain) { qpLiveAgain = false; qpLivePreview(); } return; }
@@ -14134,7 +14147,7 @@ async function qpLivePreview() {
     } else {
         // No bytes came back. Saying so beats an empty white panel that looks broken.
         panel.innerHTML = qpLiveShell('<p style="padding:20px;font-size:12.5px;color:#92400e;background:#fffbeb;line-height:1.6">'
-            + (failed ? 'Could not draw the quotation: ' + qpLiveEsc(failed)
+            + (failed ? qpLiveEsc(failed)
                       : 'Nothing to draw yet \u2014 choose the template and a machine, and this fills in.')
             + '</p>', onPhone);
         if (qpLiveUrl) { URL.revokeObjectURL(qpLiveUrl); qpLiveUrl = null; }
