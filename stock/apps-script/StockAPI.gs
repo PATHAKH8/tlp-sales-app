@@ -128,7 +128,7 @@ function out_(o, cb) {
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
 }
 function handle_(p, isPost) {
-  P_MEMO = null; SS_MEMO = null; APPSS_MEMO = null; ROWS_MEMO = null;   // fresh for every request
+  P_MEMO = null; SS_MEMO = null; APPSS_MEMO = null; ROWS_MEMO = null; AI_WHO = null;   // fresh for every request
   const cb = p.callback;
   try {
     const a = p.action || 'all';
@@ -142,6 +142,7 @@ function handle_(p, isPost) {
     if (me.mustChange) return out_({ ok: false, error: 'CHANGE_PASSWORD' }, cb);
     if (a === 'me') return out_({ ok: true, user: pub_(me) }, cb);
     const admin = me.role === 'admin', viewer = me.role === 'viewer', cost = admin || !!me.cost;
+    AI_WHO = me;
     const wbr = (admin || me.allBranches) ? '' : (me.location || '-none-');   // where they may CHANGE stock ('' = everywhere)
     const br = (admin || me.allBranches || me.manager) ? '' : wbr;           // what they SEE ('' = every branch) — managers see all, change own
     if (a === 'myLocation') { if (!wbr && p.location) { P.setProperty('LOC_' + me.email, String(p.location)); P.setProperty('UVER', String(Date.now())); } return out_({ ok: true, location: wbr || String(p.location || '') }, cb); }
@@ -162,6 +163,13 @@ function handle_(p, isPost) {
         return out_({ ok: true, data: rows_(SH_LOG, LOG_COLS).filter(r => String(r.itemId) === it.id).slice(-300).map(r => ({ at: +r.at, by: r.by, action: r.action, qty: +r.qty || 0, from: r.from, to: r.to, note: r.note })) }, cb); }
       if (a === 'log') return out_({ ok: true, data: logRange_(+p.from || 0, +p.to || Date.now(), br || String(p.location || '')) }, cb);
       if (a === 'all') return out_({ ok: true, data: state_(cost, br, me) }, cb);
+      if (a === 'file') {   // a private bill, price-list page or Price Book proof, only for people allowed to see it
+        const fid = String(p.id || '').replace(/^tlpfile:/, '').replace(/\.pdf$/, '');
+        if (!/^[\w-]{20,}$/.test(fid) || !fileOk_(me, fid, cost, br)) throw new Error('You cannot open this file');
+        const f = DriveApp.getFileById(fid); if (f.getSize() > 16 * 1024 * 1024) throw new Error('File too big to open here');
+        const b = f.getBlob();
+        return out_({ ok: true, data: { mime: b.getContentType() || 'application/octet-stream', b64: Utilities.base64Encode(b.getBytes()) } }, cb);
+      }
       if (a === 'buyPrices') { if (!cost) return out_({ ok: false, error: 'Your login cannot see buy prices' }, cb); return out_({ ok: true, data: buyPrices_() }, cb); }
       if (a === 'summary') return out_({ ok: true, data: summary_(p.q || '', br || p.location || '') }, cb);
       if (a === 'catalogue') return out_({ ok: true, data: catalogue_() }, cb);
@@ -292,7 +300,7 @@ function saveCompany_(c) {
 function deleteCompany_(id) { P.setProperty('COMPANIES', JSON.stringify(companies_().filter(x => x.id !== id))); return {}; }
 /* who sees which bills: own bills always; plus the companies listed ('*' = all). Older settings carry over. */
 /* what a login may DO. Admin: everything. View-only: nothing. Staff: as the admin ticks (defaults = everything except confirm, which branch in-charges get). */
-const PERMS = ['add', 'edit', 'move', 'sell', 'buy', 'confirm', 'stickers', 'count'];
+const PERMS = ['add', 'edit', 'move', 'sell', 'buy', 'confirm', 'stickers', 'count', 'ai'];
 function perms_(email, role, location) {
   const o = {}; if (role === 'admin' || role === 'viewer') { PERMS.forEach(k => o[k] = role === 'admin'); return o; }
   let v = null; try { v = JSON.parse(P.getProperty('PERM_' + email) || 'null'); } catch (e) {}
@@ -408,8 +416,10 @@ function savePhotos_(arr, label, inv) {
     if (!m) return;
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (label || 'machine').replace(/[^\w\- ]/g, '').slice(0, 40) + '_' + Date.now() + '_' + ix + '.jpg');
     const file = f.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    urls.push('https://lh3.googleusercontent.com/d/' + file.getId() + '=w1600');   // public image address: loads on any phone
+    // Machine photos are public so they load anywhere and can go on WhatsApp. Bills and price lists
+    // stay private to the owner's Drive: the app fetches them through the 'file' action after sign-in.
+    if (!inv) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    urls.push('https://lh3.googleusercontent.com/d/' + file.getId() + '=w1600');
   });
   return urls;
 }
@@ -911,8 +921,61 @@ function summary_(q, location) {
   return { groups: list, byLocation: byLoc, total: list.reduce((a, g) => a + g.total, 0), free: list.reduce((a, g) => a + g.free, 0), ver: P.getProperty('VER') || '0' };
 }
 
+
+/* ---------------- private files (bills, price lists, Price Book proof) ---------------- */
+// What the app sees instead of a Drive link: "tlpfile:<id>" (".pdf" added for PDFs). The app swaps it
+// for the real picture through the signed-in 'file' action, so a copied link opens nothing.
+function privTok_(u) {
+  u = String(u || ''); if (/^tlpfile:/.test(u)) return u;
+  const m = u.match(/(?:\/d\/|[?&]id=)([\w-]{20,})/); if (!m) return u;
+  return 'tlpfile:' + m[1] + (/\/view(\?|$)/.test(u) ? '.pdf' : '');
+}
+function fileOk_(me, fid, cost, br) {
+  const has = s => String(s || '').indexOf(fid) >= 0, myBy = String(me.name || me.email).slice(0, 40);
+  const V = me.vis || vis_(me.email, me.role === 'admin', cost);
+  const here = r => !br || String(r.locationId || '') === br, co = r => String(r.company || '') || coOfLoc_(r.locationId);
+  if (rows_(SH_INV, INV_COLS).some(r => has(r.images) && here(r) && (String(r.by) === myBy || canSee_(V.b, co(r))))) return true;
+  if (rows_(SH_SINV, SINV_COLS).some(r => has(r.images) && here(r) && (String(r.by) === myBy || canSee_(V.s, co(r))))) return true;
+  if (!cost) return false;
+  if (rows_(SH_PL, PL_COLS).some(r => has(r.pages))) return true;
+  try { if (rows_(PB_RATES, PB_RATE_COLS).some(r => has(r.proof))) return true; } catch (e) {}
+  return false;
+}
+// Run ONCE from the editor after updating: takes "anyone with the link" off every bill, price list and
+// Price Book file already saved. Machine photos, videos and voice notes are left as they are.
+function lockBillFiles() {
+  let n = 0;
+  ['INV_FOLDER', 'SALE_FOLDER'].forEach(k => {
+    const id = P.getProperty(k); if (!id) return;
+    const it = DriveApp.getFolderById(id).getFiles();
+    while (it.hasNext()) { const f = it.next(); if (f.getSharingAccess() !== DriveApp.Access.PRIVATE) { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); n++; } }
+  });
+  Logger.log('Made private: ' + n + ' files');
+}
+
+/* ---------------- AI limits ---------------- */
+// Admin ticks "Use AI" per person (on unless unticked). Daily caps, changeable in Script properties:
+//   AI_DAY_USER (default 60 per person)   AI_DAY_ALL (default 600 for the whole company). Admins are never blocked.
+let AI_WHO = null;
+function aiGate_() {
+  const me = AI_WHO; if (!me) return;                    // timed jobs and the editor are not limited
+  const admin = me.role === 'admin';
+  if (!admin && me.role !== 'viewer' && (me.perms || perms_(me.email, me.role, me.location)).ai === false) throw new Error('Your admin has not turned on AI features for your login');
+  const day = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  {   // no lock here: a rare miss of one count is fine, a stalled request is not
+    let c = {}; try { c = JSON.parse(P_REAL.getProperty('AI_COUNT') || '{}'); } catch (e) {}
+    if (c.day !== day) c = { day: day, all: 0, u: {} };
+    const uMax = +(P.getProperty('AI_DAY_USER') || 60), aMax = +(P.getProperty('AI_DAY_ALL') || 600), e = String(me.email || '');
+    if (!admin && (c.u[e] || 0) >= uMax) throw new Error('AI limit reached for today (' + uMax + ' uses). It resets at midnight — ask the admin if you need more.');
+    if (!admin && c.all >= aMax) throw new Error('The company AI limit for today is used up. It resets at midnight.');
+    c.u[e] = (c.u[e] || 0) + 1; c.all++;
+    P_REAL.setProperty('AI_COUNT', JSON.stringify(c));
+  }
+}
+
 /* ---------------- Gemini ---------------- */
 function gemini_(parts, json, temp) {
+  aiGate_();
   const key = P.getProperty('GEMINI_KEY');
   if (!key) throw new Error('GEMINI_KEY not set in Script properties');
   const model = P.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
@@ -941,7 +1004,7 @@ function purchases_() {
     let lines = []; try { lines = r.linesJson ? JSON.parse(r.linesJson) : []; } catch (e) {}
     const d = r.date instanceof Date ? Utilities.formatDate(r.date, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r.date || '');
     return { id: String(r.id), date: d, supplier: r.supplier, gstin: r.gstin, invoiceNo: String(r.invoiceNo || ''), locationId: r.locationId,
-      subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean) : [],
+      subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean).map(privTok_) : [],
       notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines, company: String(r.company || '') || coOfLoc_(r.locationId) };
   });
 }
@@ -989,7 +1052,7 @@ function sales_() {
     const c = (cl.find(x => String(x.key) === String(r.clientKey)) || {});
     return { id: String(r.id), date: d_(r.date), invoiceNo: String(r.invoiceNo || ''), seller: r.seller, clientKey: String(r.clientKey), locationId: r.locationId,
       client: { name: r.clientName || c.name || '', gstin: r.clientGstin || c.gstin || '', phone: String(r.clientPhone || c.phone || ''), email: c.email || '', address: c.address || '', city: c.city || '', state: c.state || '', contactPerson: c.contactPerson || '' },
-      subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean) : [],
+      subtotal: n_(r.subtotal), tax: n_(r.tax), freight: n_(r.freight), total: n_(r.total), images: r.images ? String(r.images).split(' ').filter(Boolean).map(privTok_) : [],
       notes: r.notes, by: r.by, createdAt: +r.createdAt || 0, lines: lines, stockOut: so, company: String(r.company || '') || coOfLoc_(r.locationId) };
   });
 }
@@ -1045,7 +1108,7 @@ function plNet_(it, disc) { const p = n_(it.listPrice), g = n_(it.gst); const ex
 function priceLists_() {
   const items = rows_(SH_PLI, PLI_COLS);
   return rows_(SH_PL, PL_COLS).map(r => ({ id: String(r.id), manufacturer: r.manufacturer, brand: r.brand, validFrom: d_(r.validFrom), currency: r.currency || 'INR', discount: n_(r.discount), terms: r.terms, fileName: r.fileName,
-    pages: r.pages ? String(r.pages).split(' ').filter(Boolean) : [], itemCount: +r.itemCount || 0, by: r.by, createdAt: +r.createdAt || 0,
+    pages: r.pages ? String(r.pages).split(' ').filter(Boolean).map(privTok_) : [], itemCount: +r.itemCount || 0, by: r.by, createdAt: +r.createdAt || 0,
     items: items.filter(i => String(i.listId) === String(r.id)).map(i => ({ category: i.category, group: i.group, model: String(i.model || ''), desc: i.desc, specs: i.specs, listPrice: n_(i.listPrice), gst: n_(i.gst), priceIncludesGst: i.priceIncludesGst === true || i.priceIncludesGst === 'TRUE', unit: i.unit, notes: i.notes, type: i.type, size: i.size })) }));
 }
 function savePriceList_(rec, photos, by) {
@@ -1136,7 +1199,8 @@ function upsertUser_(u, newTempPassword) {
     const t = appUsers_();
     if (!ex) {
       const row = { id: Utilities.getUuid(), email: email, full_name: String(u.name || email.split('@')[0]), role: u.role === 'admin' ? 'admin' : 'sales', approved: u.active !== false,
-        can_view_cost: u.role === 'admin' || !!u.cost, can_edit_prices: u.role === 'admin', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), salt: '', password_hash: '' };
+        can_view_cost: u.role === 'admin' || !!u.cost, can_edit_prices: u.role === 'admin', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), salt: '', password_hash: '',
+        access: u.role === 'admin' ? '' : 'stock' };   // a blank list would open every app; new people start with Stock only
       let rowNo = 2; const ids = t.sh.getRange(2, 1, Math.max(t.sh.getLastRow() - 1, 1), 1).getValues();
       for (let i = 0; i < ids.length; i++) if (ids[i][0] !== '') rowNo = i + 3;   // the dashboard pre-fills checkbox rows
       t.sh.getRange(rowNo, 1, 1, t.h.length).setValues([t.h.map(k => row[k] === undefined ? '' : row[k])]);

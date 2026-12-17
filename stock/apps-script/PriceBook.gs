@@ -248,7 +248,7 @@ function pbRec_(r) {
   return { id: String(r.id), date: pbDay_(r.date), key: String(r.key || '').toLowerCase(), model: r.model, supplier: String(r.supplier || ''), supplierCity: String(r.supplierCity || ''),
     theirModel: String(r.theirModel || ''), rate: n_(r.rate), gstMode: String(r.gstMode || 'extra'), gst: n_(r.gst) || 18, freight: n_(r.freight),
     deliveredTo: String(r.deliveredTo || ''), validTill: pbDay_(r.validTill), payTerms: String(r.payTerms || ''), accessories: String(r.accessories || ''),
-    source: String(r.source || ''), proof: String(r.proof || ''), notes: String(r.notes || ''), status: String(r.status || ''), by: String(r.by || ''), decidedBy: String(r.decidedBy || ''),
+    source: String(r.source || ''), proof: String(r.proof || '').split(' ').filter(Boolean).map(privTok_).join(' '), notes: String(r.notes || ''), status: String(r.status || ''), by: String(r.by || ''), decidedBy: String(r.decidedBy || ''),
     createdAt: +r.createdAt || 0, raw: String(r.raw || ''), currency: String(r.currency || 'INR').toUpperCase() || 'INR', fxRate: n_(r.fxRate), incoterm: String(r.incoterm || ''),
     seaFreight: n_(r.seaFreight), insurance: n_(r.insurance), clearing: n_(r.clearing), inland: n_(r.inland), minQty: n_(r.minQty) || 1, leadDays: n_(r.leadDays),
     itc: String(r.itc || ''), dutyPct: r.dutyPct === '' || r.dutyPct === undefined ? '' : n_(r.dutyPct) };
@@ -581,7 +581,7 @@ function pbSaveFiles_(arr, label) {
     const m = String(d).match(/^data:((?:image\/[\w.+-]+)|application\/pdf);base64,(.+)$/); if (!m) return;
     const pdf = m[1] === 'application/pdf';
     const file = f.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], String(label || 'rate').replace(/[^\w\- ]/g, '').slice(0, 40) + '_' + Date.now() + '_' + ix + (pdf ? '.pdf' : '.jpg')));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    // kept private: the Price Book app opens it through the signed-in 'file' action
     urls.push(pdf ? 'https://drive.google.com/file/d/' + file.getId() + '/view' : 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1600');
   });
   return urls;

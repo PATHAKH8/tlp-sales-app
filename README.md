@@ -2,13 +2,13 @@
 
 - `index.html` – the app (host it on GitHub Pages).
 - `config.json` – holds the web app URL so the whole team is connected.
-- `apps-script/Code.gs` – the backend. It is pasted into a Google Sheet, not served from GitHub.
+- The backend (`Code.gs`) is not kept in this public repo. The owner keeps it privately and pastes it into the Google Sheet's Apps Script.
 
 ## Set up once (about 10 minutes)
 
 ### A. Backend (Google)
 1. Create a new Google Sheet named **TL Pathak App Data**, using the Google account that owns the master catalog sheet.
-2. Extensions → Apps Script. Delete what is there, paste all of `apps-script/Code.gs`, Save.
+2. Extensions → Apps Script. Delete what is there, paste all of the sales app `Code.gs` (owner's private copy), Save.
 3. Choose the function `setup` and press Run. Allow the permissions (Advanced → Go to project, if Google warns that the app is unverified).
 4. Deploy → New deployment → type **Web app** → Execute as **Me** → Who has access **Anyone** → Deploy. Copy the URL ending in `/exec`.
 

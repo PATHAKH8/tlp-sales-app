@@ -108,6 +108,18 @@ const S={qty:1,suppliers:null,sup:null,api:'',session:ls.get('tlp_sess')||ls.get
   rq:{q:'',f:[],g:'',v:innerWidth<700?'kanban':'list'},lq:{q:'',f:'all',g:'category'}};
 
 /* ---------- server ---------- */
+/* Proof files are private: the server sends "tlpfile:<id>" and the file is fetched after sign-in. */
+const PRIV={},PRIV_PH='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+function pf(t){t=String(t||'');if(!t.startsWith('tlpfile:'))return t;const id=t.slice(8),v=PRIV[id];if(v&&v!=='…'&&v!=='x')return v;
+  if(!v){PRIV[id]='…';api('file',{id:id}).then(j=>{const d=j.data||{},bin=atob(d.b64||''),a=new Uint8Array(bin.length);for(let x=0;x<bin.length;x++)a[x]=bin.charCodeAt(x);
+    const u=URL.createObjectURL(new Blob([a],{type:d.mime||(/\.pdf$/.test(id)?'application/pdf':'image/jpeg')}));PRIV[id]=u;
+    document.querySelectorAll(`a[href*="tlpf-${id}"]`).forEach(el=>el.href=u);document.querySelectorAll(`img[src*="tlpf-${id}"]`).forEach(el=>el.src=u)}).catch(()=>{PRIV[id]='x'})}
+  return PRIV_PH+'#tlpf-'+id}
+function openPf(t){t=String(t||'');if(!t.startsWith('tlpfile:')){window.open(t,'_blank','noopener');return false}
+  const w=window.open('','_blank');const go=u=>{if(w)w.location.href=u;else location.href=u};const id=t.slice(8);
+  if(PRIV[id]&&PRIV[id].startsWith('blob:')){go(PRIV[id]);return false}PRIV[id]='';pf(t);
+  const iv=setInterval(()=>{const v=PRIV[id];if(v&&v.startsWith('blob:')){clearInterval(iv);go(v)}else if(v==='x'){clearInterval(iv);if(w)w.close();toast('Could not open this file')}},300);return false}
+const isPdf=u=>/\/view$|\.pdf$/.test(u);
 async function api(action,params,post){
   if(!S.api)throw new Error('No server address');
   let r;
@@ -236,7 +248,7 @@ function detailsCard(p){const m=p.margin,u=p.unit;
       :`${s.freight?rs(s.freight):'freight nil'}${s.approx?' <span class="small mute">approx.</span>':''}${b.gstCost?'<div class="small mute">GST not claimable '+rs(b.gstCost)+'</div>':''}${s.money?'<div class="small mute">advance '+rs(s.money)+'</div>':''}`}
       ${(s.calcNotes||[]).filter(n=>!/sea freight/.test(n)).map(n=>`<div class="small" style="color:var(--warn)">${esc(n)}</div>`).join('')}</td>
     <td><b>${rs(s.landed)}</b></td><td>${s.leadDays?'~'+s.leadDays+' days':'—'}</td>
-    <td>${pill(s.status)}<div class="small mute">${s.days} days · ${esc(s.source)}</div>${s.proof?'<div>'+s.proof.split(' ').map((u,k)=>`<a class="small" href="${esc(u)}" target="_blank" rel="noopener">Proof ${k+1}</a>`).join(' ')+'</div>':''}</td>
+    <td>${pill(s.status)}<div class="small mute">${s.days} days · ${esc(s.source)}</div>${s.proof?'<div>'+s.proof.split(' ').map((u,k)=>`<a class="small" href="#" onclick="return openPf('${esc(u)}')">Proof ${k+1}</a>`).join(' ')+'</div>':''}</td>
     <td>${S.me.admin?`<a class="btn sm" href="${waLink(s,p)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function waLink(s,p){const t=`Namaste, please share your current rate for ${s.theirModel||p.model}, with GST, freight to ${p.city} and validity. — TL Pathak Group`;
   const ph=String(s.phone||'').replace(/\D/g,'');return 'https://wa.me/'+(ph?(ph.length===10?'91'+ph:ph):'')+'?text='+encodeURIComponent(t)}
@@ -400,7 +412,7 @@ function rateForm(){const r=S.rate;if(!r)return ratesView();const A=S.me.admin;
    ${f('minQty','Price applies from quantity','number')}${f('leadDays','Delivery days','number')}${f('validTill','Valid till','date')}${f('payTerms','Payment terms')}${f('accessories','Accessories included')}${f('source','Source')}</div>
   ${(()=>{const c=r.calc||{};return `<div class="note" style="margin-top:14px">Landed cost <b>${rs(r.landed)}</b>${c.foreign?` at ${esc(r.deliveredTo||'the port city')} <span class="small mute">= value ${rs(c.value)} (₹${c.fx||'?'}/${esc(c.currency)}, ${esc(c.incoterm)}) + sea ${rs(c.sea)} + insurance ${rs(c.insurance)} + duty ${rs(c.duty)}${c.hsCode?' (HS '+esc(c.hsCode)+')':''} + clearing ${rs(c.clearing)} + inland ${rs(c.inland)}${c.money?' + cost of advance '+rs(c.money):''}</span>`:(r.deliveredTo?' at '+esc(r.deliveredTo):'')} <span class="small mute">(saved values)</span>
    ${(c.calcNotes||[]).map(n=>`<div class="small" style="color:var(--warn)">${esc(n)}</div>`).join('')}</div>`})()}</div>
-  ${r.proof?`<div class="card"><h2>Proof</h2><div class="thumbs">${r.proof.split(' ').map((u,k)=>/\/view$/.test(u)?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">PDF ${k+1}</a>`:`<a class="t" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Proof ${k+1}"></a>`).join('')}</div></div>`:''}
+  ${r.proof?`<div class="card"><h2>Proof</h2><div class="thumbs">${r.proof.split(' ').map((u,k)=>isPdf(u)?`<a class="t" href="#" onclick="return openPf('${esc(u)}')">PDF ${k+1}</a>`:`<a class="t" href="${esc(pf(u))}" target="_blank" rel="noopener"><img src="${esc(pf(u))}" alt="Proof ${k+1}"></a>`).join('')}</div></div>`:''}
   <div class="card"><h2>History</h2><div class="line"><span>Added</span><span>${esc(r.by)} · ${r.createdAt?new Date(r.createdAt).toLocaleString('en-IN'):''}</span></div>${r.decidedBy?`<div class="line"><span>${st==='rejected'?'Rejected':'Approved'} by</span><span>${esc(r.decidedBy)}</span></div>`:''}${r.notes?`<div class="line"><span>Note</span><span>${esc(r.notes)}</span></div>`:''}
   ${r.raw?`<details style="margin-top:8px"><summary class="small">Original message</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg);padding:10px;border-radius:8px">${esc(r.raw)}</pre></details>`:''}
   ${A?`<button class="btn sm warn" style="margin-top:12px" onclick="delRate()">Delete this rate</button>`:''}</div></main>`}

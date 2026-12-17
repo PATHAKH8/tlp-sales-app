@@ -9,7 +9,7 @@ Until step 1 is done:
 
 ## 1. Server (one time, about 10 minutes)
 
-1. Go to script.google.com and click **New project**. Name it *TL Pathak Billing*. Paste in `billing/apps-script/Code.gs` and click Save.
+1. Go to script.google.com and click **New project**. Name it *TL Pathak Billing*. Paste in the billing `Code.gs` (owner's private copy — it is not kept in this public repo) and click Save.
 2. Open **Project Settings › Script properties** and add:
    - `APP_SHEET_ID` = `1k5CiScn8wOirHdnOFpRc0aTJSUG8Xvj9XtdIggbm-IU` (the "TL Pathak App Data" sheet)
    - `APP_TOKEN_SECRET` = copy the value of `TOKEN_SECRET` from the **Sales app's** Apps Script, under Project Settings › Script properties. This is what makes one login work in every app. It is the same value the Stock app uses.

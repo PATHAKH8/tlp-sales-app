@@ -468,9 +468,18 @@ const meTag=()=>MODE==='claude'?(K.meId||''):((CFG.user&&CFG.user.name)||'Someon
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function okUrl(u){return typeof u==='string'&&(/^data:image\//.test(u)||/^https:\/\//.test(u)||/^\/_blob\/[\w-]+$/.test(u))}
+function okUrl(u){return typeof u==='string'&&(/^data:image\//.test(u)||/^blob:/.test(u)||/^tlpfile:[\w.-]+$/.test(u)||/^https:\/\//.test(u)||/^\/_blob\/[\w-]+$/.test(u))}
 // Drive "thumbnail" links only load when the phone is signed in to that Google account; this public image address loads everywhere
-function fixImg(u,w){if(typeof u!=='string')return u;const m=u.match(/drive\.google\.com\/(?:thumbnail\?id=|uc\?[^#]*?id=|file\/d\/)([\w-]{20,})(?:.*?sz=w(\d+))?/);if(m)return `https://lh3.googleusercontent.com/d/${m[1]}=w${w||m[2]||800}`;
+/* Bills and price lists are private: the server sends "tlpfile:<id>" and the picture is fetched after sign-in.
+   Until it arrives a blank stands in, marked so it can be swapped in place without redrawing the screen. */
+const PRIV={},PRIV_PH='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+function privUrl(t){const id=t.slice(8),v=PRIV[id];if(v&&v!=='…'&&v!=='x')return v;
+  if(!v&&MODE==='sheet'){PRIV[id]='…';SB.get({action:'file',id:id}).then(j=>{const d=j.data||{},bin=atob(d.b64||''),a=new Uint8Array(bin.length);for(let x=0;x<bin.length;x++)a[x]=bin.charCodeAt(x);
+    const u=URL.createObjectURL(new Blob([a],{type:d.mime||(/\.pdf$/.test(id)?'application/pdf':'image/jpeg')}));PRIV[id]=u;
+    document.querySelectorAll(`[style*="tlpf-${id}"]`).forEach(el=>el.style.backgroundImage=`url("${u}")`);
+    document.querySelectorAll(`a[href*="tlpf-${id}"]`).forEach(el=>el.href=u);document.querySelectorAll(`img[src*="tlpf-${id}"]`).forEach(el=>el.src=u)}).catch(()=>{PRIV[id]='x'})}
+  return PRIV_PH+'#tlpf-'+id}
+function fixImg(u,w){if(typeof u!=='string')return u;if(u.startsWith('tlpfile:'))return privUrl(u);const m=u.match(/drive\.google\.com\/(?:thumbnail\?id=|uc\?[^#]*?id=|file\/d\/)([\w-]{20,})(?:.*?sz=w(\d+))?/);if(m)return `https://lh3.googleusercontent.com/d/${m[1]}=w${w||m[2]||800}`;
   /* small sizes for small boxes: Google photo links and YouTube thumbnails both come in sizes */
   if(w&&/lh3\.googleusercontent\.com\/d\/[\w-]+=[ws]\d+/.test(u))return u.replace(/=[ws]\d+[^\s]*$/,'=w'+w);
   const y=u.match(/^(https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/)(?:maxresdefault|sddefault|hqdefault|mqdefault)\.jpg/);
@@ -2178,7 +2187,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 document.addEventListener('change',e=>{if(e.target.id==='lblSize'){lsSet('tlp_lbl',e.target.value);const id=$('#stkGo')&&$('#stkGo').dataset.id;if(id)openSticker(id,$('#stkN').value)}});
 
 /* ================= WHO CAN DO WHAT ================= */
-const PERM_LIST=[['add','Add stock (snap, + quantity, add photos)'],['edit','Edit details, − quantity, reserve'],['move','Move stock between branches'],['sell','Sell & record sales bills'],['buy','Record purchase bills'],['confirm','Confirm machines to the catalogue'],['stickers','Print QR stickers'],['count','Do stock counts (scan / count)']];
+const PERM_LIST=[['add','Add stock (snap, + quantity, add photos)'],['edit','Edit details, − quantity, reserve'],['move','Move stock between branches'],['sell','Sell & record sales bills'],['buy','Record purchase bills'],['confirm','Confirm machines to the catalogue'],['stickers','Print QR stickers'],['count','Do stock counts (scan / count)'],['ai','Use AI (photo reading, voice notes, Ask the stock)']];
 function myPerms(){if(MODE!=='sheet')return null;const u=CFG.user||{};if(u.role==='admin')return null;return S.perms||u.perms||null}
 function can(k){if(MODE==='claude')return !!K.canWrite;if(MODE!=='sheet')return false;const u=CFG.user||{};if(u.role==='admin')return true;if(u.role==='viewer')return false;const p=myPerms();return p?!!p[k]:(k==='confirm'?!!u.location:true)}
 function permTxt(p){if(!p)return '';const off=PERM_LIST.filter(([k])=>p[k]===false).map(([k])=>k);return off.length?' · cannot: '+off.join(', '):''}

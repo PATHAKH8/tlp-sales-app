@@ -6283,11 +6283,23 @@ async function clickSyncButton() {
     function tlpSuggestOpen(id) { if (id && typeof viewProductSpecs === 'function') viewProductSpecs(id); }
 
     // ---------- Photos and files kept against a lead ----------
+    // Lead photos and visiting cards are private in Drive; the picture comes through the signed-in server.
+    const TLP_LEADPIC = {};
+    function tlpLeadPic(x) {
+        const v = TLP_LEADPIC[x.id]; if (v && v !== '…') return v === 'x' ? '#' : v;
+        if (!v) { TLP_LEADPIC[x.id] = '…'; tlpApi({ action: 'lead_file', id: x.id }).then(r => {
+            if (r.error || !r.data) { TLP_LEADPIC[x.id] = 'x'; return; }
+            const bin = atob(r.data.b64 || ''), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+            const u = URL.createObjectURL(new Blob([a], { type: r.data.mime || 'image/jpeg' })); TLP_LEADPIC[x.id] = u;
+            document.querySelectorAll('a[data-leadpic="' + CSS.escape(String(x.id)) + '"]').forEach(el => { el.href = u; const im = el.querySelector('img'); if (im) im.src = u; });
+        }).catch(() => { TLP_LEADPIC[x.id] = 'x'; }); }
+        return 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+    }
     const tlpLeadPhotos = L => (tlpLeads || []).filter(x => String(x.event || '') === 'photo:' + (L.hub ? 'H' : 'S') + L.id || (!L.hub && String(x.id) === String(L.id) && x.image_url));
     function tlpRenderPhotos(L) {
         const box = document.getElementById('pic-' + tlpKey(L)); if (!box) return;
         const pics = tlpLeadPhotos(L);
-        box.innerHTML = pics.map(x => `<a target="_blank" rel="noopener" href="${tlpE(x.image_url)}" class="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden block"><img src="${tlpE(x.image_url)}" alt="Photo on this lead" class="w-full h-full object-cover" loading="lazy"></a>`).join('')
+        box.innerHTML = pics.map(x => `<a target="_blank" rel="noopener" href="${tlpE(tlpLeadPic(x))}" data-leadpic="${tlpE(x.id)}" class="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden block"><img src="${tlpE(tlpLeadPic(x))}" alt="Photo on this lead" class="w-full h-full object-cover"></a>`).join('')
             + `<button type="button" onclick="tlpAddPhoto('${tlpE(L.id)}',${L.hub})" class="w-12 h-12 rounded-lg border border-dashed border-slate-400 text-slate-500 text-lg leading-none">+</button>
                <span class="text-[9.5px] text-slate-500 leading-tight">Site photo, drawing,<br>hand-written specs</span>`;
     }
