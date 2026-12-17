@@ -670,7 +670,12 @@ if (typeof module !== 'undefined') module.exports = Core;
   function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
   function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Could not save on this device'); } }
 
-  function me() { return S.users.find(function (u) { return u.id === S.session.userId; }) || S.users[0]; }
+  var serverReady = false, GUEST = { id: '', name: 'Loading…', role: 'View only', companies: [], perms: [], limit: 0 };
+  /* On the live site, show no create buttons until the server says who this is (stops the demo admin flashing) */
+  function me() {
+    if (api.live() && !serverReady && (!S.session.userId || S.session.userId === 'u1')) return GUEST;
+    return S.users.find(function (u) { return u.id === S.session.userId; }) || (api.live() ? GUEST : S.users[0]);
+  }
   function can(p) { var u = me(); return u && (u.role === 'Admin' || u.perms.indexOf(p) >= 0); }
   function co(id) { return S.companies.find(function (c) { return c.id === (id || S.companyId); }) || S.companies[0]; }
   function myCompanies() { var u = me(); return S.companies.filter(function (c) { return u.role === 'Admin' || u.companies.indexOf(c.id) >= 0; }); }
@@ -2189,7 +2194,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   if (api.live() && signedIn()) api.call('bootstrap', {}).then(function (r) {
     if (r.companies && r.companies.length) S.companies = r.companies;
     if (r.users && r.users.length) S.users = r.users;
-    if (r.me) S.session.userId = r.me;
+    if (r.me) S.session.userId = r.me; serverReady = true;
     if (r.settings) Object.assign(S.settings, r.settings);
     if (r.invoices) S.invoices = r.invoices.map(function (i) { i.payments = i.payments || []; i.log = i.log || []; return i; });
     if (r.parties) S.parties = r.parties;
