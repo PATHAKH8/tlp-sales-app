@@ -324,6 +324,48 @@ var Core = (function () {
     return check === g[14];
   }
 
+  /* State code from a 6-digit PIN (India Post zones). Used to fill and check the state. */
+  function stateFromPin(pin) {
+    pin = String(pin || ''); if (!/^[1-9][0-9]{5}$/.test(pin)) return '';
+    var p2 = +pin.slice(0, 2), p3 = +pin.slice(0, 3);
+    if (p2 === 11) return '07';
+    if (p2 === 12 || p2 === 13) return '06';
+    if (p3 === 160) return '04';
+    if (p2 >= 14 && p2 <= 16) return '03';
+    if (p2 === 17) return '02';
+    if (p3 === 194) return '38';
+    if (p2 === 18 || p2 === 19) return '01';
+    if ((p3 >= 246 && p3 <= 249) || p3 === 262 || p3 === 263) return '05';
+    if (p2 >= 20 && p2 <= 28) return '09';
+    if (p2 >= 30 && p2 <= 34) return '08';
+    if (p3 === 396) return '26';
+    if (p2 >= 36 && p2 <= 39) return '24';
+    if (p3 === 403) return '30';
+    if (p2 >= 40 && p2 <= 44) return '27';
+    if (p2 >= 45 && p2 <= 48) return '23';
+    if (p2 === 49) return '22';
+    if (p2 === 50) return '36';
+    if (p2 >= 51 && p2 <= 53) return '37';
+    if (p2 >= 56 && p2 <= 59) return '29';
+    if (p3 === 605 || p3 === 609) return '34';
+    if (p2 >= 60 && p2 <= 64) return '33';
+    if (p3 === 682) return '32';
+    if (p2 >= 67 && p2 <= 69) return '32';
+    if (p3 === 737) return '11';
+    if (p3 === 744) return '35';
+    if (p2 >= 70 && p2 <= 74) return '19';
+    if (p2 >= 75 && p2 <= 77) return '21';
+    if (p2 === 78) return '18';
+    if (p3 >= 790 && p3 <= 792) return '12';
+    if (p3 === 793 || p3 === 794) return '17';
+    if (p3 === 795) return '14';
+    if (p3 === 796) return '15';
+    if (p3 === 797 || p3 === 798) return '13';
+    if (p3 === 799) return '16';
+    if ((p3 >= 813 && p3 <= 816) || p3 === 822 || (p3 >= 825 && p3 <= 835)) return '20';
+    if (p2 >= 80 && p2 <= 85) return '10';
+    return '';
+  }
   function stateFromGstin(g) { return g && /^[0-9]{2}/.test(g) ? g.slice(0, 2) : ''; }
 
   /* Decide tax kind: 'INTRA' (CGST+SGST), 'INTER' (IGST) or 'NONE' (export/SEZ without payment) */
@@ -548,6 +590,12 @@ var Core = (function () {
     out.push({ ok: !(existingNos || []).some(function (n) { return String(n).toLowerCase() === String(inv.no).toLowerCase(); }), text: 'Invoice no. unique this FY' });
     var b = inv.buyer || {};
     if (inv.type !== 'EXP') out.push({ ok: /^[1-9][0-9]{5}$/.test(String(b.pin || '')), text: 'Buyer PIN code valid' });
+    var sh = inv.ship && !inv.ship.same ? inv.ship : null;
+    if (sh) {
+      out.push({ ok: /^[1-9][0-9]{5}$/.test(String(sh.pin || '')), text: 'Ship-to PIN code valid' });
+      var ps = stateFromPin(sh.pin);
+      if (ps && sh.stcd) out.push({ ok: ps === String(sh.stcd), text: 'Ship-to state matches PIN ' + sh.pin + ' (' + (STATES[ps] || ps) + ')' });
+    }
     var age = (Date.now() - new Date(inv.date).getTime()) / 864e5;
     if (spec.irn) out.push({ ok: age <= 30, text: 'Within 30-day reporting window (day ' + Math.max(0, Math.floor(age)) + ')' });
     var tr = inv.transport || {};
@@ -587,7 +635,7 @@ var Core = (function () {
   function ewbValidDays(km, odc) { km = Number(km) || 0; var per = odc ? 20 : 200; return Math.max(1, Math.ceil(km / per)); }
 
   return {
-    STATES: STATES, DOC_TYPES: DOC_TYPES, r2: r2, validGstin: validGstin, stateFromGstin: stateFromGstin,
+    STATES: STATES, DOC_TYPES: DOC_TYPES, r2: r2, validGstin: validGstin, stateFromGstin: stateFromGstin, stateFromPin: stateFromPin,
     taxKind: taxKind, computeTotals: computeTotals, ewbNeeded: ewbNeeded, fmtINR: fmtINR, words: words, dmy: dmy,
     buildEinvoice: buildEinvoice, buildEwb: buildEwb, checks: checks, nextNo: nextNo, fy: fy, ewbValidDays: ewbValidDays
   };
@@ -1057,7 +1105,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (d.ship.same ? '' : '<div class="sub grid2">' + field('Ship-to GSTIN', '<input class="in" id="s_gstin" value="' + h(d.ship.gstin) + '" maxlength="15">') +
         field('Ship-to name', '<input class="in" id="s_name" value="' + h(d.ship.name) + '">') + field('Address', '<input class="in" id="s_addr" value="' + h(d.ship.addr) + '">') +
         field('City', '<input class="in" id="s_city" value="' + h(d.ship.city) + '">') + field('PIN', '<input class="in" id="s_pin" value="' + h(d.ship.pin) + '" maxlength="6">') +
-        field('State', '<select class="in" id="s_stcd">' + stateOpts(d.ship.stcd || b.stcd) + '</select>') + '</div>') +
+        field('State', '<select class="in" id="s_stcd">' + stateOpts(d.ship.stcd || C.stateFromPin(d.ship.pin) || b.stcd) + '</select>') + '</div>') +
       (isExp || d.type === 'SEZ' ? '<div class="seg two"><button data-pay="0" class="' + (!d.withPay ? 'on' : '') + '">Without IGST (LUT)</button><button data-pay="1" class="' + (d.withPay ? 'on' : '') + '">With IGST paid</button></div>' : '') +
       (isExp ? '<div class="grid2">' + field('Country code', '<input class="in" id="x_country" value="' + h(d.exp.country) + '" placeholder="AE" maxlength="2">') +
         field('Currency', '<input class="in" id="x_cur" value="' + h(d.exp.currency) + '" maxlength="3">') + field('Port code', '<input class="in" id="x_port" value="' + h(d.exp.port) + '" placeholder="INCCU1">') +
@@ -1342,7 +1390,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var ship = inv.ship && !inv.ship.same ? inv.ship : null;
     var parties = '<div class="d-parties"><div><small>' + (inv.type === 'CHL' ? 'CONSIGNEE' : 'BILL TO') + '</small><b>' + h(b.name) + '</b>' + (b.trade && b.trade !== b.name ? '<div>Trade name: ' + h(b.trade) + '</div>' : '') + '<div>' + h(b.addr) + ', ' + h(b.city) + ' ' + h(b.pin) + '</div>' +
       (b.gstin ? '<div>GSTIN: ' + h(b.gstin) + '</div>' : (inv.type === 'B2C' ? '<div>Unregistered</div>' : '')) + (b.phone ? '<div>Ph: ' + h(b.phone) + '</div>' : '') + '</div>' +
-      '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
+      '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
       (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
@@ -1919,12 +1967,16 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
           field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
           field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+          (S.draft.ship && !S.draft.ship.same ? '<h3 class="mt10">Ship to</h3><div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(S.draft.ship.city) + '">') +
+            field('PIN', '<input class="in" id="s_pin" value="' + h(S.draft.ship.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
+            field('State', '<select class="in" id="s_stcd">' + stateOpts(C.stateFromPin(S.draft.ship.pin) || S.draft.ship.stcd) + '</select>') : '') +
           '<button class="btn red mt10" id="mk_go" style="width:100%">Make e-way bill</button>', function (el) {
           $('#mk_go', el).onclick = function () {
             tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value;
+            if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
             api.generate(dd, C.buildEwb(dd, co(dd.companyId)), kind).then(function (r) {
-              Object.assign(inv, { transport: tr, ewbNo: r.ewbNo, ewbValidTill: r.ewbValidTill || '', ewbAt: new Date().toISOString() }); logIt(inv, 'E-way bill ' + r.ewbNo + ' made');
+              Object.assign(inv, { transport: tr, ship: dd.ship, ewbNo: r.ewbNo, ewbValidTill: r.ewbValidTill || '', ewbAt: new Date().toISOString() }); logIt(inv, 'E-way bill ' + r.ewbNo + ' made');
               S.draft = null; api.saveInvoice(inv); save(); render(); toast('E-way bill made');
             }).catch(function (e) { S.draft = null; sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div>'); });
           };
@@ -2231,6 +2283,12 @@ if (typeof module !== 'undefined') module.exports = Core;
   S.invoices.forEach(function (i) { i.payments = i.payments || []; i.log = i.log || []; });
 
   window.TLPBilling = { version: VERSION, state: function () { return S; } };
+  /* typing a 6-digit PIN fills the State next to it */
+  document.addEventListener('input', function (e) {
+    var map = { s_pin: 's_stcd', pa_pin: 'pa_stcd' }, t = e.target, sel = t && map[t.id] && document.getElementById(map[t.id]);
+    if (!sel) return; var st = C.stateFromPin(t.value.trim());
+    if (st && sel.value !== st) { sel.value = st; toast('State set to ' + C.STATES[st] + ' from PIN'); }
+  });
   function boot() {
   render();
   if (api.live() && signedIn()) api.call('bootstrap', {}).then(function (r) {
