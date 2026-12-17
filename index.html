@@ -13074,21 +13074,37 @@ function qpProdNorm(s) {
     return String(s === null || s === undefined ? '' : s)
         .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
+// The catalogue keeps model numbers inside the spec fields ("Available models:
+// KCP-60, KCP Turn 165 ..."), not in a column of their own, so they are searched
+// from there. Name and category count for more than the sales write-up, which
+// repeats the same company sentence on every machine.
+function qpProdSpecText(p) {
+    var out = [], sp = p.specs, k, v;
+    if (sp && typeof sp === 'object') {
+        for (k in sp) {
+            if (!Object.prototype.hasOwnProperty.call(sp, k)) continue;
+            v = sp[k];
+            if (v === null || v === undefined) continue;
+            v = String(v);
+            if (!v || v === 'undefined') continue;
+            out.push(k + ' ' + v.slice(0, 160));
+        }
+    }
+    return out.join(' ');
+}
 function qpProdHay(p) {
     if (p.__qpHay) return p.__qpHay;
-    var parts = [p.name, p.brand, p.category, p.subCategory, p.model, p.sku, p.tags, p.hsn];
-    var flat = qpProdNorm(parts.filter(Boolean).join(' '));
-    var tokens = flat ? flat.split(' ') : [];
-    // "ms 100" also kept joined as "ms100", so either spelling finds it
+    var strong = qpProdNorm([p.name, p.category, p.subcategory, p.subCategory,
+        p.brand, p.model, p.sku, qpProdSpecText(p)].filter(Boolean).join(' '));
+    var weak = qpProdNorm(String(p.rawDescription || p.salesDescription || '').slice(0, 600));
+    var tokens = strong ? strong.split(' ') : [];
     var glued = [];
     for (var i = 0; i < tokens.length - 1; i++) glued.push(tokens[i] + tokens[i + 1]);
     var h = {
-        flat: flat,
-        tokens: tokens,
-        glued: glued,
+        flat: strong, weak: weak, tokens: tokens, glued: glued,
         name: qpProdNorm(p.name),
-        model: qpProdNorm(p.model),
-        sku: qpProdNorm(p.sku)
+        model: qpProdNorm(p.model || ''),
+        sku: qpProdNorm(p.sku || '')
     };
     try { Object.defineProperty(p, '__qpHay', { value: h, enumerable: false }); } catch (e) { p.__qpHay = h; }
     return h;
@@ -13106,7 +13122,6 @@ function qpProdNear(a, b) {
     }
     return true;
 }
-// what one typed word is worth against one machine. 0 means it is not there at all.
 function qpProdWordScore(h, w) {
     var best = 0, t, k;
     for (k = 0; k < h.tokens.length; k++) {
@@ -13118,8 +13133,29 @@ function qpProdWordScore(h, w) {
     }
     if (!best) { for (k = 0; k < h.glued.length; k++) if (h.glued[k] === w || h.glued[k].indexOf(w) === 0) { best = 9; break; } }
     if (!best && w.length >= 3 && h.flat.indexOf(w) >= 0) best = 3;
+    // last resort: the sales write-up. Worth little, so it never outranks a real name.
+    if (!best && w.length >= 3 && h.weak.indexOf(w) >= 0) best = 2;
     return best;
 }
+// What to print under the name so two machines called the same thing can be told
+// apart. The model is the best thing to show; otherwise the first real feature.
+function qpProdTag(p) {
+    var sp = p.specs, k, v, name = String(p.name || '').trim().toLowerCase(), best = '';
+    if (sp && typeof sp === 'object') {
+        for (k in sp) {
+            if (!Object.prototype.hasOwnProperty.call(sp, k)) continue;
+            v = String(sp[k] === null || sp[k] === undefined ? '' : sp[k]).trim();
+            if (!v || v === 'undefined' || v.toLowerCase() === name) continue;
+            if (/model/i.test(k)) { best = v; break; }
+            if (!best && /model/i.test(v)) best = v;
+            if (!best && /feature/i.test(k) && v.length < 90) best = v;
+        }
+    }
+    if (!best) best = String(p.model || p.subcategory || p.subCategory || p.category || '').trim();
+    best = best.replace(/\s+/g, ' ');
+    return best.length > 62 ? best.slice(0, 60).replace(/[,\s]+$/, '') + '\u2026' : best;
+}
+
 function qpProdMatch(list, q) {
     var query = qpProdNorm(q);
     if (!query) return [];
@@ -13184,7 +13220,8 @@ function qpProdSearch(q) {
             if (cands && cands[0]) img = '<img src="' + qpPickEsc(cands[0]) + '" alt="" loading="lazy" decoding="async" '
                 + 'style="width:40px;height:40px;border-radius:7px;object-fit:cover;background:#f1f5f9;flex:none">';
         } catch (e) {}
-        var sub = [p.brand, p.category, p.model].filter(Boolean).join(' \u00b7 ');
+        var tag = (typeof qpProdTag === 'function') ? qpProdTag(p) : '';
+        var sub = [p.brand, tag || p.category].filter(Boolean).join(' \u00b7 ');
         var rate = Number(p.price) || 0;
         return '<button type="button" data-qp-pick="' + qpPickEsc(String(p.id)) + '" '
             + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
