@@ -411,9 +411,33 @@ var Core = (function () {
     return p[2] + '/' + p[1] + '/' + p[0];
   }
 
+  /* Make text safe for the IRP / e-way bill portal: GST-portal addresses often carry
+     line breaks, curly quotes, long dashes, symbols and doubled commas that the portal rejects. */
+  function govText(v, max) {
+    var t = String(v == null ? '' : v);
+    try { t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    t = t.replace(/[\u2018\u2019\u201A\u2032`]/g, "'").replace(/[\u201C\u201D\u201E"]/g, '')
+      .replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\r\n\t]+/g, ', ')
+      .replace(/[^A-Za-z0-9 ,.\-\/&()#@']/g, ' ')
+      .replace(/\s*,\s*/g, ', ').replace(/(,\s*){2,}/g, ', ').replace(/\s*\.\s*\./g, '.')
+      .replace(/\(\s*\)/g, ' ').replace(/\s{2,}/g, ' ')
+      .replace(/^[\s,.\-\/&]+|[\s,\-\/&]+$/g, '');
+    if (max && t.length > max) t = t.slice(0, max).replace(/[\s,\-\/&]+$/, '');
+    return t;
+  }
+  var GOV_MAX = { LglNm: 100, TrdNm: 100, Nm: 100, Addr1: 100, Addr2: 100, Loc: 50, PrdDesc: 300,
+    fromTrdName: 100, toTrdName: 100, fromAddr1: 120, fromAddr2: 120, toAddr1: 120, toAddr2: 120, fromPlace: 50, toPlace: 50,
+    productName: 100, productDesc: 100, transporterName: 100, subSupplyDesc: 20, TransName: 100 };
+  function govClean(o) {
+    if (Array.isArray(o)) return o.map(govClean);
+    if (o && typeof o === 'object') { Object.keys(o).forEach(function (k) { if (GOV_MAX[k] && typeof o[k] === 'string') o[k] = govText(o[k], GOV_MAX[k]) || undefined; else if (o[k] && typeof o[k] === 'object') govClean(o[k]); }); }
+    return o;
+  }
+
   function addrLines(addr) { // split a long address into Addr1 / Addr2 (max 100 chars each)
-    addr = String(addr || '').replace(/\s+/g, ' ').trim();
-    if (addr.length < 3) addr = addr + '   ';
+    addr = govText(addr);
+    if (addr.length > 100) { var cut = addr.lastIndexOf(', ', 100); if (cut < 60) cut = addr.lastIndexOf(' ', 100); if (cut > 0) return [addr.slice(0, cut), govText(addr.slice(cut), 100)]; }
+    if (addr.length < 3) addr = (addr + '...').slice(0, 3);
     return [addr.slice(0, 100), addr.length > 100 ? addr.slice(100, 200) : undefined];
   }
 
@@ -474,7 +498,7 @@ var Core = (function () {
         VehType: tr.vehicle ? 'R' : undefined
       };
     }
-    return clean(j);
+    return clean(govClean(j));
   }
 
   /* Standalone e-way bill JSON (for B2C bills, challans, branch transfers, or when IRN isn't used) */
@@ -506,7 +530,7 @@ var Core = (function () {
         };
       })
     };
-    return clean(j);
+    return clean(govClean(j));
   }
 
   /* Checks before sending to the portal. Returns a list of {ok, text}. */
