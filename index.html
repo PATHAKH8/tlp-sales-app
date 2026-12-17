@@ -5556,16 +5556,131 @@ async function clickSyncButton() {
             m = document.createElement('div'); m.id = 'tlp-newquote-menu';
             m.className = 'fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center z-[60] p-0 sm:p-4';
             m.onclick = e => { if (e.target === m) tlpCloseNewQuoteMenu(); };
-            const opt = (fn, title, text) => `<button type="button" onclick="tlpNewQuote('${fn}')" class="w-full text-left rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 px-4 py-3"><span class="block text-sm font-bold text-slate-900">${title}</span><span class="block text-[11px] text-slate-500">${text}</span></button>`;
-            m.innerHTML = `<div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-2"><div class="flex items-center justify-between mb-1"><h3 class="font-bold text-slate-900">Make a quotation</h3><button type="button" onclick="tlpCloseNewQuoteMenu()" class="text-slate-400 text-lg p-2">✕</button></div>
-                ${opt('blank', 'New blank quote', 'Type the customer and the products yourself.')}
-                ${opt('catalog', 'From the product catalog', 'Open a machine and press Quotation PDF, or add several machines.')}
-                ${opt('finder', 'From the client requirement', 'Type what the client needs; the finder suggests the right machine.')}
-                ${opt('lead', 'From a visiting card or handwritten note', 'Scan it, then turn the lead into a quote.')}
-                ${opt('copy', 'Copy or revise an old quote', 'Open the list of quotations and press Copy on any of them.')}</div>`;
             document.body.appendChild(m);
         }
+        m.innerHTML = tlpStartScreenHTML();          // drawn fresh, so the lists are current
         m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    // ---------- D: Start a quotation ----------
+    // Most quotations are a previous one with a different machine or a different
+    // price. Repeating one carries the client, their GSTIN, the template, the
+    // terms, the GST treatment and the validity across; only the machine and the
+    // price need touching. So the recent quotations and the waiting enquiries are
+    // put in front, and the blank form is the third choice rather than the first.
+    function tlpStartMoney(n, cur) {
+        n = Math.round(Number(n) || 0);
+        if (!n) return '';
+        var s = String(n), last = s.slice(-3), rest = s.slice(0, -3);
+        var grouped = (rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + last;
+        return (cur && cur !== 'INR' ? cur + ' ' : '\u20b9') + grouped;
+    }
+    function tlpStartAgo(iso) {
+        var t = Date.parse(iso || '');
+        if (!t) return '';
+        var d = Math.floor((Date.now() - t) / 86400000);
+        if (d <= 0) return 'today';
+        if (d === 1) return 'yesterday';
+        if (d < 21) return d + ' days ago';
+        if (d < 60) return Math.round(d / 7) + ' weeks ago';
+        return Math.round(d / 30) + ' months ago';
+    }
+    function tlpStartRow(opts) {
+        return '<button type="button" onclick="' + opts.onclick + '" '
+            + 'class="w-full text-left flex items-center gap-2.5 px-3 py-2.5 border-t border-slate-50 hover:bg-slate-50 first:border-t-0">'
+            + '<span class="w-9 h-7 rounded-md flex-none" style="background:' + opts.tint + '"></span>'
+            + '<span class="flex-1 min-w-0">'
+            + '<span class="block text-[12.5px] font-bold text-slate-900 truncate">' + tlpE(opts.title) + '</span>'
+            + '<span class="block text-[10.5px] text-slate-500 truncate">' + tlpE(opts.sub) + '</span>'
+            + '</span>'
+            + '<span class="flex-none text-[10.5px] font-extrabold text-blue-700 bg-blue-50 border border-blue-100 rounded-md px-2 py-1">' + opts.cta + '</span>'
+            + '</button>';
+    }
+    function tlpStartQuoteRows() {
+        var list = ((typeof tlpQuotes !== 'undefined' && tlpQuotes) || []).slice(0, 6);
+        if (!list.length) {
+            return '<p class="px-3 py-4 text-[11.5px] text-slate-500">No quotations yet. Once you have made one, it shows here ready to repeat.</p>';
+        }
+        var tints = ['#e0e7ff', '#dcfce7', '#fee2e2', '#fef3c7', '#cffafe', '#ede9fe'];
+        return list.map(function (q, i) {
+            var what = [q.machine, tlpStartMoney(q.amount, q.currency)].filter(Boolean).join(' \u00b7 ');
+            var when = tlpStartAgo(q.created_at);
+            return tlpStartRow({
+                onclick: "tlpStartUse('" + String(q.id).replace(/'/g, "\\'") + "')",
+                tint: tints[i % tints.length],
+                title: q.customer || q.quote_no || 'Quotation',
+                sub: [what, when].filter(Boolean).join(' \u00b7 '),
+                cta: 'Use \u2192'
+            });
+        }).join('');
+    }
+    function tlpStartLeadRows() {
+        var list = ((typeof tlpLeads !== 'undefined' && tlpLeads) || []).filter(function (l) {
+            return !/won|lost|quoted|closed/i.test(String(l.status || ''));
+        }).slice(0, 5);
+        if (!list.length) {
+            return '<p class="px-3 py-4 text-[11.5px] text-slate-500">No enquiries waiting. New ones from IndiaMART and from scanned cards appear here.</p>';
+        }
+        return list.map(function (l) {
+            var want = String(l.requirement || l.items_text || '').replace(/\s+/g, ' ').trim().slice(0, 46);
+            return tlpStartRow({
+                onclick: "tlpStartFromLead('" + String(l.id).replace(/'/g, "\\'") + "')",
+                tint: '#fef3c7',
+                title: l.company || l.name || 'Enquiry',
+                sub: [l.source, want, tlpStartAgo(l.created_at)].filter(Boolean).join(' \u00b7 '),
+                cta: 'Quote \u2192'
+            });
+        }).join('');
+    }
+    function tlpStartUse(id) {
+        tlpCloseNewQuoteMenu();
+        tlpCopyQuote(id);
+    }
+    function tlpStartFromLead(id) {
+        tlpCloseNewQuoteMenu();
+        closeQuotesRegister();
+        tlpLeadToQuote(id);
+    }
+    function tlpStartBlank() {
+        tlpCloseNewQuoteMenu();
+        closeQuotesRegister();
+        qpNewQuote();
+        var m = document.getElementById('qp-mode');
+        if (m) m.textContent = 'New blank quotation: pick the client and the machine.';
+    }
+    function tlpStartFinder() { tlpCloseNewQuoteMenu(); showTab('finder'); }
+    function tlpStartScan() { tlpCloseNewQuoteMenu(); showTab('leads'); }
+
+    function tlpStartScreenHTML() {
+        var waiting = ((typeof tlpLeads !== 'undefined' && tlpLeads) || []).filter(function (l) { return !/won|lost|quoted|closed/i.test(String(l.status || '')); }).length;
+        return '<div class="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">'
+            + '<div class="flex items-start gap-3 px-5 py-4 border-b border-slate-100">'
+            + '<div><h3 class="font-extrabold text-slate-900 text-[17px]">Start a quotation</h3>'
+            + '<p class="text-[11.5px] text-slate-500 mt-0.5">Most quotations are a past one with a different machine or a different price</p></div>'
+            + '<button type="button" onclick="tlpCloseNewQuoteMenu()" class="ml-auto text-slate-400 text-lg px-2 -mt-1" aria-label="Close">\u2715</button></div>'
+            + '<div class="overflow-auto p-4 grid gap-3 lg:grid-cols-[1.35fr_1fr_.8fr]">'
+            + '<div class="rounded-xl border-2 border-blue-500 overflow-hidden" style="box-shadow:0 0 0 3px rgba(37,99,235,.10)">'
+            + '<div class="flex items-center gap-2 px-3 py-2.5 border-b border-slate-100">'
+            + '<b class="text-[12.5px] font-extrabold text-slate-900">Repeat a quotation</b>'
+            + '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">FASTEST</span></div>'
+            + tlpStartQuoteRows() + '</div>'
+            + '<div class="rounded-xl border border-slate-200 overflow-hidden">'
+            + '<div class="flex items-center gap-2 px-3 py-2.5 border-b border-slate-100">'
+            + '<b class="text-[12.5px] font-extrabold text-slate-900">From an enquiry</b>'
+            + (waiting ? '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">' + waiting + ' WAITING</span>' : '')
+            + '</div>' + tlpStartLeadRows() + '</div>'
+            + '<div class="rounded-xl border border-slate-200 p-4 flex flex-col items-center justify-center text-center gap-2">'
+            + '<b class="text-[13px] font-extrabold text-slate-900">Blank quotation</b>'
+            + '<span class="text-[11.5px] text-slate-500">Start from nothing and pick everything yourself</span>'
+            + '<button type="button" onclick="tlpStartBlank()" class="mt-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[12.5px] px-4 py-2.5 rounded-xl">Start blank</button>'
+            + '<div class="mt-2 pt-2 border-t border-slate-100 w-full flex flex-col gap-1.5">'
+            + '<button type="button" onclick="tlpStartFinder()" class="text-[11.5px] font-bold text-blue-700 hover:underline">Find the machine from a requirement</button>'
+            + '<button type="button" onclick="tlpStartScan()" class="text-[11.5px] font-bold text-blue-700 hover:underline">Scan a visiting card or a note</button>'
+            + '</div></div></div>'
+            + '<p class="px-5 py-3 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 leading-relaxed">'
+            + 'Repeating carries the client, their address and GSTIN, the template, the terms, the GST treatment and the validity across. '
+            + 'Only the machine and the price need touching.</p>'
+            + '</div>';
     }
     function tlpCloseNewQuoteMenu() { const m = document.getElementById('tlp-newquote-menu'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
     function tlpNewQuote(kind) {
@@ -9300,6 +9415,9 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
 
         <div class="p-5 space-y-6 text-sm">
             <div>
+                <div id="qp-ready" class="hidden"></div>
+                <p class="qp-h" style="margin-top:12px">What kind of quotation</p>
+                <div id="qp-presets" class="grid grid-cols-2 lg:grid-cols-4 gap-2" style="margin-bottom:12px"></div>
                 <p class="qp-h">1. Quote from &amp; template</p>
                 <div class="qp-grid">
                     <div><label class="qp-l" for="qp-company">Quote from (company / branch)</label><select id="qp-company" class="qp-in" onchange="qpRefreshNo();qpUpdateTotals()"></select></div>
@@ -10705,14 +10823,237 @@ function qpRenderCharges() {
         + '<button type="button" onclick="qpCharges.splice(' + i + ',1);qpRenderCharges()" style="color:#e11d48;font-weight:800;font-size:12px;padding:6px">Remove</button></div>').join('');
     qpUpdateTotals();
 }
+// ---------- B: presets, and A: the readiness bar ----------
+// A quotation has a shape before it has contents: which template, which currency,
+// whether GST applies, what the terms say. That shape repeats - a home machine
+// quote, an export on CIF, a turnkey plant, a spares list. One tap sets all of it.
+var QP_PRESETS = {
+    home: {
+        label: 'Machine, home', hint: 'Machine Tools \u00b7 \u20b9 \u00b7 GST 18%',
+        set: { 'qp-design': 'MachineTools', 'qp-layout': 'detailed', 'qp-currency': 'INR',
+               'qp-gst-type': 'auto', 'qp-gst-rate': '18', 'qp-incoterm': '', 'qp-valid': '30' }
+    },
+    export: {
+        label: 'Export, CIF', hint: 'USD \u00b7 zero-rated \u00b7 Incoterms',
+        set: { 'qp-design': 'MachineTools', 'qp-layout': 'detailed', 'qp-currency': 'USD',
+               'qp-gst-type': 'exportnil', 'qp-incoterm': 'CIF', 'qp-valid': '45' },
+        focus: 'qp-incoterm-place'
+    },
+    plant: {
+        label: 'Turnkey plant', hint: 'full annexure \u00b7 staged payment',
+        set: { 'qp-design': 'SPM', 'qp-layout': 'full', 'qp-currency': 'INR',
+               'qp-gst-type': 'auto', 'qp-gst-rate': '18', 'qp-incoterm': '', 'qp-valid': '45' }
+    },
+    spares: {
+        label: 'Spares & service', hint: 'short \u00b7 7 days \u00b7 no drawings',
+        set: { 'qp-design': 'MachineTools', 'qp-layout': 'simple', 'qp-currency': 'INR',
+               'qp-gst-type': 'auto', 'qp-gst-rate': '18', 'qp-incoterm': '', 'qp-valid': '7' }
+    }
+};
+function qpPresetKey() {
+    var who = '';
+    try { who = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : ''; } catch (e) {}
+    return 'tlp_quote_preset_' + who;
+}
+function qpPresetApply(k, quiet) {
+    var P = QP_PRESETS[k];
+    if (!P) return;
+    Object.keys(P.set).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = P.set[id];
+    });
+    try { localStorage.setItem(qpPresetKey(), k); } catch (e) {}
+    if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
+    qpPresetRender();
+    if (!quiet) {
+        if (P.focus) { var f = document.getElementById(P.focus); if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} f.focus(); } }
+        if (typeof showNotification === 'function') showNotification(P.label + ': template, currency, tax and validity are set. Fill the client and the machine.', 'success');
+    }
+}
+// Which preset the quotation currently matches, so the row shows where you are
+// rather than only where you last pressed.
+function qpPresetCurrent() {
+    var keys = Object.keys(QP_PRESETS);
+    for (var i = 0; i < keys.length; i++) {
+        var P = QP_PRESETS[keys[i]], ok = true;
+        ['qp-design', 'qp-layout', 'qp-currency', 'qp-gst-type', 'qp-incoterm'].forEach(function (id) {
+            if (!(id in P.set)) return;
+            var el = document.getElementById(id);
+            if (!el || String(el.value) !== String(P.set[id])) ok = false;
+        });
+        if (ok) return keys[i];
+    }
+    return '';
+}
+function qpPresetRender() {
+    var box = document.getElementById('qp-presets');
+    if (!box) return;
+    var now = qpPresetCurrent();
+    box.innerHTML = Object.keys(QP_PRESETS).map(function (k) {
+        var P = QP_PRESETS[k], on = (k === now);
+        return '<button type="button" onclick="qpPresetApply(\'' + k + '\')" '
+            + 'class="text-left rounded-xl px-3 py-2 border ' + (on ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300') + '" '
+            + (on ? 'style="box-shadow:0 0 0 3px rgba(37,99,235,.12)"' : '') + '>'
+            + '<span class="block text-[12px] font-extrabold text-slate-900">' + qpEsc(P.label) + '</span>'
+            + '<span class="block text-[10.5px] text-slate-500">' + qpEsc(P.hint) + '</span></button>';
+    }).join('');
+}
+
+// A: what is still missing, named, before you press Generate and find out.
+function qpMissing() {
+    var out = [];
+    var g = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    if (!g('qp-design')) out.push({ id: 'qp-design', what: 'the template' });
+    if (!g('qp-customer')) out.push({ id: 'qp-customer', what: 'the client name' });
+    var hasItem = !!g('qp-machine') || ((window.qpExtraProducts || []).length > 0);
+    if (!hasItem) out.push({ id: 'qp-prod-search', what: 'a machine' });
+    var rate = parseFloat(String(g('qp-rate')).replace(/[^0-9.]/g, '')) || 0;
+    if (hasItem && g('qp-machine') && !rate && !(window.qpExtraProducts || []).length) out.push({ id: 'qp-rate', what: 'a rate' });
+    return out;
+}
+function qpJumpTo(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    // the field may be inside a folded section; open it first
+    var sec = el.closest ? el.closest('[id^="qp-fold-body-"]') : null;
+    if (sec && sec.classList.contains('hidden')) qpFoldToggle(String(sec.id).replace('qp-fold-body-', ''));
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+    setTimeout(function () { try { el.focus(); } catch (e) {} }, 220);
+}
+function qpReadyRender() {
+    var bar = document.getElementById('qp-ready');
+    if (!bar) return;
+    var miss = qpMissing();
+    if (!miss.length) {
+        bar.className = 'flex items-center gap-2 rounded-xl px-3 py-2 border border-emerald-200 bg-emerald-50';
+        bar.innerHTML = '<b class="text-[12px] font-extrabold text-emerald-800">Ready to send</b>'
+            + '<span class="text-[11.5px] text-emerald-700">\u00b7 everything needed is filled in</span>';
+        return;
+    }
+    bar.className = 'flex items-center gap-2 flex-wrap rounded-xl px-3 py-2 border border-amber-200 bg-amber-50';
+    bar.innerHTML = '<b class="text-[12px] font-extrabold text-amber-800">'
+        + (miss.length === 1 ? '1 thing left' : miss.length + ' things left') + '</b>'
+        + '<span class="text-[11.5px] text-amber-700">\u00b7 before this can be generated</span>'
+        + '<span class="ml-auto flex gap-1.5 flex-wrap">'
+        + miss.map(function (m) {
+            return '<button type="button" onclick="qpJumpTo(\'' + m.id + '\')" '
+                + 'class="text-[10.5px] font-extrabold text-amber-800 bg-amber-100 border border-amber-300 rounded-md px-2 py-1">'
+                + qpEsc(m.what) + ' \u2192</button>';
+        }).join('') + '</span>';
+}
+
+// ---------- B and C: fold the form into sections ----------
+// The quotation form is about forty fields in one scroll, and a straightforward
+// machine quote needs five of them. Each numbered section becomes a card that
+// folds, with a one-line summary of what is inside, so the parts you are not
+// touching take one line instead of a screenful. Nothing is moved: the existing
+// markup is wrapped where it stands, so every field keeps its id and its script.
+var QP_FOLD = {
+    '1': { title: 'Template', sum: function () {
+        var g = function (id) { var e = document.getElementById(id); return e ? (e.options ? (e.options[e.selectedIndex] || {}).text || '' : e.value) : ''; };
+        var d = g('qp-design'), l = g('qp-layout'), c = g('qp-currency'), sz = g('qp-size');
+        if (!(document.getElementById('qp-design') || {}).value) return 'no template chosen yet';
+        return [d, l, c, sz].filter(Boolean).join(' \u00b7 ');
+    }, warn: function () { return !(document.getElementById('qp-design') || {}).value; } },
+    '2': { title: 'Client', sum: function () {
+        var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+        var n = g('qp-customer');
+        if (!n) return 'nobody chosen yet';
+        return [n, g('qp-gstin') ? 'GSTIN ' + g('qp-gstin').slice(0, 6) + '\u2026' : '', g('qp-ref')].filter(Boolean).join(' \u00b7 ');
+    }, warn: function () { return !String((document.getElementById('qp-customer') || {}).value || '').trim(); } },
+    '3': { title: 'Products', open: true, sum: function () {
+        var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+        var extra = (window.qpExtraProducts || []).length;
+        var main = g('qp-machine');
+        if (!main && !extra) return 'no machine yet';
+        return [main || (extra + ' machines'), extra && main ? '+ ' + extra + ' more' : ''].filter(Boolean).join(' ');
+    } },
+    '4': { title: 'Money', sum: function () {
+        var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+        var t = g('qp-gst-type'), r = g('qp-gst-rate');
+        var tax = t === 'exportnil' ? 'no GST (export)' : t === 'none' ? 'no GST' : 'GST ' + (r || 18) + '%';
+        var ch = (window.qpCharges || []).length;
+        return [tax, ch ? ch + (ch === 1 ? ' charge' : ' charges') : 'no charges'].join(' \u00b7 ');
+    } },
+    '5': { title: 'Terms', sum: function () {
+        var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+        var lines = g('qp-terms').split('\n').filter(Boolean).length;
+        return [lines ? lines + ' terms' : 'standard terms', 'valid ' + (g('qp-valid') || 30) + ' days'].join(' \u00b7 ');
+    } }
+};
+function qpFoldKey(n) {
+    var who = '';
+    try { who = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : ''; } catch (e) {}
+    return 'tlp_fold_' + who + '_' + n;
+}
+function qpFoldWanted(n, dflt) {
+    try {
+        var v = localStorage.getItem(qpFoldKey(n));
+        return v === null ? !!dflt : v === 'open';
+    } catch (e) { return !!dflt; }
+}
+function qpFoldToggle(n) {
+    var body = document.getElementById('qp-fold-body-' + n);
+    if (!body) return;
+    var open = body.classList.toggle('hidden') === false;
+    try { localStorage.setItem(qpFoldKey(n), open ? 'open' : 'shut'); } catch (e) {}
+    qpFoldHeads();
+}
+function qpFoldHeads() {
+    Object.keys(QP_FOLD).forEach(function (n) {
+        var head = document.getElementById('qp-fold-head-' + n), body = document.getElementById('qp-fold-body-' + n);
+        if (!head || !body) return;
+        var F = QP_FOLD[n], open = !body.classList.contains('hidden');
+        var warn = F.warn && F.warn();
+        head.innerHTML = '<b class="text-[12.5px] font-extrabold text-slate-900 flex-none whitespace-nowrap">' + qpEsc(F.title) + '</b>'
+            + '<span class="text-[11.5px] text-slate-500 truncate min-w-0 flex-1">' + qpEsc(F.sum()) + '</span>'
+            + (warn ? '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex-none">needed</span>' : '')
+            + '<span class="ml-auto text-slate-400 flex-none">' + (open ? '\u25b4' : '\u25be') + '</span>';
+    });
+}
+// Wrap each numbered section where it stands. Run once, after the form exists.
+function qpFoldSetup() {
+    if (window.qpFoldDone) { qpFoldHeads(); return; }
+    var modal = document.getElementById('quotepdf-modal');
+    if (!modal) return;
+    var heads = [].slice.call(modal.querySelectorAll('p.qp-h'));
+    heads.forEach(function (h) {
+        var m = String(h.textContent || '').match(/^\s*(\d)\./);
+        if (!m || !QP_FOLD[m[1]]) return;
+        var n = m[1], section = h.parentNode;
+        if (!section || section.id) return;
+        section.id = 'qp-fold-sec-' + n;
+        var body = document.createElement('div');
+        body.id = 'qp-fold-body-' + n;
+        // everything in this section except its heading moves inside the fold
+        while (h.nextSibling) body.appendChild(h.nextSibling);
+        var head = document.createElement('button');
+        head.type = 'button';
+        head.id = 'qp-fold-head-' + n;
+        head.className = 'w-full flex items-center gap-2 text-left px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50';
+        head.setAttribute('onclick', 'qpFoldToggle(\'' + n + '\')');
+        h.style.display = 'none';
+        section.appendChild(head);
+        section.appendChild(body);
+        if (!qpFoldWanted(n, QP_FOLD[n].open)) body.classList.add('hidden');
+        body.style.paddingTop = '10px';
+    });
+    window.qpFoldDone = true;
+    qpFoldHeads();
+}
+
 function qpUpdateTotals() {
     const box = qpEl('qp-totals'); if (!box) return;
     let v; try { v = qpRead(); } catch (e) { return; }
     const row = (l, a, bold) => '<div style="display:flex;justify-content:space-between;gap:12px;' + (bold ? 'font-weight:800;color:#0f172a;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px' : 'color:#475569') + '"><span>' + qpEsc(l) + '</span><span>' + (a < 0 ? '- ' : '') + qpCurLabel() + qpMoney(Math.abs(a)) + '</span></div>';
     box.innerHTML = v.totalLines.map(([l, a]) => row(l, a)).join('') + row('Grand total', v.grand, true);
     // Everything that fills the form in code ends up here, so this is the one
-    // reliable place to tell the live view that the quotation has changed.
+    // reliable place to tell the live view that the quotation has changed, and
+    // to say what is still missing and which preset the quotation now matches.
     if (typeof qpLiveNudge === 'function') qpLiveNudge();
+    if (typeof qpReadyRender === 'function') qpReadyRender();
+    if (typeof qpPresetRender === 'function') qpPresetRender();
+    if (typeof qpFoldHeads === 'function') qpFoldHeads();
 }
 function qpAddManual() {
     const g = id => (qpEl(id).value || '').trim(), name = g('qpm-name');
@@ -10761,6 +11102,9 @@ async function qpPreview() {
     qpEl('qp-status').textContent = 'Preview opened in a new tab. It is not numbered or saved until you press Generate.';
 }
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal') && /^qp-(qty|rate|extras)$/.test(e.target.id || '')) qpUpdateTotals(); });
+// the readiness bar follows every field, not only the ones that change the total
+document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal')) { if (typeof qpReadyRender === 'function') qpReadyRender(); } });
+document.addEventListener('change', e => { if (e.target && e.target.closest && e.target.closest('#quotepdf-modal')) { if (typeof qpReadyRender === 'function') qpReadyRender(); if (typeof qpPresetRender === 'function') qpPresetRender(); } });
 
 
 /* ===================== OPENING QUICKLY =====================
@@ -14395,6 +14739,10 @@ async function qpLivePreview() {
             try {
                 var sz = document.getElementById('qp-size');
                 if (sz) sz.value = qpSizeWanted();
+                var rb = document.getElementById('qp-ready'); if (rb) rb.classList.remove('hidden');
+                if (typeof qpFoldSetup === 'function') qpFoldSetup();
+                if (typeof qpPresetRender === 'function') qpPresetRender();
+                if (typeof qpReadyRender === 'function') qpReadyRender();
                 try { if (!String((document.getElementById('qp-machine') || {}).value || '').trim()) qpPicClear(); } catch (e) {}
                 if (qpLiveWanted() && !qpLiveOn) setTimeout(function () { qpLiveToggle(true); }, 250);
                 else if (qpLiveOn) setTimeout(qpLivePreview, 250);
