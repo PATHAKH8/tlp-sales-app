@@ -13629,7 +13629,7 @@ function tlxBuild(p, saved, catSaved) {
     try {
         (tlpMediaButtons(p) || []).forEach(function (m) {
             if (String(m.label).indexOf('Full-size photo') === 0) return;
-            links.push({ label: m.label, url: m.url, on: true });
+            links.push({ label: m.label, url: m.url, on: true, kind: qpLinkKind(m.url), thumb: '', checking: true });
         });
     } catch (e) {}
 
@@ -13736,9 +13736,15 @@ function tlxRender() {
             + (r.checking ? ' <span style="font-size:10px;color:#94a3b8">checking\u2026</span>' : '') + '</span>');
     });
     onN = st.links.filter(function (x) { return x.on; }).length;
-    h += tlxHead('Videos & documents', '', onN, st.links.length, 3);
+    h += tlxHead('Videos & documents', st.links.some(function (x) { return x.checking; }) ? 'checking' : '', onN, st.links.length, 3);
     st.links.forEach(function (r, i) {
-        h += tlxRow(tlxBox(r.on, 3, i) + '<span style="font-size:12px;color:#475569">' + tlxEsc(r.label) + '</span>');
+        var pic = r.thumb
+            ? '<img src="' + tlxEsc(r.thumb) + '" alt="" loading="lazy" style="width:38px;height:28px;flex:none;border-radius:5px;object-fit:cover;background:#f1f5f9">'
+            : qpLinkChip(r.kind || qpLinkKind(r.url));
+        h += tlxRow(tlxBox(r.on, 3, i) + pic
+            + '<span style="font-size:12px;color:#475569;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+            + tlxEsc(r.label) + '</span>'
+            + (r.kind === 'video' ? '<span style="font-size:9.5px;font-weight:800;color:#b91c1c">\u25b6</span>' : ''));
     });
 
     box.innerHTML = h;
@@ -13817,6 +13823,71 @@ async function tlxSettleImages(p, st) {
     if (tlxState !== st) return;
     st.imgs = st.imgs.filter(function (r) { return !r.dead; });
     tlxRender();
+    await tlxSettleThumbs(st);
+}
+// Thumbnails for the videos and documents. A link whose thumbnail cannot be had
+// keeps its coloured chip, so the row still says what kind of thing it is.
+async function tlxSettleThumbs(st) {
+    for (var i = 0; i < st.links.length; i++) {
+        if (tlxState !== st) return;
+        var chain = qpThumbChain(st.links[i].url);
+        st.links[i].thumb = chain.length ? (await qpFirstWorkingUrl(chain)) || '' : '';
+        st.links[i].checking = false;
+        if (tlxState === st) tlxRender();
+    }
+}
+
+// A thumbnail for whatever a link happens to be, so a video or a catalogue can be
+// recognised before it is ticked. YouTube has a still at a known address; Drive
+// will make one for a PDF or an image; anything that is already a picture is its
+// own thumbnail. Where none can be had, a coloured chip names the kind instead.
+function qpLinkKind(url) {
+    var u = String(url || '').toLowerCase();
+    if (/youtu\.be|youtube\.com/.test(u)) return 'video';
+    if (/\.mp4(\?|$)|\.mov(\?|$)|vimeo\.com/.test(u)) return 'video';
+    if (/\.pdf(\?|$)/.test(u)) return 'pdf';
+    if (/\.(jpe?g|png|webp|gif)(\?|$)/.test(u)) return 'image';
+    if (/docs\.google\.com\/presentation/.test(u)) return 'deck';
+    if (/docs\.google\.com\/spreadsheets/.test(u)) return 'sheet';
+    if (/docs\.google\.com\/document/.test(u)) return 'doc';
+    if (/drive\.google\.com|googleusercontent/.test(u)) return 'file';
+    return 'link';
+}
+function qpLinkChip(kind) {
+    var map = {
+        video: ['#fee2e2', '#b91c1c', 'VIDEO'], pdf: ['#fee2e2', '#b91c1c', 'PDF'],
+        image: ['#dbeafe', '#1d4ed8', 'IMAGE'], deck: ['#ffedd5', '#c2410c', 'DECK'],
+        sheet: ['#dcfce7', '#166534', 'SHEET'], doc: ['#dbeafe', '#1d4ed8', 'DOC'],
+        file: ['#e2e8f0', '#475569', 'FILE'], link: ['#e2e8f0', '#475569', 'LINK']
+    };
+    var c = map[kind] || map.link;
+    return '<span style="width:38px;height:28px;flex:none;border-radius:5px;background:' + c[0] + ';color:' + c[1]
+        + ';font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.04em">' + c[2] + '</span>';
+}
+function qpYouTubeId(url) {
+    var m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{6,})/i);
+    return m ? m[1] : '';
+}
+// Addresses to try for one link's thumbnail, best first.
+function qpThumbChain(url) {
+    var out = [], u = String(url || '').trim();
+    if (!u) return out;
+    var yt = qpYouTubeId(u);
+    if (yt) {
+        out.push('https://img.youtube.com/vi/' + yt + '/mqdefault.jpg');
+        out.push('https://img.youtube.com/vi/' + yt + '/hqdefault.jpg');
+        return out;
+    }
+    var id = (u.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || u.match(/[?&]id=([A-Za-z0-9_-]{10,})/)
+        || u.match(/googleusercontent\.com\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
+    if (id) {
+        // Drive renders a thumbnail for a PDF or a slide deck too, not only images
+        out.push('https://drive.google.com/thumbnail?id=' + id + '&sz=w240');
+        out.push('https://lh3.googleusercontent.com/d/' + id + '=w240');
+        return out;
+    }
+    if (qpLinkKind(u) === 'image') out.push(u);
+    return out;
 }
 
 // Every way one picture can be fetched. Pairing a photograph with the app's big
