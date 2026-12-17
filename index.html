@@ -13066,25 +13066,96 @@ function qpPickMoney(n) {
     return (n < 0 ? '-' : '') + last;
 }
 
-// Every word typed has to appear somewhere in the machine's name, brand or category,
-// so "brake 100" finds the 100 ton press brake and nothing else.
-function qpProdMatch(list, q) {
-    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    var out = [];
-    for (var i = 0; i < list.length && out.length < 60; i++) {
-        var p = list[i];
-        var hay = ((p.name || '') + ' ' + (p.brand || '') + ' ' + (p.category || '') + ' '
-            + (p.subCategory || '') + ' ' + (p.model || '') + ' ' + (p.sku || '')).toLowerCase();
-        var ok = true;
-        for (var w = 0; w < words.length; w++) { if (hay.indexOf(words[w]) < 0) { ok = false; break; } }
-        if (!ok) continue;
-        // a name that starts with what was typed comes first
-        var starts = String(p.name || '').toLowerCase().indexOf(words[0]) === 0 ? 0 : 1;
-        out.push({ p: p, rank: starts });
+// --- how a machine is matched -------------------------------------------------
+// Everything is flattened to plain letters and numbers first, so "MS-100", "ms 100"
+// and "ms100" are the same thing to the search. A model number typed on its own
+// finds its machine, and a name typed roughly still finds it.
+function qpProdNorm(s) {
+    return String(s === null || s === undefined ? '' : s)
+        .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function qpProdHay(p) {
+    if (p.__qpHay) return p.__qpHay;
+    var parts = [p.name, p.brand, p.category, p.subCategory, p.model, p.sku, p.tags, p.hsn];
+    var flat = qpProdNorm(parts.filter(Boolean).join(' '));
+    var tokens = flat ? flat.split(' ') : [];
+    // "ms 100" also kept joined as "ms100", so either spelling finds it
+    var glued = [];
+    for (var i = 0; i < tokens.length - 1; i++) glued.push(tokens[i] + tokens[i + 1]);
+    var h = {
+        flat: flat,
+        tokens: tokens,
+        glued: glued,
+        name: qpProdNorm(p.name),
+        model: qpProdNorm(p.model),
+        sku: qpProdNorm(p.sku)
+    };
+    try { Object.defineProperty(p, '__qpHay', { value: h, enumerable: false }); } catch (e) { p.__qpHay = h; }
+    return h;
+}
+// one letter wrong, one missing or one extra - enough to forgive a typo
+function qpProdNear(a, b) {
+    if (a === b) return true;
+    var la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1 || la < 4) return false;
+    var i = 0, j = 0, slips = 0;
+    while (i < la && j < lb) {
+        if (a[i] === b[j]) { i++; j++; continue; }
+        if (++slips > 1) return false;
+        if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
     }
-    out.sort(function (a, b) { return a.rank - b.rank; });
-    return out.map(function (x) { return x.p; }).slice(0, QP_PICK_MAX);
+    return true;
+}
+// what one typed word is worth against one machine. 0 means it is not there at all.
+function qpProdWordScore(h, w) {
+    var best = 0, t, k;
+    for (k = 0; k < h.tokens.length; k++) {
+        t = h.tokens[k];
+        if (t === w) { best = Math.max(best, /^\d+$/.test(w) ? 11 : 10); continue; }
+        if (t.indexOf(w) === 0) { best = Math.max(best, 7); continue; }
+        if (t.indexOf(w) > 0) { best = Math.max(best, 4); continue; }
+        if (qpProdNear(t, w)) best = Math.max(best, 3);
+    }
+    if (!best) { for (k = 0; k < h.glued.length; k++) if (h.glued[k] === w || h.glued[k].indexOf(w) === 0) { best = 9; break; } }
+    if (!best && w.length >= 3 && h.flat.indexOf(w) >= 0) best = 3;
+    return best;
+}
+function qpProdMatch(list, q) {
+    var query = qpProdNorm(q);
+    if (!query) return [];
+    var words = query.split(' ');
+    var full = [], part = [], i, j;
+    for (i = 0; i < list.length; i++) {
+        var p = list[i], h = qpProdHay(p);
+        if (!h.flat) continue;
+        var score = 0, hitWords = 0, firstHit = 0;
+        for (j = 0; j < words.length; j++) {
+            var s = qpProdWordScore(h, words[j]);
+            if (s) { score += s; hitWords++; if (j === 0) firstHit = s; }
+        }
+        if (!hitWords) continue;
+        // a close match still has to match the first word typed, which is almost
+        // always the machine itself - otherwise "drilling machine" drags in every
+        // machine in the book on the strength of the word "machine"
+        if (hitWords < words.length && !firstHit) continue;
+        // a model or part number typed whole beats everything else
+        if (h.model && (h.model === query || h.model.replace(/ /g, '') === query.replace(/ /g, ''))) score += 25;
+        if (h.sku && h.sku.replace(/ /g, '') === query.replace(/ /g, '')) score += 25;
+        if (h.name.indexOf(words[0]) === 0) score += 6;
+        if (h.name === query) score += 20;
+        if (p.inStock || p.stock > 0) score += 1;
+        var row = { p: p, score: score, exact: hitWords === words.length };
+        if (row.exact) full.push(row); else part.push(row);
+    }
+    var by = function (a, b) { return b.score - a.score; };
+    full.sort(by); part.sort(by);
+    // everything typed was found -> those first. Then the near misses, so a name
+    // remembered only roughly still brings its machine up.
+    var out = full.slice(0, QP_PICK_MAX);
+    if (out.length < QP_PICK_MAX) {
+        for (i = 0; i < part.length && out.length < QP_PICK_MAX; i++) { part[i].near = true; out.push(part[i]); }
+    }
+    return out;
 }
 
 function qpProdSearch(q) {
@@ -13105,7 +13176,8 @@ function qpProdSearch(q) {
         return;
     }
     box.className = '';
-    box.innerHTML = hits.map(function (p) {
+    box.innerHTML = hits.map(function (hit) {
+        var p = hit.p, near = hit.near;
         var img = '';
         try {
             var cands = (typeof getProductImageCandidates === 'function') ? getProductImageCandidates(p, 120) : [];
@@ -13114,18 +13186,40 @@ function qpProdSearch(q) {
         } catch (e) {}
         var sub = [p.brand, p.category, p.model].filter(Boolean).join(' \u00b7 ');
         var rate = Number(p.price) || 0;
-        return '<button type="button" onclick="qpProdPick(' + JSON.stringify(String(p.id)) + ')" '
+        return '<button type="button" data-qp-pick="' + qpPickEsc(String(p.id)) + '" '
             + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
             + img
             + '<span style="flex:1;min-width:0">'
-            + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + qpPickEsc(p.name) + '</span>'
+            + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + qpPickEsc(p.name)
+            + (near ? ' <span style="font-size:9.5px;font-weight:700;color:#b45309;background:#fef3c7;padding:1px 5px;border-radius:5px">close match</span>' : '')
+            + '</span>'
             + (sub ? '<span style="display:block;font-size:10.5px;color:#64748b">' + qpPickEsc(sub) + '</span>' : '')
             + '</span>'
             + '<span style="flex:none;font-size:12px;font-weight:800;color:' + (rate ? '#0f172a' : '#94a3b8') + ';white-space:nowrap">'
             + (rate ? '\u20b9 ' + qpPickMoney(rate) : 'no rate') + '</span></button>';
     }).join('');
-    if (hint) hint.textContent = hits.length + ' found. Click one to put it on the quotation.';
+    if (hint) {
+        var exact = hits.filter(function (x) { return !x.near; }).length;
+        hint.textContent = exact
+            ? exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to put it on the quotation.'
+            : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Tap one to put it on the quotation.';
+    }
 }
+
+// The rows carry their id in an attribute and one listener reads it. An onclick
+// written into the markup broke on the quotes around the id, which is why clicking
+// a result did nothing at all.
+document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    while (t && t !== document.body) {
+        if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-pick')) {
+            ev.preventDefault();
+            qpProdPick(t.getAttribute('data-qp-pick'));
+            return;
+        }
+        t = t.parentNode;
+    }
+}, false);
 
 // Put the chosen machine on the quotation: the first one becomes the main product,
 // every one after it becomes its own line.
