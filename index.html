@@ -9382,6 +9382,8 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div><label class="qp-l" for="qp-features">Extra key features: title | text, one per line</label><textarea id="qp-features" class="qp-in"></textarea></div>
                     <div><label class="qp-l" for="qp-highlights">Highlight chips (detailed layout): value | label</label><textarea id="qp-highlights" class="qp-in" placeholder="100 Ton | Bending force"></textarea></div>
                     <div><label class="qp-l" for="qp-payback">Payback working, one line each (printed on the details page — turnkey plants fill this in by themselves)</label><textarea id="qp-payback" class="qp-in" placeholder="Money back in 10.0 months at 60% of capacity"></textarea></div>
+                    <div><label class="qp-l" for="qp-drawing">Plant drawing — printed on a page of its own (a turnkey plant fills this in by itself; you can paste the address of your own drawing instead)</label><textarea id="qp-drawing" class="qp-in" rows="2" placeholder="https://…/layout.png"></textarea></div>
+                    <div><label class="qp-l" for="qp-answers">Answers to what buyers usually ask, one line each (printed on the details page — turnkey plants fill this in by themselves)</label><textarea id="qp-answers" class="qp-in" placeholder="How soon will the plant be running? &mdash; 16 weeks from the date of advance"></textarea></div>
                     <div><label class="qp-l" for="qp-note">Highlight note</label><input id="qp-note" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-components">Components &amp; brands: component | make</label><textarea id="qp-components" class="qp-in" placeholder="Hydraulic pump | Bosch Rexroth"></textarea></div>
                     <div><label class="qp-l" for="qp-supply">Standard supply, one per line</label><textarea id="qp-supply" class="qp-in"></textarea></div>
@@ -9555,6 +9557,8 @@ function qpRead() {
         supply: g('qp-supply').split('\n').map(s => s.trim()).filter(Boolean),
         site: g('qp-site').split('\n').map(s => s.trim()).filter(Boolean),
         payback: g('qp-payback').split('\n').map(s => s.trim()).filter(Boolean),
+        answers: g('qp-answers').split('\n').map(s => s.trim()).filter(Boolean),
+        drawing: g('qp-drawing').trim(),
         terms: qpLines('qp-terms'),
         desc: mainDesc,
         links: mainLinks,
@@ -9759,6 +9763,12 @@ async function generateQuotePdf() {
             const bytes = await qpLoadImage(v.imageUrls);
             if (bytes) hero = await out.embedJpg(bytes);
             else pictureNote = ' Note: the machine picture could not be added automatically; choose an image file in the form to include one.';
+        }
+        let drawSheet = null;
+        if (v.drawing) {
+            st.textContent = 'Adding the plant drawings\u2026';
+            const db = await qpLoadImage([v.drawing]);
+            if (db) drawSheet = await out.embedJpg(db);
         }
         const catalogItems = v.items.filter(it => it.catalog);
         if (catalogItems.length > 1) {
@@ -10011,7 +10021,7 @@ async function generateQuotePdf() {
             para('Amount in words: ' + qpWords(v.grand), 7.8, { gap: 2 });
 
             // ---- Page B: Videos & documents, description, specifications ----
-            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note || v.payback.length;
+            const hasDetails = v.links.length || v.desc || v.specs.length || v.features.length || v.note || v.payback.length || v.answers.length;
             if (hasDetails) startPage('Technical', (v.specs.length || v.features.length) ? 'Specifications' : 'Machine Details', 'Videos, documents, description and key parameters of the offered machine');
             if (v.links.length) { section('Videos & Documents (tap to open)'); linkGrid(v.links); }
             if (v.desc) { section('Product Description'); describe(v.desc); }
@@ -10041,6 +10051,18 @@ async function generateQuotePdf() {
             }
             if (v.note) { y += 4; para('Highlight: ' + v.note, 7.6, { gap: 4 }); }
             if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
+            if (v.answers.length) { section('Answers to the Questions Buyers Usually Ask'); bullets(v.answers); }
+
+            // ---- Drawings, full width on a page of their own ----
+            if (drawSheet) {
+                startPage('DRAWINGS', 'Plant Drawings', 'How the line runs, and how it sits in the shed');
+                const dW = QP_R - QP_L, dH = QP_BOT - y;
+                const sc = Math.min(dW / drawSheet.width, dH / drawSheet.height);
+                const iw = drawSheet.width * sc, ih = drawSheet.height * sc;
+                page.drawImage(drawSheet, { x: QP_L + (dW - iw) / 2, y: H - (y + ih), width: iw, height: ih });
+                y += ih + 11;
+                if (y + 6 < QP_BOT) T('Drawn from the machine schedule of this plant. The layout is an indicative block arrangement, not a construction drawing.', QP_L, y, 7.4, { color: C.grey });
+            }
 
             // ---- Page C: Terms ----
             startPage('Terms', 'Terms & Conditions', 'Components, supply scope, commercial terms and bank details');
@@ -10158,7 +10180,7 @@ async function generateQuotePdf() {
             y += 36;
 
             // Details page(s): each product with its videos, documents and full description
-            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length || v.payback.length) {
+            if ((v.annex && catalogItems.some(it => it.links.length || it.fullDesc)) || v.specs.length || v.features.length || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 catalogItems.forEach(it => {
                     if (!v.annex || (!it.links.length && !it.fullDesc)) return;
@@ -10172,6 +10194,7 @@ async function generateQuotePdf() {
                 if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
                 if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
+                if (v.answers.length) { section('Answers to the Questions Buyers Usually Ask'); bullets(v.answers); }
             }
         } else {
             // ---- One-page quotation: picture, description, every important specification, price, terms and bank on ONE page ----
@@ -10333,7 +10356,7 @@ async function generateQuotePdf() {
 
             // A second page is added only when asked for, or when something was typed for it
             const fullAnnex = v.annex || cut > 0;   // nothing is ever dropped silently: what did not fit is printed overleaf
-            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length || v.payback.length) {
+            if (fullAnnex || termsOver || v.components.length || v.supply.length || v.site.length || v.payback.length || v.answers.length) {
                 startPage('Technical', 'Machine Details', 'Annexure to quotation ' + v.quoteNo);
                 if (fullAnnex && v.desc) { section('Product Description'); describe(v.desc); }
                 if (fullAnnex && v.specs.length) { section('Technical Specifications'); table([118, 124.5, 118, 124.5], [{ t: 'Parameter' }, { t: 'Value' }, { t: 'Parameter' }, { t: 'Value' }], pairRows(v.specs), true); }
@@ -10343,6 +10366,7 @@ async function generateQuotePdf() {
                 if (v.supply.length) { section('Standard Supply'); bullets(v.supply); }
                 if (v.site.length) { section('Site Requirements (Customer Scope)'); bullets(v.site); }
                 if (v.payback.length) { section('Payback Working (indicative)'); bullets(v.payback); }
+                if (v.answers.length) { section('Answers to the Questions Buyers Usually Ask'); bullets(v.answers); }
                 if (termsOver) { section('Commercial Terms & Conditions'); table([96, 389], null, terms.map(([l, t]) => ({ cells: [{ t: l, bold: true, color: C.navy }, { t }] }))); }
             }
         }
@@ -10437,7 +10461,7 @@ function qpAddManual() {
 // Everything typed in the form, so a quotation can be copied or revised later (pictures chosen from the device are not kept)
 function qpSnapshot() {
     const f = {};
-    qpEl('quotepdf-modal').querySelectorAll('input[id],select[id],textarea[id]').forEach(el => { if (el.type === 'file' || el.id === 'qp-no' || el.id === 'qp-client-search' || el.id.indexOf('qpm-') === 0) return; f[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+    qpEl('quotepdf-modal').querySelectorAll('input[id],select[id],textarea[id]').forEach(el => { if (el.type === 'file' || el.id === 'qp-no' || el.id === 'qp-client-search' || el.id.indexOf('qpm-') === 0) return; if (el.id === 'qp-drawing' && /^data:/.test(el.value)) return; f[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
     const clean = x => Object.assign({}, x, { imageUrls: (x.imageUrls || []).filter(u => !/^data:/.test(u)).slice(0, 3) });
     return { f, extra: (window.qpExtraProducts || []).map(clean), charges: window.qpCharges || [] };
 }
@@ -10931,16 +10955,16 @@ function tlpPlSeed() {
                         layout: '90 ft × 70 ft', weeks: 12,
                         phases: [['Week 1–6', 'Cutting and pipe preparation'], ['Week 7–10', 'Welding and shaft line'], ['Week 11–12', 'Assembly, trials and handover']],
                         machines: [
-                            ['Pipe cut-off saw, semi-automatic', 'Indie-Turn PC-60', 1, 'Cutting', 420000, 1],
-                            ['Double-end facing and boring SPM', 'TLP DEF-160', 1, 'Pipe prep', 1250000, 1],
-                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 1, 'Assembly', 425000, 1],
-                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-2', 1, 'Welding', 760000, 1],
-                            ['CNC shaft turning centre', 'Indie-Turn CNC-200', 1, 'Shaft', 1250000, 1],
-                            ['Roller assembly press', 'TLP RAP-1', 1, 'Assembly', 480000, 1],
-                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 230000, 1],
-                            ['Dynamic balancing machine', 'TLP DBM-3', 1, 'Testing', 860000, 0],
-                            ['Paint booth, batch type', 'TLP PB-6', 1, 'Finishing', 640000, 0]
+                            ['Pipe cut-off saw, semi-automatic', 'Indie-Turn PC-60', 1, 'Cutting', 420000, 1, 'Pipe dia: 50-168 mm; Blade: 350 mm TCT; Cutting length: 300-1600 mm; Motor: 5.5 kW; Length accuracy: plus-minus 0.5 mm'],
+                            ['Double-end facing and boring SPM', 'TLP DEF-160', 1, 'Pipe prep', 1250000, 1, 'Pipe dia: 89-219 mm; Pipe length: 300-1600 mm; Both ends faced and bored in one cycle; Spindle motors: 2 x 7.5 kW; Cycle time: 35 seconds; Bore tolerance: H8'],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 1, 'Assembly', 425000, 1, 'Capacity: 30 ton; Stroke: 250 mm; Daylight: 400 mm; System pressure: 200 bar; Motor: 5.5 kW; Depth stop with digital readout'],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-2', 1, 'Welding', 760000, 1, 'Stations: 4; Welding: CO2 MIG, 400 A, 60 percent duty; Pipe dia: 89-219 mm; Rotation: 2-12 rpm; Motor: 3 kW; Weld both ends in one setting'],
+                            ['CNC shaft turning centre', 'Indie-Turn CNC-200', 1, 'Shaft', 1250000, 1, 'Swing over bed: 250 mm; Between centres: 500 mm; Bar capacity: 65 mm; Spindle: 7.5 kW, 4000 rpm; Turret: 8 station; Control: Fanuc or Siemens'],
+                            ['Roller assembly press', 'TLP RAP-1', 1, 'Assembly', 480000, 1, 'Capacity: 10 ton; Stroke: 200 mm; Cycle: 25 seconds; Motor: 2.2 kW'],
+                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1, 'Dial accuracy: 0.01 mm; Roller length: up to 1600 mm; Checks run-out, concentricity and end play; Bench mounted with vee blocks'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 230000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Dynamic balancing machine', 'TLP DBM-3', 1, 'Testing', 860000, 0, 'Rotor weight: 0.5-150 kg; Balancing speed: 300-1500 rpm; Residual unbalance: 1 g-mm per kg; Motor: 3 kW; Microprocessor readout with printer'],
+                            ['Paint booth, batch type', 'TLP PB-6', 1, 'Finishing', 640000, 0, 'Booth: 2 x 2 m dry filter; Oven: 160 deg C batch type; Throughput: 40 rollers per hour']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 12 days, 2 engineers', 240000],
@@ -10957,19 +10981,19 @@ function tlpPlSeed() {
                         layout: '120 ft × 85 ft', weeks: 16,
                         phases: [['Week 1–8', 'Cutting and pipe preparation line'], ['Week 9–13', 'Welding and shaft line'], ['Week 14–16', 'Assembly, trial production, handover']],
                         machines: [
-                            ['Pipe cut-off saw, automatic', 'Indie-Turn PC-90A', 1, 'Cutting', 740000, 1],
-                            ['Double-end facing and boring SPM', 'TLP DEF-220', 1, 'Pipe prep', 1890000, 1],
-                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 2, 'Assembly', 425000, 1],
-                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 2, 'Welding', 960000, 1],
-                            ['CNC shaft turning centre', 'Indie-Turn CNC-250', 2, 'Shaft', 1450000, 1],
-                            ['Roller assembly press with seal station', 'TLP RAP-2', 1, 'Assembly', 680000, 1],
-                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1],
-                            ['Material handling trolleys and bins (set)', 'TLP MH-SET', 1, 'Handling', 240000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 310000, 1],
-                            ['Dynamic balancing machine', 'TLP DBM-5', 1, 'Testing', 1120000, 0],
-                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 0],
-                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 395000, 0]
+                            ['Pipe cut-off saw, automatic', 'Indie-Turn PC-90A', 1, 'Cutting', 740000, 1, 'Pipe dia: 50-219 mm; Blade: 400 mm TCT; Cutting length: 300-3200 mm; Motor: 7.5 kW; Length accuracy: plus-minus 0.5 mm; Automatic bar feed and clamping'],
+                            ['Double-end facing and boring SPM', 'TLP DEF-220', 1, 'Pipe prep', 1890000, 1, 'Pipe dia: 89-219 mm; Pipe length: 300-1600 mm; Both ends faced and bored in one cycle; Spindle motors: 2 x 7.5 kW; Cycle time: 35 seconds; Bore tolerance: H8'],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 2, 'Assembly', 425000, 1, 'Capacity: 30 ton; Stroke: 250 mm; Daylight: 400 mm; System pressure: 200 bar; Motor: 5.5 kW; Depth stop with digital readout'],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 2, 'Welding', 960000, 1, 'Stations: 4; Welding: CO2 MIG, 400 A, 60 percent duty; Pipe dia: 89-219 mm; Rotation: 2-12 rpm; Motor: 3 kW; Weld both ends in one setting'],
+                            ['CNC shaft turning centre', 'Indie-Turn CNC-250', 2, 'Shaft', 1450000, 1, 'Swing over bed: 250 mm; Between centres: 500 mm; Bar capacity: 65 mm; Spindle: 7.5 kW, 4000 rpm; Turret: 8 station; Control: Fanuc or Siemens'],
+                            ['Roller assembly press with seal station', 'TLP RAP-2', 1, 'Assembly', 680000, 1, 'Capacity: 10 ton; Seals fitted at both ends in one cycle; Cycle: 20 seconds; Motor: 3 kW; Roller length: up to 1600 mm'],
+                            ['Concentricity and run-out gauge', 'TLP CG-1', 1, 'Testing', 185000, 1, 'Dial accuracy: 0.01 mm; Roller length: up to 1600 mm; Checks run-out, concentricity and end play; Bench mounted with vee blocks'],
+                            ['Material handling trolleys and bins (set)', 'TLP MH-SET', 1, 'Handling', 240000, 1, '8 trolleys and 12 bins; Load: 500 kg each; Castors: 125 mm polyurethane; Powder coated'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 310000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Dynamic balancing machine', 'TLP DBM-5', 1, 'Testing', 1120000, 0, 'Rotor weight: 0.5-150 kg; Balancing speed: 300-1500 rpm; Residual unbalance: 1 g-mm per kg; Motor: 3 kW; Microprocessor readout with printer'],
+                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 0, 'Conveyor: 12 m overhead; Oven: 180 deg C; Throughput: 120 rollers per hour; Burner: diesel or LPG; Dry filter booth'],
+                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 0, 'Power: 40 kW; Frequency: 10-30 kHz; Shaft dia: 20-60 mm; Case depth: 1-3 mm; Water cooled with chiller'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 395000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 18 days, 3 engineers', 360000],
@@ -10986,22 +11010,22 @@ function tlpPlSeed() {
                         layout: '160 ft × 95 ft', weeks: 20,
                         phases: [['Week 1–10', 'Cutting, pipe preparation and conveyors'], ['Week 11–16', 'Welding, shaft line and hardening'], ['Week 17–20', 'Balancing, paint line, trials, handover']],
                         machines: [
-                            ['Pipe cut-off saw, automatic with bundle loader', 'Indie-Turn PC-120A', 2, 'Cutting', 1180000, 1],
-                            ['Double-end facing and boring SPM, twin', 'TLP DEF-220T', 2, 'Pipe prep', 2150000, 1],
-                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 3, 'Assembly', 425000, 1],
-                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 4, 'Welding', 960000, 1],
-                            ['CNC shaft turning centre with bar feeder', 'Indie-Turn CNC-250B', 3, 'Shaft', 1780000, 1],
-                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 1],
-                            ['Roller assembly press with seal station', 'TLP RAP-2', 2, 'Assembly', 680000, 1],
-                            ['Dynamic balancing machine', 'TLP DBM-5', 2, 'Testing', 1120000, 1],
-                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 1],
-                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1850000, 1],
-                            ['Concentricity and run-out gauge, automatic', 'TLP CG-3', 2, 'Testing', 320000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 540000, 1],
-                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0],
-                            ['Automatic packing and strapping line', 'TLP PK-2', 1, 'Packing', 1150000, 0],
-                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 620000, 0]
+                            ['Pipe cut-off saw, automatic with bundle loader', 'Indie-Turn PC-120A', 2, 'Cutting', 1180000, 1, 'Pipe dia: 50-219 mm; Blade: 400 mm TCT; Bundle loader: 2 ton; Motor: 11 kW; Output: up to 400 cuts per hour'],
+                            ['Double-end facing and boring SPM, twin', 'TLP DEF-220T', 2, 'Pipe prep', 2150000, 1, 'Pipe dia: 89-219 mm; Twin station; Spindle motors: 4 x 7.5 kW; Cycle time: 20 seconds per pipe; Bore tolerance: H8'],
+                            ['Bearing housing press, hydraulic 30T', 'Indie-Press HP-30', 3, 'Assembly', 425000, 1, 'Capacity: 30 ton; Stroke: 250 mm; Daylight: 400 mm; System pressure: 200 bar; Motor: 5.5 kW; Depth stop with digital readout'],
+                            ['Housing-to-pipe CO2 welding SPM, rotary', 'TLP RW-4', 4, 'Welding', 960000, 1, 'Stations: 4; Welding: CO2 MIG, 400 A, 60 percent duty; Pipe dia: 89-219 mm; Rotation: 2-12 rpm; Motor: 3 kW; Weld both ends in one setting'],
+                            ['CNC shaft turning centre with bar feeder', 'Indie-Turn CNC-250B', 3, 'Shaft', 1780000, 1, 'Swing over bed: 250 mm; Bar capacity: 65 mm; Bar feeder: 3 m magazine; Spindle: 11 kW, 4000 rpm; Turret: 12 station; Control: Fanuc'],
+                            ['Shaft induction hardening unit', 'TLP IH-40', 1, 'Shaft', 970000, 1, 'Power: 40 kW; Frequency: 10-30 kHz; Shaft dia: 20-60 mm; Case depth: 1-3 mm; Water cooled with chiller'],
+                            ['Roller assembly press with seal station', 'TLP RAP-2', 2, 'Assembly', 680000, 1, 'Capacity: 10 ton; Seals fitted at both ends in one cycle; Cycle: 20 seconds; Motor: 3 kW; Roller length: up to 1600 mm'],
+                            ['Dynamic balancing machine', 'TLP DBM-5', 2, 'Testing', 1120000, 1, 'Rotor weight: 0.5-150 kg; Balancing speed: 300-1500 rpm; Residual unbalance: 1 g-mm per kg; Motor: 3 kW; Microprocessor readout with printer'],
+                            ['Conveyorised paint booth with oven', 'TLP PB-12', 1, 'Finishing', 1640000, 1, 'Conveyor: 12 m overhead; Oven: 180 deg C; Throughput: 120 rollers per hour; Burner: diesel or LPG; Dry filter booth'],
+                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1850000, 1, 'Length: 60 m; Rollers: 60 mm dia; Drives: 2.2 kW geared units; Transfer: pneumatic pushers with PLC interlock'],
+                            ['Concentricity and run-out gauge, automatic', 'TLP CG-3', 2, 'Testing', 320000, 1, 'Measuring accuracy: 0.005 mm; Automatic load and unload; Output: 180 rollers per hour; Pass or fail sorting'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 540000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0, 'Robot: 6 axis, 1.4 m reach, 6 kg payload; Welding: CO2 MIG 400 A; Positioner: 2 station, 250 kg; Safety fencing with light curtain'],
+                            ['Automatic packing and strapping line', 'TLP PK-2', 1, 'Packing', 1150000, 0, 'Strapping: PP 12 mm; Speed: 6 packs per minute; Motor: 2.2 kW; Automatic feed and eject'],
+                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0, 'Machine-wise output, downtime and OEE; 15 inch HMI; Ethernet to each PLC; Daily and shift reports'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 620000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 28 days, 4 engineers', 760000],
@@ -11037,16 +11061,16 @@ function tlpPlSeed() {
                         layout: '100 ft × 60 ft', weeks: 12,
                         phases: [['Week 1–5', 'Cutting and pipe preparation'], ['Week 6–10', 'Pressing and welding stations'], ['Week 11–12', 'Testing, trials and handover']],
                         machines: [
-                            ['Pipe cut-off saw, automatic single head', 'Indie-Turn PC-1H', 1, 'Cutting', 580000, 1],
-                            ['Pipe end crimping and flattening press', 'TLP CF-40', 1, 'Pipe prep', 420000, 1],
-                            ['Top cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1],
-                            ['Cuplock welding SPM, rotary 2-station', 'TLP CW-2', 1, 'Welding', 820000, 1],
-                            ['Ledger blade welding fixture station', 'TLP LB-1', 1, 'Welding', 380000, 1],
-                            ['Prop nut and spindle welding SPM', 'TLP PN-1', 1, 'Welding', 520000, 1],
-                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 260000, 1],
-                            ['Shot blasting cabinet', 'TLP SB-4', 1, 'Finishing', 760000, 0],
-                            ['Paint booth, batch type', 'TLP PB-8', 1, 'Finishing', 880000, 0]
+                            ['Pipe cut-off saw, automatic single head', 'Indie-Turn PC-1H', 1, 'Cutting', 580000, 1, 'Pipe dia: 33-60 mm; Blade: 350 mm TCT; Cutting length: 300-3000 mm; Motor: 5.5 kW; Output: 300 cuts per hour'],
+                            ['Pipe end crimping and flattening press', 'TLP CF-40', 1, 'Pipe prep', 420000, 1, 'Capacity: 60 ton; Pipe dia: 33-60 mm; Stroke: 150 mm; Motor: 5.5 kW; Die change in 10 minutes'],
+                            ['Top cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1, 'Capacity: 60 ton; Stroke: 100 mm; Strokes: 60 per minute; Bolster: 700 x 500 mm; Motor: 7.5 kW; Top cup die set included'],
+                            ['Cuplock welding SPM, rotary 2-station', 'TLP CW-2', 1, 'Welding', 820000, 1, 'Stations: 2; Standard length: 0.5-3.0 m; Welding: CO2 MIG 350 A; Cycle: 150 seconds per standard; Motor: 2.2 kW'],
+                            ['Ledger blade welding fixture station', 'TLP LB-1', 1, 'Welding', 380000, 1, 'Ledger length: 0.6-2.5 m; Both blades welded in one setting; Welding: CO2 MIG 350 A; Pneumatic clamping'],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-1', 1, 'Welding', 520000, 1, 'Prop dia: 48-60 mm; Nut welded with rotation; Welding: CO2 MIG 350 A; Cycle: 60 seconds'],
+                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1, 'Load: up to 5 ton; Stroke: 500 mm; Digital load cell with printout; Tested as per IS 2750'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 260000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Shot blasting cabinet', 'TLP SB-4', 1, 'Finishing', 760000, 0, 'Chamber: 1200 x 800 mm; Abrasive: steel shot S330; Blast motor: 7.5 kW; Dust collector: 3 kW'],
+                            ['Paint booth, batch type', 'TLP PB-8', 1, 'Finishing', 880000, 0, 'Booth: 2 x 2 m dry filter; Oven: 160 deg C batch type; Throughput: 40 rollers per hour']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 12 days, 2 engineers', 240000],
@@ -11063,18 +11087,18 @@ function tlpPlSeed() {
                         layout: '130 ft × 70 ft', weeks: 16,
                         phases: [['Week 1–7', 'Cutting and pipe preparation line'], ['Week 8–13', 'Pressing and welding lines'], ['Week 14–16', 'Testing, trial production, handover']],
                         machines: [
-                            ['Pipe cut-off saw, automatic double head', 'Indie-Turn PC-2H', 1, 'Cutting', 980000, 1],
-                            ['Pipe end crimping and flattening press', 'TLP CF-60', 1, 'Pipe prep', 620000, 1],
-                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 1, 'Pressing', 1850000, 1],
-                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1],
-                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 2, 'Welding', 1280000, 1],
-                            ['Ledger blade welding fixture station', 'TLP LB-2', 2, 'Welding', 540000, 1],
-                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 1, 'Welding', 720000, 1],
-                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 380000, 1],
-                            ['Shot blasting cabinet', 'TLP SB-8', 1, 'Finishing', 1240000, 0],
-                            ['Paint booth with oven', 'TLP PB-10', 1, 'Finishing', 1380000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 420000, 0]
+                            ['Pipe cut-off saw, automatic double head', 'Indie-Turn PC-2H', 1, 'Cutting', 980000, 1, 'Pipe dia: 33-60 mm; Two heads cutting together; Length: 300-3000 mm; Motor: 2 x 5.5 kW; Output: 600 cuts per hour'],
+                            ['Pipe end crimping and flattening press', 'TLP CF-60', 1, 'Pipe prep', 620000, 1, 'Capacity: 60 ton; Pipe dia: 33-60 mm; Stroke: 150 mm; Motor: 5.5 kW; Die change in 10 minutes'],
+                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 1, 'Pressing', 1850000, 1, 'Capacity: 100 ton; Stroke: 120 mm; Strokes: 45 per minute; Bolster: 900 x 600 mm; Motor: 11 kW; Top cup die set included'],
+                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 1, 'Pressing', 1150000, 1, 'Capacity: 60 ton; Stroke: 100 mm; Strokes: 60 per minute; Motor: 7.5 kW; Bottom cup die set included'],
+                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 2, 'Welding', 1280000, 1, 'Stations: 4; Standard length: 0.5-3.0 m; Welding: CO2 MIG 400 A; Cycle: 90 seconds per standard; Motor: 3 kW'],
+                            ['Ledger blade welding fixture station', 'TLP LB-2', 2, 'Welding', 540000, 1, 'Ledger length: 0.6-2.5 m; Both blades welded in one setting; Welding: CO2 MIG 350 A; Pneumatic clamping'],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 1, 'Welding', 720000, 1, 'Prop dia: 48-60 mm; Nut welded with rotation; Welding: CO2 MIG 350 A; Cycle: 60 seconds'],
+                            ['Hydraulic test and load check rig', 'TLP LT-1', 1, 'Testing', 460000, 1, 'Load: up to 5 ton; Stroke: 500 mm; Digital load cell with printout; Tested as per IS 2750'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 380000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Shot blasting cabinet', 'TLP SB-8', 1, 'Finishing', 1240000, 0, 'Chamber: 1200 x 800 mm; Abrasive: steel shot S330; Blast motor: 7.5 kW; Dust collector: 3 kW'],
+                            ['Paint booth with oven', 'TLP PB-10', 1, 'Finishing', 1380000, 0, 'Booth: 6 m dry filter; Oven: 160 deg C; Throughput: 1.5 ton per hour; Burner: diesel or LPG'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 420000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 18 days, 3 engineers', 360000],
@@ -11091,21 +11115,21 @@ function tlpPlSeed() {
                         layout: '160 ft × 80 ft', weeks: 20,
                         phases: [['Week 1–9', 'Cutting, pipe preparation and conveyors'], ['Week 10–16', 'Pressing, welding and blasting'], ['Week 17–20', 'Paint line, testing, trials, handover']],
                         machines: [
-                            ['Pipe cut-off saw, automatic double head with bundle loader', 'Indie-Turn PC-2HL', 2, 'Cutting', 1420000, 1],
-                            ['Pipe end crimping and flattening press', 'TLP CF-60', 2, 'Pipe prep', 620000, 1],
-                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 2, 'Pressing', 1850000, 1],
-                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 2, 'Pressing', 1150000, 1],
-                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 4, 'Welding', 1280000, 1],
-                            ['Ledger blade welding fixture station', 'TLP LB-2', 3, 'Welding', 540000, 1],
-                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 2, 'Welding', 720000, 1],
-                            ['Shot blasting cabinet, conveyorised', 'TLP SB-C', 1, 'Finishing', 2850000, 1],
-                            ['Paint booth with curing oven, conveyorised', 'TLP PB-C', 1, 'Finishing', 2650000, 1],
-                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1650000, 1],
-                            ['Hydraulic test and load check rig', 'TLP LT-2', 1, 'Testing', 680000, 1],
-                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 620000, 1],
-                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0],
-                            ['Automatic bundling and strapping line', 'TLP PK-4', 1, 'Packing', 1250000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 680000, 0]
+                            ['Pipe cut-off saw, automatic double head with bundle loader', 'Indie-Turn PC-2HL', 2, 'Cutting', 1420000, 1, 'Pipe dia: 33-60 mm; Two heads; Bundle loader: 3 ton; Motor: 2 x 7.5 kW; Output: 900 cuts per hour'],
+                            ['Pipe end crimping and flattening press', 'TLP CF-60', 2, 'Pipe prep', 620000, 1, 'Capacity: 60 ton; Pipe dia: 33-60 mm; Stroke: 150 mm; Motor: 5.5 kW; Die change in 10 minutes'],
+                            ['Top cup pressing line, power press 100T with dies', 'Indie-Press PP-100', 2, 'Pressing', 1850000, 1, 'Capacity: 100 ton; Stroke: 120 mm; Strokes: 45 per minute; Bolster: 900 x 600 mm; Motor: 11 kW; Top cup die set included'],
+                            ['Bottom cup pressing press 60T with dies', 'Indie-Press PP-60', 2, 'Pressing', 1150000, 1, 'Capacity: 60 ton; Stroke: 100 mm; Strokes: 60 per minute; Motor: 7.5 kW; Bottom cup die set included'],
+                            ['Cuplock welding SPM, rotary 4-station', 'TLP CW-4', 4, 'Welding', 1280000, 1, 'Stations: 4; Standard length: 0.5-3.0 m; Welding: CO2 MIG 400 A; Cycle: 90 seconds per standard; Motor: 3 kW'],
+                            ['Ledger blade welding fixture station', 'TLP LB-2', 3, 'Welding', 540000, 1, 'Ledger length: 0.6-2.5 m; Both blades welded in one setting; Welding: CO2 MIG 350 A; Pneumatic clamping'],
+                            ['Prop nut and spindle welding SPM', 'TLP PN-2', 2, 'Welding', 720000, 1, 'Prop dia: 48-60 mm; Nut welded with rotation; Welding: CO2 MIG 350 A; Cycle: 60 seconds'],
+                            ['Shot blasting cabinet, conveyorised', 'TLP SB-C', 1, 'Finishing', 2850000, 1, 'Conveyor: 9 m; Throughput: 3 ton per hour; Abrasive: steel shot S330; Blast wheels: 4 x 7.5 kW; Dust collector: 7.5 kW'],
+                            ['Paint booth with curing oven, conveyorised', 'TLP PB-C', 1, 'Finishing', 2650000, 1, 'Conveyor: overhead 60 m; Oven: 180 deg C; Throughput: 3 ton per hour; Dry filter booth with recovery'],
+                            ['Roller conveyor and transfer system between stages', 'TLP RC-SET', 1, 'Handling', 1650000, 1, 'Length: 60 m; Rollers: 60 mm dia; Drives: 2.2 kW geared units; Transfer: pneumatic pushers with PLC interlock'],
+                            ['Hydraulic test and load check rig', 'TLP LT-2', 1, 'Testing', 680000, 1, 'Load: up to 5 ton; Stroke: 500 mm; Digital load cell with printout; Tested as per IS 2750'],
+                            ['Tool kit, fixtures and first die set', '—', 1, 'Tooling', 620000, 1, 'Welding and assembly fixtures, the first die set and the standard hand tool kit'],
+                            ['Robotic welding cell, 6-axis', 'TLP RWC-1', 1, 'Welding', 4200000, 0, 'Robot: 6 axis, 1.4 m reach, 6 kg payload; Welding: CO2 MIG 400 A; Positioner: 2 station, 250 kg; Safety fencing with light curtain'],
+                            ['Automatic bundling and strapping line', 'TLP PK-4', 1, 'Packing', 1250000, 0, 'Bundle: up to 500 kg; Strapping: PP 16 mm; Speed: 4 bundles per minute; Motor: 3 kW'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 680000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 28 days, 4 engineers', 760000],
@@ -11141,17 +11165,17 @@ function tlpPlSeed() {
                         layout: '90 ft × 55 ft', weeks: 12,
                         phases: [['Week 1–5', 'Shearing, notching and bending'], ['Week 6–9', 'Welding and assembly stations'], ['Week 10–12', 'Powder coating, trials, handover']],
                         machines: [
-                            ['Hydraulic shearing machine 2500 × 4 mm', 'Indie-Shear HS-2504', 1, 'Cutting', 720000, 1],
-                            ['Hydraulic press brake 63T × 2500, NC', 'Indie-Bend PB-63', 1, 'Bending', 980000, 1],
-                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 1],
-                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 2, 'Welding', 165000, 1],
-                            ['Portable spot welding gun with transformer', 'TLP SG-16', 1, 'Welding', 125000, 1],
-                            ['Door and shutter assembly fixture station', 'TLP AF-1', 1, 'Assembly', 240000, 1],
-                            ['Batch powder coating booth with curing oven', 'TLP PC-B', 1, 'Finishing', 1180000, 1],
-                            ['Hardware fitting bench', 'TLP HB-2', 1, 'Assembly', 110000, 1],
-                            ['Tool kit, press-brake tooling and dies', '—', 1, 'Tooling', 340000, 1],
-                            ['Pneumatic riveting and clinching station', 'TLP RV-2', 1, 'Assembly', 280000, 0],
-                            ['Seven-tank pretreatment line', 'TLP PT-7', 1, 'Finishing', 1450000, 0]
+                            ['Hydraulic shearing machine 2500 × 4 mm', 'Indie-Shear HS-2504', 1, 'Cutting', 720000, 1, 'Cutting length: 2500 mm; Thickness: 4 mm mild steel; Rake angle: variable; Back gauge: 600 mm motorised; Motor: 5.5 kW'],
+                            ['Hydraulic press brake 63T × 2500, NC', 'Indie-Bend PB-63', 1, 'Bending', 980000, 1, 'Force: 63 ton; Bending length: 2500 mm; Control: NC, 2 axis; Back gauge: 400 mm; Motor: 7.5 kW'],
+                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 1, 'Notching angle: 30-140 degrees; Thickness: 4 mm; Blade: 220 x 220 mm; Motor: 3 kW'],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 2, 'Welding', 165000, 1, 'Capacity: 25 kVA; Throat: 500 mm; Thickness: up to 2 + 2 mm; Water cooled; Electronic timer'],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 1, 'Welding', 125000, 1, 'Capacity: 16 kVA; Cable: 3 m; Thickness: up to 1.5 + 1.5 mm; Balancer mounted'],
+                            ['Door and shutter assembly fixture station', 'TLP AF-1', 1, 'Assembly', 240000, 1, 'Almirah height: up to 6.5 ft; Pneumatic clamping; Adjustable for locker and cupboard sizes'],
+                            ['Batch powder coating booth with curing oven', 'TLP PC-B', 1, 'Finishing', 1180000, 1, 'Booth: 2 m with cartridge filter; Oven: 2 x 2 x 2.5 m, 200 deg C; Throughput: 25 panels per hour'],
+                            ['Hardware fitting bench', 'TLP HB-2', 1, 'Assembly', 110000, 1, 'Length: 1.8 m; Tool trays and jigs for lock, handle and hinge; Pneumatic riveting'],
+                            ['Tool kit, press-brake tooling and dies', '—', 1, 'Tooling', 340000, 1, 'Press brake punch and die sets, shearing blades and the standard hand tool kit'],
+                            ['Pneumatic riveting and clinching station', 'TLP RV-2', 1, 'Assembly', 280000, 0, 'Force: 4 ton; Throat: 400 mm; Air: 6 bar; Tooling for 4 and 5 mm rivets'],
+                            ['Seven-tank pretreatment line', 'TLP PT-7', 1, 'Finishing', 1450000, 0, 'Tanks: 7, MS with lining; Tank size: 2.5 x 1 x 1.5 m; Hoist: manual; Degrease, derust, phosphate and passivate']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 10 days, 2 engineers', 200000],
@@ -11168,19 +11192,19 @@ function tlpPlSeed() {
                         layout: '120 ft × 65 ft', weeks: 16,
                         phases: [['Week 1–7', 'Shearing, punching and bending'], ['Week 8–12', 'Welding and assembly lines'], ['Week 13–16', 'Pretreatment, powder coating, trials, handover']],
                         machines: [
-                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1],
-                            ['CNC turret punch press, 20 station', 'Indie-Punch TP-20', 1, 'Punching', 4850000, 1],
-                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 2, 'Bending', 2250000, 1],
-                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 3, 'Welding', 165000, 1],
-                            ['Portable spot welding gun with transformer', 'TLP SG-16', 2, 'Welding', 125000, 1],
-                            ['Door and shutter assembly fixture station', 'TLP AF-2', 2, 'Assembly', 285000, 1],
-                            ['Seven-tank pretreatment with powder coating booth and oven', 'TLP PC-7T', 1, 'Finishing', 3850000, 1],
-                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 2, 'Assembly', 145000, 1],
-                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 680000, 1],
-                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 0],
-                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 0],
-                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 480000, 0]
+                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1, 'Cutting length: 3000 mm; Thickness: 4 mm mild steel; Rake angle: variable; Back gauge: 600 mm motorised; Motor: 7.5 kW'],
+                            ['CNC turret punch press, 20 station', 'Indie-Punch TP-20', 1, 'Punching', 4850000, 1, 'Table: 1250 x 2500 mm; Thickness: 0.5-3 mm; Punching: 200 hits per minute; Stations: 20; Force: 20 ton; Control: Fanuc'],
+                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 2, 'Bending', 2250000, 1, 'Force: 100 ton; Bending length: 3200 mm; Axes: Y1, Y2, X, R; Control: Delem DA58T; Back gauge: 500 mm; Motor: 11 kW'],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 3, 'Welding', 165000, 1, 'Capacity: 25 kVA; Throat: 500 mm; Thickness: up to 2 + 2 mm; Water cooled; Electronic timer'],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 2, 'Welding', 125000, 1, 'Capacity: 16 kVA; Cable: 3 m; Thickness: up to 1.5 + 1.5 mm; Balancer mounted'],
+                            ['Door and shutter assembly fixture station', 'TLP AF-2', 2, 'Assembly', 285000, 1, 'Almirah height: up to 6.5 ft; Pneumatic clamping; Adjustable for locker and cupboard sizes'],
+                            ['Seven-tank pretreatment with powder coating booth and oven', 'TLP PC-7T', 1, 'Finishing', 3850000, 1, 'Tanks: 7, MS with lining; Booth: 2 m cartridge filter; Oven: 200 deg C diesel fired; Throughput: 60 panels per hour'],
+                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 2, 'Assembly', 145000, 1, 'Length: 2.4 m; Pneumatic riveting; Jigs for lock, handle, hinge and locker latch'],
+                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 680000, 1, 'Press brake tooling, turret punch tool sets and the standard hand tool kit'],
+                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 0, 'Coil width: 1250 mm; Coil weight: 5 ton; Thickness: 0.5-2 mm; Straightener: 7 roll; Motor: 7.5 kW'],
+                            ['Hydraulic notching machine', 'Indie-Notch HN-6', 1, 'Cutting', 380000, 0, 'Notching angle: 30-140 degrees; Thickness: 4 mm; Blade: 220 x 220 mm; Motor: 3 kW'],
+                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0, 'Cyclone with after-filter; Colour change: 15 minutes; Powder recovery: 95 percent'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 480000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 20 days, 3 engineers', 420000],
@@ -11197,20 +11221,20 @@ function tlpPlSeed() {
                         layout: '140 ft × 75 ft', weeks: 18,
                         phases: [['Week 1–8', 'Coil line, shearing, punching'], ['Week 9–13', 'Bending, welding and assembly'], ['Week 14–18', 'Conveyorised coating, trials, handover']],
                         machines: [
-                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1],
-                            ['CNC turret punch press, 30 station', 'Indie-Punch TP-30', 1, 'Punching', 6200000, 1],
-                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 3, 'Bending', 2250000, 1],
-                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 5, 'Welding', 165000, 1],
-                            ['Portable spot welding gun with transformer', 'TLP SG-16', 3, 'Welding', 125000, 1],
-                            ['Door and shutter assembly fixture station', 'TLP AF-2', 3, 'Assembly', 285000, 1],
-                            ['Seven-tank pretreatment with conveyorised powder coating and oven', 'TLP PC-7C', 1, 'Finishing', 6400000, 1],
-                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 1],
-                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 3, 'Assembly', 145000, 1],
-                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 950000, 1],
-                            ['Robotic spot welding cell', 'TLP RSW-1', 1, 'Welding', 5400000, 0],
-                            ['Servo panel bender', 'TLP PBD-1', 1, 'Bending', 8900000, 0],
-                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0],
-                            ['One-year fast-moving spares set', '—', 1, 'Spares', 760000, 0]
+                            ['Hydraulic shearing machine 3000 × 4 mm', 'Indie-Shear HS-3004', 1, 'Cutting', 980000, 1, 'Cutting length: 3000 mm; Thickness: 4 mm mild steel; Rake angle: variable; Back gauge: 600 mm motorised; Motor: 7.5 kW'],
+                            ['CNC turret punch press, 30 station', 'Indie-Punch TP-30', 1, 'Punching', 6200000, 1, 'Table: 1500 x 3000 mm; Thickness: 0.5-3 mm; Punching: 250 hits per minute; Stations: 30; Force: 30 ton; Control: Fanuc'],
+                            ['CNC press brake 100T × 3200', 'Indie-Bend PB-100', 3, 'Bending', 2250000, 1, 'Force: 100 ton; Bending length: 3200 mm; Axes: Y1, Y2, X, R; Control: Delem DA58T; Back gauge: 500 mm; Motor: 11 kW'],
+                            ['Pedestal spot welding machine 25 kVA', 'TLP SW-25', 5, 'Welding', 165000, 1, 'Capacity: 25 kVA; Throat: 500 mm; Thickness: up to 2 + 2 mm; Water cooled; Electronic timer'],
+                            ['Portable spot welding gun with transformer', 'TLP SG-16', 3, 'Welding', 125000, 1, 'Capacity: 16 kVA; Cable: 3 m; Thickness: up to 1.5 + 1.5 mm; Balancer mounted'],
+                            ['Door and shutter assembly fixture station', 'TLP AF-2', 3, 'Assembly', 285000, 1, 'Almirah height: up to 6.5 ft; Pneumatic clamping; Adjustable for locker and cupboard sizes'],
+                            ['Seven-tank pretreatment with conveyorised powder coating and oven', 'TLP PC-7C', 1, 'Finishing', 6400000, 1, 'Tanks: 7, MS with lining; Conveyor: overhead 90 m; Oven: 200 deg C; Throughput: 180 panels per hour'],
+                            ['Decoiler with straightener, 1250 mm', 'TLP DC-1250', 1, 'Coil line', 1450000, 1, 'Coil width: 1250 mm; Coil weight: 5 ton; Thickness: 0.5-2 mm; Straightener: 7 roll; Motor: 7.5 kW'],
+                            ['Locker mechanism and hardware fitting bench', 'TLP HB-4', 3, 'Assembly', 145000, 1, 'Length: 2.4 m; Pneumatic riveting; Jigs for lock, handle, hinge and locker latch'],
+                            ['Tool kit, press-brake tooling and punch die set', '—', 1, 'Tooling', 950000, 1, 'Press brake tooling, turret punch tool sets and the standard hand tool kit'],
+                            ['Robotic spot welding cell', 'TLP RSW-1', 1, 'Welding', 5400000, 0, 'Robot: 6 axis, 1.6 m reach; Gun: 85 kVA servo; Positioner: 2 station; Safety fencing with light curtain'],
+                            ['Servo panel bender', 'TLP PBD-1', 1, 'Bending', 8900000, 0, 'Panel: 2500 x 1250 mm; Thickness: 0.5-2 mm; Bend angle: up to 140 degrees; Servo driven; Cycle: 6 seconds per bend'],
+                            ['Automatic powder recovery and colour-change unit', 'TLP PR-2', 1, 'Finishing', 920000, 0, 'Cyclone with after-filter; Colour change: 15 minutes; Powder recovery: 95 percent'],
+                            ['One-year fast-moving spares set', '—', 1, 'Spares', 760000, 0, 'Bearings, seals, contactors, solenoid valves and filters for twelve months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 26 days, 4 engineers', 680000],
@@ -11248,19 +11272,19 @@ function tlpPlSeed() {
                         layout: '220 ft × 90 ft', weeks: 26,
                         phases: [['Week 1–12', 'Coil line, punching and bending'], ['Week 13–20', 'Robotic welding and conveyors'], ['Week 21–26', 'Coating line, assembly, trials, handover']],
                         machines: [
-                            ['Decoiler, straightener and servo feed line, 1250 mm', 'TLP CL-1250', 1, 'Coil line', 3850000, 1],
-                            ['CNC turret punch press, 32 station with auto load / unload', 'Indie-Punch TP-32A', 1, 'Punching', 9800000, 1],
-                            ['Servo panel bender', 'TLP PBD-2', 2, 'Bending', 8900000, 1],
-                            ['CNC press brake 135T × 3200', 'Indie-Bend PB-135', 1, 'Bending', 2850000, 1],
-                            ['Robotic spot welding cell, 6-axis', 'TLP RSW-2', 2, 'Welding', 5400000, 1],
-                            ['Conveyorised 7-tank pretreatment, powder coating and curing oven', 'TLP PC-7C', 1, 'Finishing', 9600000, 1],
-                            ['Overhead conveyor and transfer system', 'TLP OC-SET', 1, 'Handling', 2650000, 1],
-                            ['Automatic hardware fitting and assembly line', 'TLP AL-3', 1, 'Assembly', 3200000, 1],
-                            ['Packing and strapping line', 'TLP PK-3', 1, 'Packing', 1350000, 1],
-                            ['Tooling package — punch dies, brake tools, bender tools', '—', 1, 'Tooling', 2400000, 1],
-                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0],
-                            ['Fibre laser cutting machine 3 kW for prototypes', 'Indie-Laser FL-3K', 1, 'Cutting', 8500000, 0],
-                            ['Two-year spares package', '—', 1, 'Spares', 1850000, 0]
+                            ['Decoiler, straightener and servo feed line, 1250 mm', 'TLP CL-1250', 1, 'Coil line', 3850000, 1, 'Coil width: 1250 mm; Coil weight: 8 ton; Thickness: 0.5-2 mm; Servo feed accuracy: plus-minus 0.1 mm; Motor: 15 kW'],
+                            ['CNC turret punch press, 32 station with auto load / unload', 'Indie-Punch TP-32A', 1, 'Punching', 9800000, 1, 'Table: 1500 x 3000 mm; Stations: 32; Punching: 300 hits per minute; Force: 30 ton; Automatic sheet load and unload; Control: Fanuc'],
+                            ['Servo panel bender', 'TLP PBD-2', 2, 'Bending', 8900000, 1, 'Panel: 2500 x 1250 mm; Thickness: 0.5-2 mm; Bend angle: up to 140 degrees; Servo driven; Cycle: 6 seconds per bend'],
+                            ['CNC press brake 135T × 3200', 'Indie-Bend PB-135', 1, 'Bending', 2850000, 1, 'Force: 135 ton; Bending length: 3200 mm; Axes: Y1, Y2, X, R; Control: Delem DA66T; Motor: 15 kW'],
+                            ['Robotic spot welding cell, 6-axis', 'TLP RSW-2', 2, 'Welding', 5400000, 1, 'Robot: 6 axis, 1.6 m reach, 150 kg payload; Gun: 85 kVA servo; Positioner: 2 station; Safety fencing with light curtain'],
+                            ['Conveyorised 7-tank pretreatment, powder coating and curing oven', 'TLP PC-7C', 1, 'Finishing', 9600000, 1, 'Tanks: 7, stainless lined; Conveyor: overhead 150 m; Oven: 200 deg C; Throughput: 300 panels per hour; Automatic powder recovery'],
+                            ['Overhead conveyor and transfer system', 'TLP OC-SET', 1, 'Handling', 2650000, 1, 'Length: 150 m; Load: 150 kg per carrier; Chain: 3 inch; Drive: 5.5 kW'],
+                            ['Automatic hardware fitting and assembly line', 'TLP AL-3', 1, 'Assembly', 3200000, 1, 'Stations: 6; Throughput: 110 almirah per shift; PLC with 10 inch HMI'],
+                            ['Packing and strapping line', 'TLP PK-3', 1, 'Packing', 1350000, 1, 'Carton or shrink wrap; Strapping: PP 12 mm; Speed: 8 packs per minute'],
+                            ['Tooling package — punch dies, brake tools, bender tools', '—', 1, 'Tooling', 2400000, 1, 'Punch and die sets, press brake tooling and panel bender tooling, as per the tooling list agreed on the order'],
+                            ['SCADA production monitoring', 'TLP SC-1', 1, 'Controls', 780000, 0, 'Machine-wise output, downtime and OEE; 15 inch HMI; Ethernet to each PLC; Daily and shift reports'],
+                            ['Fibre laser cutting machine 3 kW for prototypes', 'Indie-Laser FL-3K', 1, 'Cutting', 8500000, 0, 'Laser: 3 kW fibre; Table: 3000 x 1500 mm; Thickness: up to 8 mm mild steel; Positioning: plus-minus 0.03 mm'],
+                            ['Two-year spares package', '—', 1, 'Spares', 1850000, 0, 'Bearings, seals, contactors, solenoid valves, filters and one spare servo drive for twenty-four months of running']
                         ],
                         charges: [
                             ['Erection and commissioning at site — 45 days, 6 engineers', 1850000],
@@ -11296,6 +11320,9 @@ var tlpPlTier = 0;             // which capacity tier is showing
 var tlpPlLoaded = false;
 var tlpPlBusy = false;
 var tlpPlTaken = {};           // 'plantId|tierKey' -> { machineIndex: true } optional machines taken
+var tlpPlPick = {};            // 'plantId|tierKey' -> { machineIndex: true } machines picked one by one
+var tlpPlMode = 'plant';       // 'plant' = the whole turnkey plant, 'pick' = only the machines ticked
+var tlpPlDraw = 'flow';        // which drawing is open: 'flow' or 'layout'
 var tlpPlRoiTmp = null;        // the payback figures being played with on screen
 var tlpPlGst = 18;
 var tlpPlDraft = null;         // the plant being edited
@@ -11327,6 +11354,39 @@ function tlpPlKey(p, t) { return String(p.id) + '|' + String(t && t.key); }
 
 // Which optional machines are in. Nothing optional is in until somebody ticks it.
 function tlpPlTakenOf(p, t) { var k = tlpPlKey(p, t); if (!tlpPlTaken[k]) tlpPlTaken[k] = {}; return tlpPlTaken[k]; }
+
+// In picking mode the client is buying machines, not a plant, so every line can be ticked
+// or left out - the core ones too. Nothing is picked until somebody ticks it.
+function tlpPlPickOf(p, t) { var k = tlpPlKey(p, t); if (!tlpPlPick[k]) tlpPlPick[k] = {}; return tlpPlPick[k]; }
+function tlpPlPickTotals(p, t) {
+    var out = { n: 0, qty: 0, sub: 0 }, pick = tlpPlPickOf(p, t);
+    (t.machines || []).forEach(function (m, i) {
+        if (!pick[i]) return;
+        out.n++; out.qty += tlpPlNum(m[2]); out.sub += tlpPlNum(m[2]) * tlpPlNum(m[4]);
+    });
+    out.gst = Math.round(out.sub * tlpPlGst / 100);
+    out.grand = Math.round(out.sub + out.gst);
+    return out;
+}
+function tlpPlSetMode(mode) {
+    tlpPlMode = mode;
+    tlpPlRender();
+}
+function tlpPlTogglePick(i) {
+    var p = tlpPlFind(tlpPlCur), t = tlpPlTierOf(p, tlpPlTier);
+    if (!p || !t) return;
+    var pick = tlpPlPickOf(p, t);
+    if (pick[i]) delete pick[i]; else pick[i] = true;
+    tlpPlRender();
+}
+function tlpPlPickAll(on) {
+    var p = tlpPlFind(tlpPlCur), t = tlpPlTierOf(p, tlpPlTier);
+    if (!p || !t) return;
+    var k = tlpPlKey(p, t);
+    tlpPlPick[k] = {};
+    if (on) (t.machines || []).forEach(function (m, i) { tlpPlPick[k][i] = true; });
+    tlpPlRender();
+}
 
 function tlpPlTotals(p, t) {
     var out = { core: 0, opt: 0, optAll: 0, charges: 0, nCore: 0, nOpt: 0, nTaken: 0 };
@@ -11562,12 +11622,384 @@ function tlpPlSix(p, t) {
     }).join('') + '</div>';
 }
 
+// ===========================================================================
+// Drawings, made from the machine list itself.
+//
+// Nothing here is entered by hand: the process flow and the shed layout are both
+// worked out from the machines in the tier, so they can never fall out of step with
+// the plant. They are drawn as SVG, shown on the plant page, and turned into a data
+// address so the same picture prints in the quotation.
+//
+// A layout drawn from a machine list is indicative, not a construction drawing, and
+// every one of them says so on its face.
+// ===========================================================================
+
+var TLP_PL_NAVY = '#0f2a4a', TLP_PL_BLUE = '#1d4ed8', TLP_PL_RED = '#dc2626';
+// Stages that are supplied with the plant but do not stand on the production line.
+var TLP_PL_OFFLINE = ['tooling', 'spares', 'controls'];
+
+function tlpPlSvgEsc(s) {
+    return String(s === null || s === undefined ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// An address the browser and pdf-lib can both read, so one drawing serves screen and print.
+function tlpPlSvgUrl(svg) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+// How many characters of a given size fit across a box, give or take.
+function tlpPlFits(px, size) { return Math.max(6, Math.floor(px / (size * 0.53))); }
+// Break a label into at most `lines` lines that fit `per` characters, ellipsis at the end.
+function tlpPlWrap(text, per, lines) {
+    var words = String(text || '').split(/\s+/).filter(Boolean), out = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+        var w = words[i];
+        var next = cur ? cur + ' ' + w : w;
+        if (next.length <= per) { cur = next; continue; }
+        if (cur) out.push(cur);
+        cur = w.length > per ? w.slice(0, per) : w;
+        if (out.length >= lines) break;
+    }
+    if (cur && out.length < lines) out.push(cur);
+    if (out.length === lines && (words.join(' ').length > out.join(' ').length)) {
+        out[lines - 1] = out[lines - 1].slice(0, Math.max(1, per - 1)) + '…';
+    }
+    return out.length ? out : [''];
+}
+
+// The machines of a tier, gathered by line stage, in the order the stages first appear.
+function tlpPlStages(t, onlyIdx) {
+    var order = [], by = {};
+    (t.machines || []).forEach(function (m, i) {
+        if (onlyIdx && !onlyIdx[i]) return;
+        var st = String(m[3] || 'Other').trim() || 'Other';
+        if (!by[st]) { by[st] = { stage: st, machines: [], nos: 0, core: 0 }; order.push(st); }
+        by[st].machines.push(m);
+        by[st].nos += tlpPlNum(m[2]) || 1;
+        if (m[5]) by[st].core++;
+    });
+    return order.map(function (k) { return by[k]; });
+}
+function tlpPlOnLine(stages) {
+    return stages.filter(function (s) { return TLP_PL_OFFLINE.indexOf(s.stage.toLowerCase()) < 0; });
+}
+function tlpPlOffLine(stages) {
+    return stages.filter(function (s) { return TLP_PL_OFFLINE.indexOf(s.stage.toLowerCase()) >= 0; });
+}
+function tlpPlAlsoLine(off) {
+    if (!off.length) return '';
+    var names = [];
+    off.forEach(function (s) { s.machines.forEach(function (m) { names.push(m[0]); }); });
+    return 'Also supplied, off the line: ' + names.join('; ') + '.';
+}
+
+// ---------- the process flow ----------
+function tlpPlFlowSVG(p, t) {
+    var d = p.data || {}, all = tlpPlStages(t), stages = tlpPlOnLine(all), off = tlpPlOffLine(all);
+    if (!stages.length) return '';
+    var chain = [{ kind: 'in', stage: 'Raw material', note: t.material || '' }]
+        .concat(stages.map(function (s) { return { kind: 'stage', stage: s.stage, machines: s.machines, nos: s.nos }; }))
+        .concat([{ kind: 'out', stage: 'Finished ' + (d.unit || 'product'), note: tlpPlMoney(t.output) + ' per ' + (d.period || 'shift') }]);
+
+    var BW = 212, GAP = 48, PER = 4, PAD = 26, TOP = 76, ROWGAP = 56;
+    // tall enough for the busiest stage
+    var maxLines = 1;
+    chain.forEach(function (n) { if (n.kind === 'stage') maxLines = Math.max(maxLines, Math.min(3, n.machines.length)); });
+    var BH = 54 + maxLines * 26;
+    var rows = Math.ceil(chain.length / PER);
+    var W = PAD * 2 + PER * BW + (PER - 1) * GAP;
+    var H = TOP + rows * BH + (rows - 1) * ROWGAP + (off.length ? 72 : 42);
+    var nameFits = tlpPlFits(BW - 26, 10.5);
+    var s = [];
+    s.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="Inter, Segoe UI, system-ui, sans-serif">');
+    s.push('<rect width="' + W + '" height="' + H + '" fill="#ffffff"/>');
+    s.push('<rect x="0" y="0" width="' + W + '" height="48" fill="' + TLP_PL_NAVY + '"/>');
+    s.push('<text x="' + PAD + '" y="30" fill="#ffffff" font-size="17" font-weight="800">' + tlpPlSvgEsc(p.name) + ' — how the line runs</text>');
+    s.push('<text x="' + (W - PAD) + '" y="30" fill="#9fb4cd" font-size="12" font-weight="700" text-anchor="end">' + tlpPlSvgEsc(t.label) + ' · ' + tlpPlSvgEsc(tlpPlOutLabel(p, t)) + '</text>');
+    s.push('<defs><marker id="tlpArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+        + '<path d="M0,0 L10,5 L0,10 z" fill="' + TLP_PL_BLUE + '"/></marker></defs>');
+
+    chain.forEach(function (node, i) {
+        var r = Math.floor(i / PER), c = i % PER;
+        var rtl = r % 2 === 1;
+        var col = rtl ? (PER - 1 - c) : c;
+        var x = PAD + col * (BW + GAP), y = TOP + r * (BH + ROWGAP);
+        var fill = node.kind === 'in' ? '#f1f5f9' : node.kind === 'out' ? '#ecfdf5' : '#ffffff';
+        var edge = node.kind === 'in' ? '#64748b' : node.kind === 'out' ? '#059669' : TLP_PL_BLUE;
+        s.push('<rect x="' + x + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="10" fill="' + fill + '" stroke="' + edge + '" stroke-width="2"/>');
+        s.push('<rect x="' + x + '" y="' + y + '" width="' + BW + '" height="5" rx="2.5" fill="' + edge + '"/>');
+        s.push('<text x="' + (x + 13) + '" y="' + (y + 28) + '" fill="' + TLP_PL_NAVY + '" font-size="14.5" font-weight="800">'
+            + tlpPlSvgEsc(tlpPlWrap(node.stage, tlpPlFits(BW - 26, 14.5), 1)[0]) + '</text>');
+        var ty = y + 48;
+        if (node.kind === 'stage') {
+            node.machines.slice(0, 3).forEach(function (m) {
+                var txt = m[0] + (tlpPlNum(m[2]) > 1 ? ' ×' + m[2] : '');
+                tlpPlWrap(txt, nameFits, 2).forEach(function (line, li) {
+                    s.push('<text x="' + (x + 13) + '" y="' + ty + '" fill="#475569" font-size="10.5">' + (li === 0 ? '• ' : '  ') + tlpPlSvgEsc(line) + '</text>');
+                    ty += 12.5;
+                });
+                ty += 1.5;
+            });
+            if (node.machines.length > 3) {
+                s.push('<text x="' + (x + 13) + '" y="' + ty + '" fill="#94a3b8" font-size="10.5">+ ' + (node.machines.length - 3) + ' more</text>');
+            }
+            s.push('<text x="' + (x + BW - 13) + '" y="' + (y + 28) + '" fill="' + TLP_PL_BLUE + '" font-size="11" font-weight="800" text-anchor="end">'
+                + node.nos + (node.nos === 1 ? ' m/c' : ' m/cs') + '</text>');
+        } else if (node.note) {
+            tlpPlWrap(node.note, tlpPlFits(BW - 26, 11.5), 2).forEach(function (line) {
+                s.push('<text x="' + (x + 13) + '" y="' + ty + '" fill="#475569" font-size="11.5">' + tlpPlSvgEsc(line) + '</text>');
+                ty += 15;
+            });
+        }
+        if (i < chain.length - 1) {
+            var nr = Math.floor((i + 1) / PER);
+            if (nr === r) {
+                var ax = rtl ? x - 8 : x + BW + 8, bx = rtl ? x - GAP + 8 : x + BW + GAP - 8;
+                s.push('<line x1="' + ax + '" y1="' + (y + BH / 2) + '" x2="' + bx + '" y2="' + (y + BH / 2) + '" stroke="' + TLP_PL_BLUE + '" stroke-width="2.2" marker-end="url(#tlpArrow)"/>');
+            } else {
+                var mx = x + BW / 2;
+                s.push('<line x1="' + mx + '" y1="' + (y + BH + 8) + '" x2="' + mx + '" y2="' + (y + BH + ROWGAP - 8) + '" stroke="' + TLP_PL_BLUE + '" stroke-width="2.2" marker-end="url(#tlpArrow)"/>');
+            }
+        }
+    });
+    var foot = H - (off.length ? 34 : 14);
+    if (off.length) {
+        s.push('<text x="' + PAD + '" y="' + foot + '" fill="#475569" font-size="11">' + tlpPlSvgEsc(tlpPlWrap(tlpPlAlsoLine(off), tlpPlFits(W - PAD * 2, 11), 1)[0]) + '</text>');
+    }
+    s.push('<text x="' + PAD + '" y="' + (H - 14) + '" fill="#94a3b8" font-size="10.5">Drawn from the machine schedule of this tier. Stage order as listed; quantities as quoted.</text>');
+    s.push('</svg>');
+    return s.join('');
+}
+
+// The quotation has one picture slot on the main line, so both drawings travel as one
+// sheet: how the line runs on top, the shed layout under it.
+function tlpPlDrawSheetSVG(p, t) {
+    var a = tlpPlFlowSVG(p, t), b = tlpPlLayoutSVG(p, t);
+    if (!a && !b) return '';
+    if (!b) return a;
+    if (!a) return b;
+    var size = function (svg) {
+        var w = (svg.match(/width="(\d+)"/) || [])[1], h = (svg.match(/height="(\d+)"/) || [])[1];
+        return [tlpPlNum(w), tlpPlNum(h)];
+    };
+    var sa = size(a), sb = size(b), GAP = 26;
+    var W = Math.max(sa[0], sb[0]), H = sa[1] + GAP + sb[1];
+    var place = function (svg, x, y) { return svg.replace('<svg ', '<svg x="' + x + '" y="' + y + '" '); };
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">'
+        + '<rect width="' + W + '" height="' + H + '" fill="#ffffff"/>'
+        + place(a, Math.round((W - sa[0]) / 2), 0)
+        + place(b, Math.round((W - sb[0]) / 2), sa[1] + GAP)
+        + '</svg>';
+}
+
+// ---------- the shed layout ----------
+function tlpPlShedFeet(t) {
+    var m = String(t.layout || '').match(/(\d[\d,]*)\s*ft\s*[x×]\s*(\d[\d,]*)\s*ft/i);
+    if (m) return [tlpPlNum(m[1]), tlpPlNum(m[2])];
+    var area = tlpPlNum(String(t.shed || '').replace(/,/g, ''));
+    if (!area) return [0, 0];
+    var h = Math.round(Math.sqrt(area / 1.6)), w = Math.round(area / h);
+    return [w, h];
+}
+
+function tlpPlLayoutSVG(p, t) {
+    var all = tlpPlStages(t), stages = tlpPlOnLine(all), off = tlpPlOffLine(all);
+    var feet = tlpPlShedFeet(t);
+    if (!stages.length || !feet[0]) return '';
+    var FW = feet[0], FH = feet[1];
+    var W = 1060, PAD = 58, TOP = 82;
+    var inner = W - PAD * 2;
+    var shedH = Math.max(300, Math.round(FH * (inner / FW)));
+    var H = TOP + shedH + (off.length ? 112 : 92);
+    var s = [];
+    s.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="Inter, Segoe UI, system-ui, sans-serif">');
+    s.push('<rect width="' + W + '" height="' + H + '" fill="#ffffff"/>');
+    s.push('<rect x="0" y="0" width="' + W + '" height="48" fill="' + TLP_PL_NAVY + '"/>');
+    s.push('<text x="' + PAD + '" y="30" fill="#ffffff" font-size="17" font-weight="800">' + tlpPlSvgEsc(p.name) + ' — shed layout</text>');
+    s.push('<text x="' + (W - PAD) + '" y="30" fill="#9fb4cd" font-size="12" font-weight="700" text-anchor="end">'
+        + tlpPlSvgEsc(t.label) + ' · ' + FW + ' ft × ' + FH + ' ft · ' + tlpPlSvgEsc(String(t.shed || '')) + '</text>');
+    s.push('<defs><marker id="tlpArrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        + '<path d="M0,0 L10,5 L0,10 z" fill="' + TLP_PL_RED + '"/></marker></defs>');
+
+    var x0 = PAD, y0 = TOP;
+    s.push('<rect x="' + x0 + '" y="' + y0 + '" width="' + inner + '" height="' + shedH + '" fill="#f8fafc" stroke="' + TLP_PL_NAVY + '" stroke-width="3"/>');
+    for (var cx = x0 + 70; cx < x0 + inner - 30; cx += 118) {
+        s.push('<rect x="' + (cx - 4) + '" y="' + (y0 - 4) + '" width="8" height="8" fill="' + TLP_PL_NAVY + '"/>');
+        s.push('<rect x="' + (cx - 4) + '" y="' + (y0 + shedH - 4) + '" width="8" height="8" fill="' + TLP_PL_NAVY + '"/>');
+    }
+    // the shutter the material comes in through, beside the first block
+    var doorH = Math.round(shedH * 0.22), doorY = y0 + 26;
+    s.push('<rect x="' + (x0 - 4) + '" y="' + doorY + '" width="8" height="' + doorH + '" fill="#ffffff" stroke="' + TLP_PL_RED + '" stroke-width="2.5"/>');
+    s.push('<text x="' + (x0 + 10) + '" y="' + (doorY - 8) + '" fill="' + TLP_PL_RED + '" font-size="10.5" font-weight="800">MATERIAL IN</text>');
+
+    // blocks fill the shed, laid serpentine so the flow reads the way material moves
+    var M = 26, usableW = inner - M * 2, usableH = shedH - M * 2;
+    var perRow = Math.max(2, Math.min(stages.length, Math.ceil(Math.sqrt(stages.length * (usableW / Math.max(usableH, 1))))));
+    var rows = Math.ceil(stages.length / perRow);
+    var GX = 18, GY = 24;
+    var bw = (usableW - (perRow - 1) * GX) / perRow;
+    var bh = (usableH - (rows - 1) * GY) / rows;
+    var boxes = [];
+    stages.forEach(function (st, i) {
+        var r = Math.floor(i / perRow), c = i % perRow;
+        var rtl = r % 2 === 1;
+        var col = rtl ? (perRow - 1 - c) : c;
+        var bx = x0 + M + col * (bw + GX), by = y0 + M + r * (bh + GY);
+        boxes.push({ x: bx, y: by, w: bw, h: bh, rtl: rtl, r: r });
+        var allCore = st.core === st.machines.length;
+        s.push('<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1)
+            + '" rx="7" fill="' + (allCore ? '#e8effa' : '#fef6e7') + '" stroke="' + (allCore ? TLP_PL_BLUE : '#b45309') + '" stroke-width="1.8"/>');
+        var ty = by + 21, fits = tlpPlFits(bw - 20, 9.5);
+        s.push('<text x="' + (bx + 10).toFixed(1) + '" y="' + ty.toFixed(1) + '" fill="' + TLP_PL_NAVY + '" font-size="12.5" font-weight="800">'
+            + (i + 1) + '. ' + tlpPlSvgEsc(tlpPlWrap(st.stage, tlpPlFits(bw - 34, 12.5), 1)[0]) + '</text>');
+        ty += 16;
+        var lineRoom = Math.max(1, Math.floor((bh - 34) / 12)), used = 0, shown = 0;
+        for (var mi = 0; mi < st.machines.length && used < lineRoom; mi++) {
+            var mm = st.machines[mi];
+            var label = mm[0] + (tlpPlNum(mm[2]) > 1 ? ' ×' + mm[2] : '');
+            tlpPlWrap(label, fits, Math.min(2, lineRoom - used)).forEach(function (line) {
+                s.push('<text x="' + (bx + 10).toFixed(1) + '" y="' + ty.toFixed(1) + '" fill="#475569" font-size="9.5">' + tlpPlSvgEsc(line) + '</text>');
+                ty += 12; used++;
+            });
+            shown++;
+        }
+        if (st.machines.length > shown) {
+            s.push('<text x="' + (bx + 10).toFixed(1) + '" y="' + ty.toFixed(1) + '" fill="#94a3b8" font-size="9.5">+ ' + (st.machines.length - shown) + ' more</text>');
+        }
+    });
+    // flow arrows, edge to edge, so they never cross a block
+    for (var i = 1; i < boxes.length; i++) {
+        var a = boxes[i - 1], bq = boxes[i];
+        if (a.r === bq.r) {
+            var y = a.y + a.h / 2;
+            var ax = a.rtl ? a.x - 3 : a.x + a.w + 3;
+            var bx2 = a.rtl ? bq.x + bq.w + 3 : bq.x - 3;
+            s.push('<line x1="' + ax.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + bx2.toFixed(1) + '" y2="' + y.toFixed(1)
+                + '" stroke="' + TLP_PL_RED + '" stroke-width="2" marker-end="url(#tlpArrow2)"/>');
+        } else {
+            var mx = a.x + a.w / 2;
+            s.push('<line x1="' + mx.toFixed(1) + '" y1="' + (a.y + a.h + 3).toFixed(1) + '" x2="' + mx.toFixed(1) + '" y2="' + (bq.y - 3).toFixed(1)
+                + '" stroke="' + TLP_PL_RED + '" stroke-width="2" marker-end="url(#tlpArrow2)"/>');
+        }
+    }
+    // the shutter the finished product leaves by
+    var lastBox = boxes[boxes.length - 1];
+    s.push('<rect x="' + (x0 + inner - 4) + '" y="' + (y0 + shedH - 26 - Math.round(shedH * 0.22)) + '" width="8" height="' + Math.round(shedH * 0.22) + '" fill="#ffffff" stroke="#059669" stroke-width="2.5"/>');
+    s.push('<text x="' + (x0 + inner - 14) + '" y="' + (y0 + shedH - 12) + '" fill="#059669" font-size="10.5" font-weight="800" text-anchor="end">FINISHED OUT</text>');
+    // dimensions
+    s.push('<line x1="' + x0 + '" y1="' + (y0 + shedH + 24) + '" x2="' + (x0 + inner) + '" y2="' + (y0 + shedH + 24) + '" stroke="#64748b" stroke-width="1"/>');
+    s.push('<text x="' + (x0 + inner / 2) + '" y="' + (y0 + shedH + 41) + '" fill="#475569" font-size="12.5" font-weight="700" text-anchor="middle">' + FW + ' ft</text>');
+    s.push('<text x="' + (x0 + inner + 20) + '" y="' + (y0 + shedH / 2) + '" fill="#475569" font-size="12.5" font-weight="700" text-anchor="middle" transform="rotate(90 ' + (x0 + inner + 20) + ' ' + (y0 + shedH / 2) + ')">' + FH + ' ft</text>');
+    var fy = H - (off.length ? 36 : 16);
+    if (off.length) s.push('<text x="' + PAD + '" y="' + fy + '" fill="#475569" font-size="11">' + tlpPlSvgEsc(tlpPlWrap(tlpPlAlsoLine(off), tlpPlFits(W - PAD * 2, 11), 1)[0]) + '</text>');
+    s.push('<text x="' + PAD + '" y="' + (H - 16) + '" fill="#94a3b8" font-size="10.5">Indicative block layout, drawn from the machine schedule — not a construction drawing. '
+        + 'Red line shows how the material moves. Final positions are fixed on the foundation drawing.</text>');
+    s.push('</svg>');
+    return s.join('');
+}
+
+// One machine, full size: its picture, every specification, where it sits on the line
+// and what it costs. Opened from the row, on a phone or a laptop.
+function tlpPlMachSheet(i) {
+    var p = tlpPlFind(tlpPlCur), t = tlpPlTierOf(p, tlpPlTier);
+    if (!p || !t) return;
+    var m = (t.machines || [])[i];
+    if (!m) return;
+    var specs = tlpPlSpecList(m);
+    var amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+    var picking = tlpPlMode === 'pick';
+    var on = picking ? !!tlpPlPickOf(p, t)[i] : (!!m[5] || !!tlpPlTakenOf(p, t)[i]);
+    var el = document.createElement('div');
+    el.className = 'fixed inset-0 z-[95] bg-black/50 flex items-end sm:items-center justify-center overflow-y-auto';
+    el.innerHTML = '<div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg my-auto overflow-hidden">'
+        + '<div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mt-3 sm:hidden"></div>'
+        + (m[7] ? '<img src="' + tlpPlEsc(m[7]) + '" alt="" class="w-full h-52 object-cover bg-slate-100">' : '')
+        + '<div class="px-4 pt-3 pb-5">'
+        + '<p class="text-[19px] font-black text-slate-900 tracking-tight leading-tight">' + tlpPlEsc(m[0]) + '</p>'
+        + '<p class="text-[12px] text-slate-500 mt-0.5">' + tlpPlEsc(m[1] || '\u2014') + ' \u00b7 ' + tlpPlEsc(m[3] || '') + ' stage \u00b7 '
+        + tlpPlEsc(m[2]) + ' ' + (tlpPlNum(m[2]) === 1 ? 'number' : 'numbers') + '</p>'
+        + '<div class="flex gap-1.5 mt-2">'
+        + (m[5] ? '<span class="text-[10px] font-black px-2 py-1 rounded bg-emerald-100 text-emerald-700">CORE MACHINE</span>'
+                : '<span class="text-[10px] font-black px-2 py-1 rounded bg-amber-100 text-amber-700">OPTIONAL</span>')
+        + '<span class="text-[10px] font-black px-2 py-1 rounded ' + (on ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500') + '">'
+        + (on ? 'IN THE QUOTATION' : 'NOT IN THE QUOTATION') + '</span></div>'
+        + (specs.length
+            ? '<div class="mt-3 border border-slate-200 rounded-xl overflow-hidden">' + specs.map(function (x, k) {
+                var c = x.indexOf(':');
+                var label = c > 0 ? x.slice(0, c).trim() : x, val = c > 0 ? x.slice(c + 1).trim() : '';
+                return '<div class="flex justify-between gap-3 px-3 py-2 text-[12.5px] ' + (k % 2 ? 'bg-slate-50' : '') + '">'
+                    + '<span class="text-slate-500 font-semibold">' + tlpPlEsc(label) + '</span>'
+                    + '<span class="text-slate-900 font-bold text-right">' + tlpPlEsc(val) + '</span></div>';
+              }).join('') + '</div>'
+            : '<p class="mt-3 text-[12px] text-slate-500">No specifications written for this machine yet.</p>')
+        + '<div class="flex justify-between items-baseline mt-3 pt-3 border-t border-slate-200">'
+        + '<span class="text-[12.5px] text-slate-500 font-semibold">' + tlpPlEsc(m[2]) + ' \u00d7 \u20b9 ' + tlpPlMoney(m[4]) + '</span>'
+        + '<span class="text-[17px] font-black text-slate-900 tabular-nums">\u20b9 ' + tlpPlMoney(amt) + '</span></div>'
+        + '<div class="flex gap-2 mt-3">'
+        + '<button type="button" data-tick class="flex-1 rounded-2xl py-3 text-[13.5px] font-black ' + (on ? 'border border-slate-300 text-slate-700' : 'bg-blue-600 text-white') + '">'
+        + (on ? 'Take it out' : 'Put it in the quotation') + '</button>'
+        + '<button type="button" data-no class="px-5 rounded-2xl py-3 text-[13.5px] font-bold text-slate-500">Close</button></div>'
+        + '<p class="text-[10.5px] text-slate-400 mt-2 leading-relaxed">Rate shown is the selling rate. No buying rate is read on this screen.</p>'
+        + '</div></div>';
+    document.body.appendChild(el);
+    var close = function () { el.remove(); };
+    el.onclick = function (e) { if (e.target === el) close(); };
+    el.querySelector('[data-no]').onclick = close;
+    var tick = el.querySelector('[data-tick]');
+    if (!m[5] || picking) {
+        tick.onclick = function () { close(); if (picking) tlpPlTogglePick(i); else tlpPlToggleOpt(i); };
+    } else {
+        tick.textContent = 'Core machine \u2014 always in the plant';
+        tick.className = 'flex-1 rounded-2xl py-3 text-[13.5px] font-bold border border-slate-200 text-slate-400';
+        tick.disabled = true;
+    }
+}
+
+function tlpPlSetDraw(which) { tlpPlDraw = which; tlpPlRender(); }
+
+// Open the drawing full size in its own tab, so it can be shown to a client on a laptop
+// or saved as a picture.
+function tlpPlOpenDraw(which) {
+    var p = tlpPlFind(tlpPlCur), t = tlpPlTierOf(p, tlpPlTier);
+    if (!p || !t) return;
+    var svg = which === 'layout' ? tlpPlLayoutSVG(p, t) : tlpPlFlowSVG(p, t);
+    if (!svg) return;
+    try {
+        var w = window.open('', '_blank');
+        w.document.write('<!doctype html><title>' + tlpPlEsc(p.name) + ' \u2014 ' + which
+            + '</title><body style="margin:0;background:#eef2f7;display:flex;align-items:center;justify-content:center;min-height:100vh">' + svg + '</body>');
+        w.document.close();
+    } catch (e) {}
+}
+
+function tlpPlDrawingsHTML(p, t) {
+    var flow = tlpPlFlowSVG(p, t), layout = tlpPlLayoutSVG(p, t);
+    if (!flow && !layout) return '';
+    var which = (tlpPlDraw === 'layout' && layout) ? 'layout' : (flow ? 'flow' : 'layout');
+    var tab = function (key, label, on) {
+        return '<button onclick="tlpPlSetDraw(\'' + key + '\')" class="px-3 py-2 rounded-lg text-[12px] font-black '
+            + (which === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '"' + (on ? '' : ' disabled') + '>' + label + '</button>';
+    };
+    return '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4 mb-3">'
+        + '<div class="flex items-center gap-2 flex-wrap mb-3">'
+        + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider">Drawings</h3>'
+        + '<div class="flex gap-1 bg-slate-100 rounded-xl p-1">' + tab('flow', 'How the line runs', !!flow) + tab('layout', 'Shed layout', !!layout) + '</div>'
+        + '<span class="text-[10.5px] text-slate-500 font-semibold">drawn from the machine list \u2014 they change when the tier does</span>'
+        + '<div class="flex-1"></div>'
+        + '<button onclick="tlpPlOpenDraw(\'' + which + '\')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[11.5px] font-bold text-slate-700">Open full size</button>'
+        + '</div>'
+        + '<div class="overflow-x-auto"><div class="min-w-[640px]">' + (which === 'layout' ? layout : flow) + '</div></div>'
+        + '<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">Both drawings go into the quotation by themselves. '
+        + 'The layout is an indicative block arrangement from the machine schedule, not a construction drawing.</p>'
+        + '</div>';
+}
+
 function tlpPlPageHTML() {
     var p = tlpPlFind(tlpPlCur);
     if (!p) { tlpPlView = 'list'; return tlpPlListHTML(); }
     var d = p.data || {}, ts = d.tiers || [], t = tlpPlTierOf(p, tlpPlTier);
     if (!t) return '<div class="p-6 text-slate-500 text-sm">This plant has no capacity tier yet.</div>';
     var tot = tlpPlTotals(p, t), pay = tlpPlPayback(p, t), taken = tlpPlTakenOf(p, t), admin = tlpPlIsAdmin();
+    var pick = tlpPlPickOf(p, t), picking = tlpPlMode === 'pick', ptot = tlpPlPickTotals(p, t);
 
     var tierSwitch = '<div class="flex gap-1 bg-white/15 rounded-xl p-1">' + ts.map(function (x, i) {
         return '<button onclick="tlpPlSetTier(' + i + ')" class="flex-1 lg:flex-none px-3 lg:px-4 py-2 rounded-lg text-[11.5px] font-black leading-tight '
@@ -11578,31 +12010,51 @@ function tlpPlPageHTML() {
     // Phones get a stacked row, laptops the table. A table narrower than the machine
     // names is worse than no table at all.
     var cards = (t.machines || []).map(function (m, i) {
-        var core = !!m[5], on = core || !!taken[i], amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
-        var tick = core
+        var core = !!m[5], picking = tlpPlMode === 'pick';
+        var on = picking ? !!pick[i] : (core || !!taken[i]);
+        var fixed = !picking && core;
+        var amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+        var tick = fixed
             ? '<span class="flex-none mt-0.5 w-4 h-4 rounded bg-emerald-100 border border-emerald-300 block"></span>'
             : '<span class="flex-none mt-0.5 w-4 h-4 rounded border-2 block ' + (on ? 'bg-blue-600 border-blue-600 text-white text-[11px] leading-[12px] text-center font-black' : 'border-slate-400') + '">' + (on ? '\u2713' : '') + '</span>';
-        var inner = tick
+        var thumb = m[7] ? '<img src="' + tlpPlEsc(m[7]) + '" alt="" loading="lazy" decoding="async" class="flex-none w-11 h-11 rounded-lg object-cover bg-slate-100 border border-slate-200">' : '';
+        var inner = tick + thumb
             + '<span class="flex-1 min-w-0">'
             + '<span class="block text-[12.5px] font-semibold text-slate-800 leading-snug">' + tlpPlEsc(m[0]) + '</span>'
             + '<span class="block text-[10.5px] text-slate-500 font-semibold mt-0.5">' + tlpPlEsc(m[1] || '\u2014')
-            + (tlpPlNum(m[2]) > 1 ? ' \u00b7 ' + m[2] + ' nos' : '') + (m[3] ? ' \u00b7 ' + tlpPlEsc(m[3]) : '') + '</span></span>'
+            + (tlpPlNum(m[2]) > 1 ? ' \u00b7 ' + m[2] + ' nos' : '') + (m[3] ? ' \u00b7 ' + tlpPlEsc(m[3]) : '') + '</span>'
+            + (m[6] ? '<span class="block text-[10.5px] text-slate-400 mt-0.5">' + tlpPlEsc(m[6]) + '</span>' : '') + '</span>'
             + '<span class="flex-none text-right">'
             + '<span class="block text-[12px] font-bold tabular-nums ' + (on ? 'text-slate-900' : 'text-slate-400') + '">' + (on ? tlpPlMoney(amt) : 'not taken') + '</span>'
-            + (core ? '<span class="text-[9.5px] font-black text-emerald-700">CORE</span>' : '<span class="text-[9.5px] font-black text-amber-700">' + (on ? 'OPTIONAL, IN' : 'TAP TO ADD') + '</span>')
-            + '</span>';
-        return core
+            + (picking
+                ? '<span class="text-[9.5px] font-black ' + (on ? 'text-blue-700' : 'text-slate-400') + '">' + (on ? 'IN THE QUOTE' : 'TAP TO ADD') + '</span>'
+                : core ? '<span class="text-[9.5px] font-black text-emerald-700">CORE</span>'
+                       : '<span class="text-[9.5px] font-black text-amber-700">' + (on ? 'OPTIONAL, IN' : 'TAP TO ADD') + '</span>')
+            + '</span>'
+            + '<span onclick="event.stopPropagation(); tlpPlMachSheet(' + i + ')" class="flex-none self-center w-7 h-7 rounded-full border border-slate-300 text-slate-500 text-[13px] font-black flex items-center justify-center">i</span>';
+        var click = picking ? 'tlpPlTogglePick(' + i + ')' : 'tlpPlToggleOpt(' + i + ')';
+        var bg = picking ? (on ? 'bg-blue-50/70' : '') : (core ? '' : 'bg-amber-50/60');
+        return fixed
             ? '<div class="w-full flex items-start gap-2.5 px-1 py-2.5 border-b border-slate-100">' + inner + '</div>'
-            : '<button type="button" onclick="tlpPlToggleOpt(' + i + ')" class="w-full flex items-start gap-2.5 px-1 py-2.5 border-b border-slate-100 text-left bg-amber-50/60">' + inner + '</button>';
+            : '<button type="button" onclick="' + click + '" class="w-full flex items-start gap-2.5 px-1 py-2.5 border-b border-slate-100 text-left ' + bg + '">' + inner + '</button>';
     }).join('');
 
     var rows = (t.machines || []).map(function (m, i) {
-        var core = !!m[5], on = core || !!taken[i], amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
-        return '<tr class="' + (core ? '' : 'bg-amber-50/60') + '">'
-            + '<td class="px-1.5 py-2 align-top">' + (core
+        var core = !!m[5], picking = tlpPlMode === 'pick';
+        var on = picking ? !!pick[i] : (core || !!taken[i]);
+        var fixed = !picking && core;
+        var amt = tlpPlNum(m[2]) * tlpPlNum(m[4]);
+        var click = picking ? 'tlpPlTogglePick(' + i + ')' : 'tlpPlToggleOpt(' + i + ')';
+        return '<tr class="' + (picking ? (on ? 'bg-blue-50/70' : '') : (core ? '' : 'bg-amber-50/60')) + '">'
+            + '<td class="px-1.5 py-2 align-top">' + (fixed
                 ? '<span class="inline-block w-4 h-4 rounded bg-emerald-100 border border-emerald-300"></span>'
-                : '<button onclick="tlpPlToggleOpt(' + i + ')" class="w-4 h-4 rounded border-2 ' + (on ? 'bg-blue-600 border-blue-600 text-white text-[10px] leading-none font-black' : 'border-slate-400') + '">' + (on ? '✓' : '') + '</button>') + '</td>'
-            + '<td class="px-1.5 py-2 text-[12px] text-slate-800 font-semibold break-words">' + tlpPlEsc(m[0]) + '</td>'
+                : '<button onclick="' + click + '" class="w-4 h-4 rounded border-2 ' + (on ? 'bg-blue-600 border-blue-600 text-white text-[10px] leading-none font-black' : 'border-slate-400') + '">' + (on ? '✓' : '') + '</button>') + '</td>'
+            + '<td class="px-1.5 py-2 text-[12px] text-slate-800 font-semibold break-words">'
+            + '<span class="flex gap-2 items-start">'
+            + (m[7] ? '<img src="' + tlpPlEsc(m[7]) + '" alt="" loading="lazy" decoding="async" class="flex-none w-10 h-10 rounded object-cover bg-slate-100 border border-slate-200">' : '')
+            + '<span class="min-w-0"><span class="block">' + tlpPlEsc(m[0]) + '</span>'
+            + (m[6] ? '<span class="block text-[10.5px] font-normal text-slate-500 mt-0.5">' + tlpPlEsc(m[6]) + '</span>' : '')
+            + '<button onclick="tlpPlMachSheet(' + i + ')" class="text-[10.5px] font-bold text-blue-700 mt-1">See this machine</button></span></span></td>'
             + '<td class="px-2 py-2 text-[11.5px] text-slate-600 align-top">' + tlpPlEsc(m[1]) + '</td>'
             + '<td class="px-1 py-2 text-[12px] text-right tabular-nums align-top">' + tlpPlEsc(m[2]) + '</td>'
             + '<td class="px-2 py-2 text-[11.5px] text-slate-600 align-top">' + tlpPlEsc(m[3]) + '</td>'
@@ -11612,25 +12064,46 @@ function tlpPlPageHTML() {
             + '<td class="px-1.5 py-2 text-[12px] text-right tabular-nums align-top ' + (on ? 'text-slate-900 font-bold' : 'text-slate-400') + '">' + (on ? tlpPlMoney(amt) : 'not taken') + '</td></tr>';
     }).join('');
 
+    // Flex rows, not a table: a long charge line has to wrap, and a table that is wider
+    // than a phone is worse than no table at all.
     var charges = (t.charges || []).map(function (c) {
-        return '<tr><td class="px-1.5 py-1.5 text-[12px] text-slate-800 break-words">' + tlpPlEsc(c[0]) + '</td>'
-            + '<td class="px-1.5 py-1.5 w-[86px] text-[12px] text-right tabular-nums font-bold align-top">' + (tlpPlNum(c[1]) ? tlpPlMoney(c[1]) : 'Included') + '</td></tr>';
+        return '<div class="flex items-start justify-between gap-3 py-1.5 border-b border-slate-100">'
+            + '<span class="text-[12px] text-slate-800 flex-1 min-w-0">' + tlpPlEsc(c[0]) + '</span>'
+            + '<span class="text-[12px] text-right tabular-nums font-bold whitespace-nowrap">' + (tlpPlNum(c[1]) ? tlpPlMoney(c[1]) : 'Included') + '</span></div>';
     }).join('');
 
-    return '<div class="p-4 lg:p-6">'
+    return '<div class="p-4 lg:p-6 lg:pb-6" style="padding-bottom:84px">'
     + '<div class="flex items-center gap-2 flex-wrap mb-3">'
     + '<button onclick="tlpPlBack()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">← All plants</button>'
     + '<div class="flex-1"></div>'
     + (admin ? '<button onclick="tlpPlEditOpen()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">Edit this plant</button>' : '')
     + '<button onclick="tlpPlGo(\'pay\')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-[12px] font-bold text-slate-700">Payback</button>'
     + '<button onclick="tlpPlShare()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[12px] font-bold">Share to client</button>'
-    + '<button onclick="tlpPlQuote()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Make quotation</button>'
+    + (picking
+        ? '<button onclick="tlpPlQuotePicked()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Quote the ' + ptot.n + ' ticked ' + (ptot.n === 1 ? 'machine' : 'machines') + '</button>'
+        : '<button onclick="tlpPlQuote()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12px] font-bold">Quote the whole plant</button>')
+    + '</div>'
+
+    // Two ways to sell the same book of machines: the whole plant, or just the machines
+    // the client actually wants. The schedule below and the quotation both follow this.
+    + '<div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3 bg-white border border-slate-200 rounded-2xl p-2">'
+    + '<div class="flex gap-1 bg-slate-100 rounded-xl p-1">'
+    + '<button onclick="tlpPlSetMode(\'plant\')" class="px-3 py-2 rounded-lg text-[12px] font-black ' + (picking ? 'text-slate-600' : 'bg-white text-slate-900 shadow-sm') + '">The whole plant</button>'
+    + '<button onclick="tlpPlSetMode(\'pick\')" class="px-3 py-2 rounded-lg text-[12px] font-black ' + (picking ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '">Only some machines</button>'
+    + '</div>'
+    + '<p class="flex-1 text-[11.5px] text-slate-600 leading-snug px-1">' + (picking
+        ? 'Tick the machines he wants. He gets a machine-wise quotation with rates, specifications and delivery \u2014 no plant scope, no commissioning, no payback.'
+        : 'One turnkey price for the ' + tot.nCore + ' core machines, erected and commissioned, with scope, payment, delivery and the payback working.') + '</p>'
+    + (picking ? '<div class="flex gap-1.5">'
+        + '<button onclick="tlpPlPickAll(true)" class="px-3 py-2 rounded-lg border border-slate-300 text-[11.5px] font-bold text-slate-700 whitespace-nowrap">Tick all</button>'
+        + '<button onclick="tlpPlPickAll(false)" class="px-3 py-2 rounded-lg border border-slate-300 text-[11.5px] font-bold text-slate-700 whitespace-nowrap">Clear</button></div>' : '')
     + '</div>'
 
     + (d.checked ? '' : '<div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11.5px] text-amber-900 leading-relaxed">'
         + '<b>These are starting figures, not checked ones.</b> Output, shed, power, the machine list and every rate need your correction before this plant goes to a client.'
         + (admin ? ' Press <b>Edit this plant</b>, fix them and save.' : ' Ask the administrator to check them.') + '</div>')
 
+    + (d.image ? '<img src="' + tlpPlEsc(d.image) + '" alt="" loading="lazy" decoding="async" class="w-full h-40 lg:h-52 object-cover rounded-2xl mb-3 bg-slate-100 border border-slate-200">' : '')
     + '<div class="rounded-2xl px-4 py-4 mb-3 flex flex-col lg:flex-row lg:items-center gap-3" style="background:linear-gradient(135deg,#1d4ed8,#0f2a4a)">'
     + '<div class="flex-1 min-w-0"><div class="text-white text-[19px] lg:text-[22px] font-black leading-tight">' + tlpPlEsc(p.name) + '</div>'
     + '<div class="text-[11.5px] text-blue-100 mt-0.5">' + tlpPlEsc(d.subtitle || '') + '</div></div>'
@@ -11638,12 +12111,17 @@ function tlpPlPageHTML() {
 
     + tlpPlSix(p, t)
 
+    + tlpPlDrawingsHTML(p, t)
+
     + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4 mb-3">'
     + '<div class="flex items-center gap-2 flex-wrap mb-2">'
     + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider">Machine schedule — ' + tlpPlEsc(t.label) + '</h3>'
-    + '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">' + tot.nCore + ' core</span>'
-    + '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">' + tot.nOpt + ' optional</span>'
-    + '<span class="text-[10.5px] text-slate-500 font-semibold">tick an optional machine to put it in</span></div>'
+    + (picking
+        ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">' + ptot.n + ' of ' + (t.machines || []).length + ' ticked</span>'
+          + '<span class="text-[10.5px] text-slate-500 font-semibold">tick any machine he wants, core or optional</span>'
+        : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">' + tot.nCore + ' core</span>'
+          + '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">' + tot.nOpt + ' optional</span>'
+          + '<span class="text-[10.5px] text-slate-500 font-semibold">tick an optional machine to put it in</span>') + '</div>'
     + '<div class="lg:hidden">' + cards + '</div>'
     + '<div class="hidden lg:block"><table class="w-full table-fixed"><thead><tr class="bg-slate-50">'
     + '<th class="px-1.5 py-1.5 w-7"></th>'
@@ -11657,16 +12135,18 @@ function tlpPlPageHTML() {
 
     + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">'
     + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4 lg:col-span-2">'
-    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">Turnkey charges</h3>'
-    + '<table class="w-full table-fixed"><tbody class="divide-y divide-slate-100">' + charges + '</tbody></table>'
+    + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">' + (picking ? 'With each machine' : 'Turnkey charges') + '</h3>'
+    + (picking ? '' : '<div>' + charges + '</div>')
     + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">'
     + '<div><div class="text-[10px] font-black tracking-widest text-emerald-700 uppercase mb-1">Included</div>'
-    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (d.included || []).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
+    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (picking ? TLP_PL_MACH_IN : (d.included || [])).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
     + '<div><div class="text-[10px] font-black tracking-widest text-rose-700 uppercase mb-1">Not included</div>'
-    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (d.excluded || []).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
+    + '<ul class="text-[11.5px] text-slate-700 leading-relaxed list-disc pl-4">' + (picking ? TLP_PL_MACH_OUT : (d.excluded || [])).map(function (x) { return '<li>' + tlpPlEsc(x) + '</li>'; }).join('') + '</ul></div>'
     + '</div></div>'
 
     + '<div class="space-y-3">'
+    + (picking ? tlpPlPickPanelHTML(p, t, ptot) : '')
+    + (picking ? '' : ''
     + '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4">'
     + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">This plant, as ticked</h3>'
     + tlpPlTotRow('Core machines (' + tot.nCore + ')', tlpPlMoney(tot.core))
@@ -11696,6 +12176,7 @@ function tlpPlPageHTML() {
     }).join('') + '</div>'
     + '<p class="text-[11px] text-slate-500 mt-2">Delivery ' + tlpPlEsc(t.weeks || '—') + ' weeks · shed layout ' + tlpPlEsc(t.layout || '—') + '</p></div>'
 
+    )
     + '<div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11.5px] text-rose-900 leading-relaxed">'
     + '<b class="block text-[12px] text-rose-950">No buying rate is on this screen</b>'
     + 'Every figure here is a selling figure. Your purchase rates stay in the Price Book, they are not read by this page, and they are never printed in a plant quotation.</div>'
@@ -11706,8 +12187,46 @@ function tlpPlPageHTML() {
     + 'Share sends the specifications, output and scope on WhatsApp. No rate and no total goes with it — price only ever leaves in a quotation.</div>'
     + '<button onclick="tlpPlEnquiry()" class="px-3 py-2 rounded-lg border border-emerald-600 text-emerald-800 text-[12px] font-bold whitespace-nowrap">New plant enquiry</button>'
     + '<button onclick="tlpPlShare()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-[12px] font-bold whitespace-nowrap">WhatsApp to client</button>'
-    + '</div></div>';
+    + '</div>'
+
+    // On a phone the quotation button is a long scroll away, so it follows the screen.
+    // It rides above the app's own bottom bar, whose height the page publishes.
+    + '<div class="lg:hidden fixed left-0 right-0 z-40 bg-white border-t border-slate-200 px-3 py-2.5 flex items-center gap-3" '
+    + 'style="bottom:calc(var(--app-bottom-nav, 0px) + env(safe-area-inset-bottom, 0px));box-shadow:0 -6px 18px rgba(15,42,74,.08)">'
+    + '<div class="min-w-0">'
+    + '<div class="text-[9.5px] font-black tracking-widest text-slate-500 uppercase">' + (picking ? (ptot.n + ' ticked') : 'Plant total') + '</div>'
+    + '<div class="text-[16px] font-black text-slate-900 tabular-nums leading-tight">\u20b9 ' + tlpPlMoney(picking ? ptot.grand : tot.grand) + '</div></div>'
+    + '<div class="flex-1"></div>'
+    + (picking
+        ? '<button onclick="tlpPlQuotePicked()" class="bg-blue-600 text-white rounded-xl px-4 py-3 text-[13.5px] font-black whitespace-nowrap">Quote these machines</button>'
+        : '<button onclick="tlpPlQuote()" class="bg-blue-600 text-white rounded-xl px-4 py-3 text-[13.5px] font-black whitespace-nowrap">Quote the whole plant</button>')
+    + '</div>'
+    + '</div>';
 }
+// What the right-hand column shows when the client is buying machines, not a plant.
+function tlpPlPickPanelHTML(p, t, ptot) {
+    var pick = tlpPlPickOf(p, t);
+    var lines = (t.machines || []).map(function (m, i) {
+        if (!pick[i]) return '';
+        return '<div class="flex justify-between gap-2 text-[11.5px] py-1 border-b border-dashed border-slate-100">'
+            + '<span class="text-slate-700 flex-1 min-w-0">' + tlpPlEsc(m[0]) + (tlpPlNum(m[2]) > 1 ? ' \u00d7 ' + m[2] : '') + '</span>'
+            + '<b class="tabular-nums text-slate-900 whitespace-nowrap">' + tlpPlMoney(tlpPlNum(m[2]) * tlpPlNum(m[4])) + '</b></div>';
+    }).join('');
+    return '<div class="bg-white border border-slate-200 rounded-2xl p-3 lg:p-4">'
+        + '<h3 class="text-[12px] font-black text-slate-900 uppercase tracking-wider mb-2">These machines</h3>'
+        + (ptot.n
+            ? lines
+              + tlpPlTotRow('Subtotal', tlpPlMoney(ptot.sub))
+              + tlpPlTotRow('GST ' + tlpPlGst + '%', tlpPlMoney(ptot.gst))
+              + '<div class="flex justify-between items-baseline border-t-2 border-slate-900 mt-1.5 pt-2">'
+              + '<span class="text-[13px] font-black text-slate-900">Total</span>'
+              + '<span class="text-[17px] font-black text-slate-900 tabular-nums">\u20b9 ' + tlpPlMoney(ptot.grand) + '</span></div>'
+              + '<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + ptot.n + ' ' + (ptot.n === 1 ? 'machine' : 'machines') + ', '
+              + ptot.qty + ' ' + (ptot.qty === 1 ? 'number' : 'numbers') + ' in all. Ex-works Howrah. Installation and training are quoted separately on machines bought on their own.</p>'
+            : '<p class="text-[12px] text-slate-500 leading-relaxed">Nothing ticked yet. Tick the machines he asked for \u2014 the total builds up here and the quotation follows it.</p>')
+        + '</div>';
+}
+
 function tlpPlTotRow(k, v) {
     return '<div class="flex justify-between text-[12.5px] py-1"><span class="text-slate-500">' + tlpPlEsc(k) + '</span><b class="tabular-nums text-slate-900">' + tlpPlEsc(v) + '</b></div>';
 }
@@ -11941,6 +12460,43 @@ function tlpPlChip(group, btn) {
     btn.className = 'text-[11.5px] font-bold px-2.5 py-1.5 rounded-lg bg-blue-600 text-white';
 }
 
+// The questions a plant buyer always asks, answered from the plant itself so the
+// quotation leaves nothing hanging. An administrator can overwrite any of them per
+// plant; where he has not, these are generated.
+function tlpPlAnswers(p, t, mode) {
+    var d = p.data || {}, own = (d.faq || []).filter(function (q) { return q[0]; });
+    if (own.length) return own.map(function (q) { return q[0] + ' \u2014 ' + q[1]; });
+    var inc = (d.included || []).join(' ').toLowerCase();
+    var days = (inc.match(/commissioning[^,]*?(\d+)\s*days/) || [])[1] || '';
+    var train = (inc.match(/training[^,]*?(\d+)\s*days/) || [])[1] || '';
+    var a = [];
+    if (mode === 'pick') {
+        a.push('How soon can you deliver? \u2014 4 to 10 weeks from the date of advance and approved drawings, depending on the machine. The exact week for each machine is confirmed on the order.');
+        a.push('Is installation included? \u2014 Machines bought on their own are supplied ex-works Howrah. Installation, commissioning and operator training at your site are quoted separately, on request.');
+        a.push('Will my operators be able to run them? \u2014 Yes. Each machine comes with its operating manual, and training at your site can be added to this order.');
+        a.push('What do I have to arrange? \u2014 Foundation as per our drawing, power up to the machine, compressed air where the machine needs it, and unloading at your site.');
+    } else {
+        a.push('How soon will the plant be running? \u2014 ' + (t.weeks || '\u2014') + ' weeks from the date of advance and approved drawings, delivered in phases so the first line starts before the last one arrives.');
+        a.push('Who installs it and who trains my men? \u2014 Our own engineers'
+            + (days ? ', ' + days + ' days at your site' : '') + ', and operator training'
+            + (train ? ' for ' + train + ' days' : '') + ' at your site. Both are in the price above, not extra.');
+        a.push('Will it actually produce ' + tlpPlMoney(t.output) + ' ' + (d.unit || 'pieces') + ' a ' + (d.period || 'shift') + '? \u2014 The plant is rated for it, and we run a trial production batch before handover so you see it before you sign off.');
+        a.push('What do I have to arrange? \u2014 Shed, civil work and machine foundations to our drawing; power supply up to our panel; a compressor; water and drainage; and the raw material after the trial lot. Our layout, foundation and utility drawings come with the order so your contractor can start early.');
+    }
+    if (mode === 'pick') {
+        a.push('What happens if a machine stops? \u2014 Twelve months warranty from the date of despatch. After that, service engineers from the nearest TL Pathak Group branch, and fast-moving spares held for you.');
+        a.push('Can I add more machines later? \u2014 Yes. These machines are part of our ' + p.name + ', so the rest of the line can be added later and will work with what you buy now.');
+        a.push('How do I pay? \u2014 40% advance with the purchase order, 60% against proforma before dispatch.');
+    } else {
+        a.push('What happens if a machine stops? \u2014 Twelve months warranty from the date of commissioning. After that, service engineers from the nearest TL Pathak Group branch, and fast-moving spares held for you.');
+        a.push('Can I start smaller and add later? \u2014 Yes. The optional machines on this list bolt into the same line afterwards, and a smaller capacity line can be stepped up later without replacing what you already bought.');
+        a.push('How do I pay? \u2014 ' + ((d.milestones || []).map(function (m) { return m[0] + '% ' + String(m[1]).charAt(0).toLowerCase() + String(m[1]).slice(1); }).join(' \u00b7 ') || 'As agreed on the order') + '.');
+    }
+    a.push('Who makes these machines? \u2014 They are built to TL Pathak Group designs, by our own associated factories in India and abroad. Sixty years in machinery, ISO 9001 certified, exporting to more than sixty countries.');
+    a.push('Can I see one working before I decide? \u2014 Yes. We can arrange a visit to a running installation or to our works, before the order.');
+    return a;
+}
+
 // ---------- into a quotation ----------
 // The plant goes in as one line with the core machines in it, each optional machine
 // that was ticked as its own line, and the turnkey work as charges. The full machine
@@ -11951,6 +12507,113 @@ function tlpPlQuoteFrom(id) {
     tlpPlCur = id; tlpPlTier = Math.min(1, ((p.data && p.data.tiers) || []).length - 1); tlpPlRoiTmp = null;
     tlpPlQuote();
 }
+// A machine-wise quotation: only the machines he ticked, each with its own rate and its
+// own specifications, ex-works. No turnkey scope, no commissioning and no payback - he is
+// buying machines, not a plant, and saying otherwise in the paperwork would be dishonest.
+// What a machine bought on its own comes with, and what it does not. The screen and the
+// quotation read the same two lists, so they can never drift apart.
+var TLP_PL_MACH_IN = [
+    'Machine tested at our works before dispatch',
+    'Operating and maintenance manual',
+    'First set of tools and standard accessories',
+    'Foundation drawing and utility requirement for each machine',
+    'Warranty 12 months from the date of despatch'
+];
+var TLP_PL_MACH_OUT = [
+    'Foundation as per our drawing, cured before the machine arrives',
+    'Power supply up to the machine with its own switchgear',
+    'Compressed air where the machine needs it',
+    'Unloading, shifting and placing at site',
+    'Erection, commissioning and operator training \u2014 quoted separately on request',
+    'Freight, insurance, GST and any statutory levy'
+];
+
+function tlpPlQuotePicked() {
+    var p = tlpPlFind(tlpPlCur); if (!p) return;
+    var t = tlpPlTierOf(p, tlpPlTier); if (!t) return;
+    if (typeof tlpCan === 'function' && !tlpCan('quotes')) {
+        if (typeof showNotification === 'function') showNotification('Your login does not have access to quotations. Ask the administrator.', 'error');
+        return;
+    }
+    if (typeof qpNewQuote !== 'function' || typeof qpEl !== 'function') {
+        if (typeof showNotification === 'function') showNotification('The quotation screen is not ready yet \u2014 try again in a moment.', 'error');
+        return;
+    }
+    var pick = tlpPlPickOf(p, t), d = p.data || {};
+    var chosen = (t.machines || []).filter(function (m, i) { return pick[i]; });
+    if (!chosen.length) {
+        if (typeof showNotification === 'function') showNotification('Tick the machines he wants first.', 'error');
+        return;
+    }
+    qpNewQuote(true);
+    var set = function (id, val) { var el = qpEl(id); if (el) { if (el.type === 'checkbox') el.checked = !!val; else el.value = val; } };
+    var first = chosen[0];
+
+    set('qp-machine', first[0]);
+    set('qp-capacity', first[1] && first[1] !== '\u2014' ? first[1] : '');
+    set('qp-qty', tlpPlNum(first[2]) || 1);
+    set('qp-unit', 'Nos');
+    set('qp-rate', tlpPlNum(first[4]));
+    set('qp-layout', 'detailed');
+    set('qp-annex', true);
+    set('qp-ref', 'Machines from our ' + p.name);
+    set('qp-desc', (first[1] && first[1] !== '\u2014' ? 'Model ' + first[1] + '. ' : '')
+        + 'Supplied ex-works Howrah, tested before dispatch, with its operating manual and the first set of tools. '
+        + 'Full specifications are in the table below.');
+    set('qp-specs', tlpPlSpecPairs(first));
+    set('qp-image-urls', first[7] || '');
+
+    window.qpExtraProducts = chosen.slice(1).map(function (m) {
+        return { name: m[0] + (m[1] && m[1] !== '\u2014' ? ' \u2014 ' + m[1] : ''), qty: tlpPlNum(m[2]) || 1,
+            rate: tlpPlNum(m[4]), unit: 'Nos', hsn: '', manual: true,
+            desc: tlpPlSpecProse(m), links: [], imageUrls: m[7] ? [m[7]] : [] };
+    });
+    window.qpCharges = [];
+
+    set('qp-components', chosen.map(function (m) {
+        var specs = tlpPlSpecList(m);
+        return m[0] + (tlpPlNum(m[2]) > 1 ? ' \u00d7 ' + m[2] : '') + ' | ' + (m[1] || '\u2014')
+            + (specs.length ? ' \u00b7 ' + specs.join(', ') : '');
+    }).join('\n'));
+
+    set('qp-supply', TLP_PL_MACH_IN.join('\n'));
+    set('qp-site', TLP_PL_MACH_OUT.join('\n'));
+    set('qp-answers', tlpPlAnswers(p, t, 'pick').join('\n'));
+    set('qp-note', 'Machines supplied on their own, from our ' + p.name + '.');
+
+    var terms = [];
+    terms.push('Price | Rs. {PRICE}/- ex-works Howrah, plus GST as shown.');
+    terms.push('Payment | 40% advance with the purchase order, 60% against proforma before dispatch.');
+    terms.push('Delivery period | 4 to 10 weeks from the date of advance and approved drawings, machine by machine.');
+    terms.push('Delivery | Ex-works Howrah. Freight, transit insurance and unloading are at the buyer\u2019s account.');
+    terms.push('Erection & commissioning | Not included for machines supplied on their own. Quoted separately on request.');
+    terms.push('Warranty | 12 months from the date of despatch against manufacturing defects. Consumables, wear parts and misuse are excluded.');
+    terms.push('Validity | 30 days from the quotation date.');
+    terms.push('Jurisdiction | Subject to Howrah (West Bengal) jurisdiction.');
+    set('qp-terms', terms.join('\n'));
+
+    openQuotePdf();
+    if (typeof qpRenderProducts === 'function') qpRenderProducts();
+    if (typeof qpRenderCharges === 'function') qpRenderCharges();
+    if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
+    if (typeof showNotification === 'function') showNotification(chosen.length + ' machine' + (chosen.length === 1 ? '' : 's') + ' put into a quotation \u2014 check the customer and press Generate', 'success');
+}
+
+// A machine line carries its specifications as "Label: value; Label: value".
+function tlpPlSpecList(m) {
+    return String((m && m[6]) || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+}
+function tlpPlSpecPairs(m) {
+    return tlpPlSpecList(m).map(function (x) {
+        var i = x.indexOf(':');
+        return i > 0 ? x.slice(0, i).trim() + ' | ' + x.slice(i + 1).trim() : x + ' | ';
+    }).join('\n');
+}
+function tlpPlSpecProse(m) {
+    var list = tlpPlSpecList(m).map(function (x) { return x.replace(':', ''); });
+    return (m[1] && m[1] !== '\u2014' ? 'Model ' + m[1] + '. ' : '') + (list.length ? list.join('. ') + '.' : '');
+}
+
 function tlpPlQuote() {
     var p = tlpPlFind(tlpPlCur); if (!p) return;
     var t = tlpPlTierOf(p, tlpPlTier); if (!t) return;
@@ -12003,12 +12666,22 @@ function tlpPlQuote() {
 
     // the machine schedule, with no rate against any line
     set('qp-components', (t.machines || []).filter(function (m, i) { return m[5] || taken[i]; }).map(function (m) {
-        return m[0] + (tlpPlNum(m[2]) > 1 ? ' × ' + m[2] : '') + (m[5] ? '' : ' (optional)') + ' | ' + (m[1] || '—');
+        var specs = tlpPlSpecList(m);
+        return m[0] + (tlpPlNum(m[2]) > 1 ? ' × ' + m[2] : '') + (m[5] ? '' : ' (optional)')
+            + ' | ' + (m[1] || '—') + (specs.length ? ' · ' + specs.join(', ') : '');
     }).join('\n'));
 
     set('qp-supply', (d.included || []).join('\n'));
     set('qp-site', (d.excluded || []).join('\n'));
     set('qp-payback', tlpPlPayLines(p, t).join('\n'));
+    set('qp-answers', tlpPlAnswers(p, t, 'plant').join('\n'));
+
+    // the two drawings travel with the quotation, as pictures of the plant
+    // the drawings go on a page of their own; the plant photograph stays the picture
+    // beside the offer
+    var sheet = tlpPlDrawSheetSVG(p, t);
+    set('qp-drawing', sheet ? tlpPlSvgUrl(sheet) : '');
+    set('qp-image-urls', d.image || '');
 
     set('qp-note', 'Turnkey plant — erected, commissioned and handed over in production.');
 
@@ -12054,15 +12727,23 @@ function tlpPlSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+
 
 function tlpPlMachText(list) {
     return (list || []).map(function (m) {
-        return [m[0], m[1], m[2], m[3], m[4], m[5] ? 'core' : 'optional'].join(' | ');
+        var row = [m[0], m[1], m[2], m[3], m[4], m[5] ? 'core' : 'optional'];
+        if (m[6] || m[7]) row.push(m[6] || '');
+        if (m[7]) row.push(m[7]);
+        return row.join(' | ');
     }).join('\n');
 }
 function tlpPlParseMach(text) {
     return String(text || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
         var c = s.split('|').map(function (x) { return x.trim(); });
         var flag = String(c[5] || 'core').toLowerCase();
+        // A seventh field holds the machine's own specifications, semicolons between them.
+        // Lines written before this existed have six fields and still read correctly.
+        // field 7 is the specifications, field 8 a picture of the machine. Lines written
+        // before either existed are shorter and still read correctly.
         return [c[0] || '', c[1] || '—', tlpPlNum(c[2]) || 1, c[3] || '', tlpPlNum(c[4]),
-            (flag === 'optional' || flag === 'opt' || flag === '0' || flag === 'no') ? 0 : 1];
+            (flag === 'optional' || flag === 'opt' || flag === '0' || flag === 'no') ? 0 : 1,
+            (c[6] || '').trim(), (c[7] || '').trim()];
     }).filter(function (m) { return m[0]; });
 }
 function tlpPlPairText(list) { return (list || []).map(function (c) { return c[0] + ' | ' + c[1]; }).join('\n'); }
@@ -12080,6 +12761,17 @@ function tlpPlParseCharges(text) {
 }
 function tlpPlLineText(list) { return (list || []).join('\n'); }
 function tlpPlParseLines(text) { return String(text || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
+
+// Show the administrator the answers that would print, whether he has written them or not,
+// so correcting them is editing rather than starting from a blank box.
+function tlpPlFaqText(p, t) {
+    var own = ((p.data || {}).faq || []).filter(function (q) { return q[0]; });
+    if (own.length) return tlpPlPairText(own);
+    return tlpPlAnswers(p, t || tlpPlTierOf(p, 0), 'plant').map(function (line) {
+        var i = line.indexOf(' \u2014 ');
+        return i > 0 ? line.slice(0, i) + ' | ' + line.slice(i + 3) : line + ' | ';
+    }).join('\n');
+}
 
 function tlpPlEditOpen() {
     var p = tlpPlFind(tlpPlCur); if (!p) return;
@@ -12135,6 +12827,7 @@ function tlpPlEditHTML() {
     + tlpPlF('ple-product', 'What it produces', p.product, 'Conveyor idlers')
     + '</div>'
     + tlpPlF('ple-sub', 'One line under the name', d.subtitle, 'Carrying and return idlers · Ø 89–219 mm')
+    + tlpPlF('ple-img', 'Picture of the plant (web address)', d.image, 'https://…/idler-plant.jpg')
     + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">'
     + tlpPlF('ple-unit', 'Counted in (plural)', d.unit, 'idlers')
     + tlpPlF('ple-one', 'One of them', d.one, 'idler')
@@ -12177,8 +12870,11 @@ function tlpPlEditHTML() {
     + '</div>'
     + '<div class="space-y-3">'
     + tlpPlTA('plt-mach', 'Machines in this tier', tlpPlMachText(t.machines), 12,
-        'One machine per line: <b>name | make and model | qty | line stage | selling rate | core or optional</b><br>'
-        + 'Example: <code>Pipe cut-off saw, automatic | Indie-Turn PC-90A | 1 | Cutting | 740000 | core</code>')
+        'One machine per line: <b>name | make and model | qty | line stage | selling rate | core or optional | specifications | picture address</b><br>'
+        + 'Example: <code>Pipe cut-off saw, automatic | Indie-Turn PC-90A | 1 | Cutting | 740000 | core | Pipe dia: 50\u2013219 mm; Blade: 400 mm; Motor: 7.5 kW</code><br>'
+        + 'The specifications at the end are optional, semicolons between them, each as <b>Label: value</b>. They print in the quotation, '
+        + 'and they are what a client reads when he buys the machine on its own.<br>'
+        + 'The last field is optional too: paste the web address of a photograph of the machine and it shows on the row and prints in the quotation.')
     + tlpPlTA('plt-charges', 'Turnkey charges for this tier', tlpPlChargeText(t.charges), 5,
         'One per line: <b>what it is | amount</b>. Write <code>included</code> instead of an amount when it is free.')
     + tlpPlTA('plt-phases', 'Delivery in phases', tlpPlPairText(t.phases), 4, 'One per line: <b>weeks | what is delivered</b>')
@@ -12191,6 +12887,9 @@ function tlpPlEditHTML() {
     + tlpPlTA('ple-exc', 'Not included', tlpPlLineText(d.excluded), 8, 'One per line. This is where plant orders turn into arguments — keep it complete.')
     + '</div>'
     + tlpPlTA('ple-ms', 'Payment milestones', tlpPlPairText(d.milestones), 4, 'One per line: <b>percent | when it is due</b>. They must add up to 100.')
+    + tlpPlTA('ple-faq', 'Answers to what buyers always ask', tlpPlFaqText(p, t), 10,
+        'One per line: <b>question | answer</b>. These print at the end of every quotation for this plant, so the client has nothing left to ask. '
+        + 'What is shown here was written from the plant itself \u2014 correct the wording and it is yours from then on.')
     + '</div>'
 
     + '<div class="bg-white border border-slate-200 rounded-2xl p-4 mb-3">'
@@ -12223,6 +12922,7 @@ function tlpPlGrab() {
     p.active = !!g('ple-active');
     p.sort_order = tlpPlNum(g('ple-sort')) || 99;
     d.subtitle = String(g('ple-sub') || '').trim();
+    d.image = String(g('ple-img') || '').trim();
     d.unit = String(g('ple-unit') || 'pieces').trim();
     d.one = String(g('ple-one') || 'piece').trim();
     d.period = g('ple-period') || 'shift';
@@ -12230,6 +12930,7 @@ function tlpPlGrab() {
     d.included = tlpPlParseLines(g('ple-inc'));
     d.excluded = tlpPlParseLines(g('ple-exc'));
     d.milestones = tlpPlParsePairs(g('ple-ms')).map(function (c) { return [tlpPlNum(c[0]), c[1]]; });
+    d.faq = tlpPlParsePairs(g('ple-faq'));
     d.roi = { sell: tlpPlNum(g('plr-sell')), material: tlpPlNum(g('plr-material')), power: tlpPlNum(g('plr-power')),
         labour: tlpPlNum(g('plr-labour')), overhead: tlpPlNum(g('plr-overhead')),
         shifts: tlpPlNum(g('plr-shifts')) || 1, days: tlpPlNum(g('plr-days')) || 26, util: tlpPlNum(g('plr-util')) || 60 };
