@@ -9478,7 +9478,6 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
             <div class="sticky bottom-0 bg-white pt-3 pb-1 border-t border-slate-200">
                 <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px">
                     <button id="qp-live-btn" type="button" onclick="qpLiveToggle()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]" title="The page draws itself as you type. Your choice is kept for next time.">Live view: off</button>
-                    <button id="qp-preview" type="button" onclick="qpPreview()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]">Real PDF</button>
                     <button id="qp-go" type="button" onclick="generateQuotePdf()" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-sm px-5 py-3 rounded-xl min-h-[46px] flex items-center justify-center gap-2">Generate Quotation PDF</button>
                 </div>
                 <p id="qp-status" class="text-xs text-slate-600 mt-2 break-words"></p>
@@ -9755,24 +9754,65 @@ function qpParseDesc(text) {
 }
 
 // Loads a web picture (e.g. the machine photo from Google Drive) and returns it as JPEG bytes for the PDF.
+// One machine's picture can carry three dozen candidate addresses: the Drive
+// original, its thumbnail and download forms, two image proxies, YouTube stills.
+// Tried one after another, each dead one cost about 0.4s and a quotation took ten
+// seconds to build. They are raced in small batches instead, and what loads is
+// kept for the rest of the session, so the second quotation is instant.
+window.qpImgCache = window.qpImgCache || {};
+const QP_IMG_TIMEOUT = 4500;
+const QP_IMG_BATCH = 8;
+
+function qpFetchOneImage(url) {
+    return new Promise(resolve => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.referrerPolicy = 'no-referrer';
+        const timer = setTimeout(() => { im.src = ''; resolve(null); }, QP_IMG_TIMEOUT);
+        im.onload = () => { clearTimeout(timer); resolve(im.naturalWidth ? im : null); };
+        im.onerror = () => { clearTimeout(timer); resolve(null); };
+        im.src = url;
+    });
+}
+async function qpImageToJpeg(img) {
+    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    return blob ? await blob.arrayBuffer() : null;
+}
 async function qpLoadImage(urls) {
-    for (const url of urls) {
-        try {
-            const img = await new Promise((resolve, reject) => {
-                const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
-                const timer = setTimeout(() => reject(new Error('timeout')), 12000);
-                im.onload = () => { clearTimeout(timer); resolve(im); };
-                im.onerror = () => { clearTimeout(timer); reject(new Error('load failed')); };
-                im.src = url;
-            });
-            if (!img.naturalWidth) continue;
-            const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-            const c = document.createElement('canvas');
-            c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-            const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-            const blob = await new Promise(resolve => c.toBlob(resolve, 'image/jpeg', 0.9));
-            if (blob) return await blob.arrayBuffer();
-        } catch (e) { /* try the next address */ }
+    const list = (urls || []).filter(Boolean);
+    if (!list.length) return null;
+    const key = list[0];
+    if (Object.prototype.hasOwnProperty.call(window.qpImgCache, key)) return window.qpImgCache[key];
+    for (let i = 0; i < list.length; i += QP_IMG_BATCH) {
+        const batch = list.slice(i, i + QP_IMG_BATCH);
+        const imgs = await Promise.all(batch.map(qpFetchOneImage));
+        const hit = imgs.find(Boolean);
+        if (hit) {
+            try {
+                const bytes = await qpImageToJpeg(hit);
+                if (bytes) { window.qpImgCache[key] = bytes; return bytes; }
+            } catch (e) { /* try the next batch */ }
+        }
+    }
+    window.qpImgCache[key] = null;        // remember the misses too, so they are not retried
+    return null;
+}
+// Which of a machine's addresses actually shows a picture - used by the tick panel
+// so it offers real photographs instead of three dozen addresses for the same one.
+async function qpFirstWorkingUrl(urls) {
+    const list = (urls || []).filter(Boolean);
+    for (let i = 0; i < list.length; i += QP_IMG_BATCH) {
+        const batch = list.slice(i, i + QP_IMG_BATCH);
+        const imgs = await Promise.all(batch.map(qpFetchOneImage));
+        const k = imgs.findIndex(Boolean);
+        if (k >= 0) return batch[k];
     }
     return null;
 }
@@ -9860,9 +9900,14 @@ async function generateQuotePdf() {
         const { PDFDocument, StandardFonts, rgb } = PDFLib;
 
         st.textContent = 'Loading ' + D.label + ' template from GitHub…';
-        const res = await fetch(QP_REPO + 'TLP_Master_' + D.id + '.pdf', { cache: 'no-cache' });
-        if (!res.ok) throw new Error('Template not reachable (HTTP ' + res.status + '). Check the internet connection.');
-        const master = await PDFDocument.load(await res.arrayBuffer());
+        window.qpMasterCache = window.qpMasterCache || {};
+        if (!window.qpMasterCache[D.id]) {
+            const res = await fetch(QP_REPO + 'TLP_Master_' + D.id + '.pdf');
+            if (!res.ok) throw new Error('Template not reachable (HTTP ' + res.status + '). Check the internet connection.');
+            window.qpMasterCache[D.id] = await res.arrayBuffer();
+        }
+        // a fresh copy each time: loading a template consumes it
+        const master = await PDFDocument.load(window.qpMasterCache[D.id].slice(0));
 
         st.textContent = 'Building quotation…';
         const out = await PDFDocument.create();
@@ -13519,10 +13564,13 @@ function tlxBuild(p, saved, catSaved) {
     (catSaved.accessories || []).forEach(function (a) { push(a, 'category'); });
     (saved.accessories || []).forEach(function (a) { push(a, 'machine'); });
 
+    // One photograph, not the thirty-odd addresses it can be reached at. Each real
+    // picture is one row; its address is settled below, once, in the background.
     var imgs = [];
     try {
-        (getProductImageCandidates(p, 1200) || []).filter(Boolean).forEach(function (u, i) {
-            imgs.push({ label: 'Photograph ' + (i + 1), url: u, on: i < 3 });
+        var sources = (typeof getProductImageSourceUrls === 'function' ? getProductImageSourceUrls(p) : []) || [];
+        sources.filter(Boolean).forEach(function (src, i) {
+            imgs.push({ label: 'Photograph ' + (i + 1), url: '', source: src, on: i < 3, checking: true });
         });
     } catch (e) {}
     var links = [];
@@ -13601,11 +13649,14 @@ function tlxRender() {
 
     // photographs and documents
     onN = st.imgs.filter(function (x) { return x.on; }).length;
-    h += tlxHead('Photographs', '', onN, st.imgs.length, 2);
+    h += tlxHead('Photographs', st.imgs.some(function (x) { return x.checking; }) ? 'checking' : '', onN, st.imgs.length, 2);
     st.imgs.forEach(function (r, i) {
         h += tlxRow(tlxBox(r.on, 2, i)
-            + '<img src="' + tlxEsc(r.url) + '" alt="" loading="lazy" style="width:30px;height:30px;border-radius:5px;object-fit:cover;background:#f1f5f9;flex:none">'
-            + '<span style="font-size:12px;color:#475569">' + tlxEsc(r.label) + '</span>');
+            + (r.url
+                ? '<img src="' + tlxEsc(r.url) + '" alt="" loading="lazy" style="width:30px;height:30px;border-radius:5px;object-fit:cover;background:#f1f5f9;flex:none">'
+                : '<span style="width:30px;height:30px;border-radius:5px;background:#f1f5f9;flex:none"></span>')
+            + '<span style="font-size:12px;color:#475569">' + tlxEsc(r.label)
+            + (r.checking ? ' <span style="font-size:10px;color:#94a3b8">checking\u2026</span>' : '') + '</span>');
     });
     onN = st.links.filter(function (x) { return x.on; }).length;
     h += tlxHead('Videos & documents', '', onN, st.links.length, 3);
@@ -13661,12 +13712,37 @@ async function tlxOpen(productId) {
     var store = await tlxLoad(false);
     tlxState = tlxBuild(p, store.machine[String(p.id)] || {}, store.category[tlxCat(p)] || {});
     tlxRender();
+    tlxSettleImages(p, tlxState);
     if (store.failed) {
         var b = document.getElementById('tlx-body');
         if (b) b.insertAdjacentHTML('afterbegin', '<div style="padding:9px 12px;font-size:11.5px;color:#92400e;background:#fffbeb">'
             + 'Saved specifications could not be read just now, so only what the catalogue carries is shown.</div>');
     }
 }
+// A photograph is only offered once it has been seen to load. Anything that shows
+// nothing is taken off the list rather than printed as a blank box on a quotation.
+async function tlxSettleImages(p, st) {
+    if (!st || !st.imgs.length) return;
+    var chains = [];
+    try {
+        var all = (getProductImageCandidates(p, 1200) || []).filter(Boolean);
+        st.imgs.forEach(function (row) {
+            var own = all.filter(function (u) { return u === row.source || u.indexOf(encodeURIComponent(row.source.replace(/^https?:\/\//i, ''))) >= 0; });
+            chains.push(own.length ? own : [row.source]);
+        });
+    } catch (e) { chains = st.imgs.map(function (r) { return [r.source]; }); }
+    for (var i = 0; i < st.imgs.length; i++) {
+        if (tlxState !== st) return;                      // another machine was picked meanwhile
+        var url = await qpFirstWorkingUrl(chains[i]);
+        st.imgs[i].url = url || '';
+        st.imgs[i].checking = false;
+        st.imgs[i].dead = !url;
+    }
+    if (tlxState !== st) return;
+    st.imgs = st.imgs.filter(function (r) { return !r.dead; });
+    tlxRender();
+}
+
 function tlxClose() {
     var panel = document.getElementById('tlx-panel');
     if (panel) panel.classList.add('hidden');
@@ -13698,7 +13774,7 @@ function tlxApply() {
     set('qp-supply', supply.join('\n'));
     set('qp-options', options.join('\n'));
 
-    set('qp-image-urls', st.imgs.filter(function (r) { return r.on; }).map(function (r) { return r.url; }).join('\n'));
+    set('qp-image-urls', st.imgs.filter(function (r) { return r.on && r.url; }).map(function (r) { return r.url; }).join('\n'));
     set('qp-links', st.links.filter(function (r) { return r.on; }).map(function (r) { return r.label + ' | ' + r.url; }).join('\n'));
 
     if (typeof qpLivePreview === 'function' && window.qpLiveOn) qpLivePreview();
@@ -13917,7 +13993,7 @@ function qpLiveBind() {
     var kick = function () {
         if (!qpLiveOn) return;
         clearTimeout(qpLiveTimer);
-        qpLiveTimer = setTimeout(qpLivePreview, 180);
+        qpLiveTimer = setTimeout(qpLivePreview, 650);
     };
     modal.addEventListener('input', kick);
     modal.addEventListener('change', kick);
@@ -13928,116 +14004,82 @@ function qpLiveRead() {
     try { return qpRead(); } catch (e) { return null; }
 }
 
-function qpLivePreview() {
+// The live view used to be a hand-drawn sketch of the offer page, which is why
+// there was a second button for the real thing. It now builds the actual
+// quotation and shows it, every page of it, so what is on screen is what the
+// client receives. Pictures and the template are cached, so a redraw is quick.
+var qpLiveSeq = 0, qpLiveUrl = null, qpLiveBusy = false, qpLiveAgain = false;
+
+function qpLivePanelStyle(onPhone) {
+    return onPhone
+        ? 'position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;overflow:auto'
+        : 'position:fixed;top:0;right:0;bottom:0;width:470px;z-index:120;background:#eef2f7;border-left:1px solid #cbd5e1;box-shadow:-10px 0 30px rgba(15,42,74,.12);overflow-y:auto;padding:14px';
+}
+function qpLiveFrame(onPhone, note, busy) {
+    var h = (onPhone ? '68vh' : 'calc(100vh - 96px)');
+    return qpLiveShell('<div style="position:relative;background:#eef2f7">'
+        + '<iframe id="qp-live-frame" title="Quotation preview" style="width:100%;height:' + h + ';border:0;display:block;background:#eef2f7"></iframe>'
+        + (busy ? '<div id="qp-live-busy" style="position:absolute;right:10px;top:10px;background:rgba(15,42,74,.86);color:#fff;font-size:10px;font-weight:700;padding:4px 9px;border-radius:999px">redrawing\u2026</div>' : '')
+        + '</div>', onPhone, note);
+}
+async function qpLivePreview() {
     var panel = document.getElementById('qp-live-panel');
     if (!panel || !qpLiveOn) return;
-    var v = qpLiveRead();
     var onPhone = window.matchMedia('(max-width: 1023px)').matches;
-    panel.setAttribute('style', onPhone
-        ? 'position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;overflow:auto'
-        : 'position:fixed;top:0;right:0;bottom:0;width:470px;z-index:120;background:#eef2f7;border-left:1px solid #cbd5e1;box-shadow:-10px 0 30px rgba(15,42,74,.12);overflow-y:auto;padding:14px');
+    panel.setAttribute('style', qpLivePanelStyle(onPhone));
 
+    if (qpLiveBusy) { qpLiveAgain = true; return; }     // one at a time; the last edit wins
+    var v = null;
+    try { v = qpLiveRead(); } catch (e) { v = null; }
     if (!v) {
-        panel.innerHTML = qpLiveShell('<p style="padding:24px;font-size:13px;color:#64748b">Fill the customer and the product and the page will draw itself here.</p>', onPhone);
+        panel.innerHTML = qpLiveShell('<p style="padding:24px;font-size:13px;color:#64748b">Fill in the customer and the machine, and the quotation will draw itself here.</p>', onPhone);
         return;
     }
-    var items = v.items || [];
-    var rows = items.map(function (it, i) {
-        var amt = (Number(it.q) || 0) * (Number(it.rate) || 0);
-        return '<tr>'
-            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;color:#64748b">' + (i + 1) + '</td>'
-            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7">'
-            + '<b style="color:#0f172a">' + qpLiveEsc(it.desc || '\u2014') + '</b>'
-            + (it.hsn && it.hsn !== '\u2014' ? '<span style="display:block;color:#64748b;font-size:9.5px">HSN ' + qpLiveEsc(it.hsn) + '</span>' : '')
-            + '</td>'
-            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right;white-space:nowrap">' + qpLiveEsc(it.qtyText || it.q || 1) + '</td>'
-            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right">' + qpLiveMoney(it.rate) + '</td>'
-            + '<td style="padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:right;font-weight:700">' + qpLiveMoney(amt) + '</td>'
-            + '</tr>';
-    }).join('');
-    if (!rows) rows = '<tr><td colspan="5" style="padding:14px;text-align:center;color:#94a3b8">No product on the quotation yet</td></tr>';
+    if (!document.getElementById('qp-live-frame')) panel.innerHTML = qpLiveFrame(onPhone, '', true);
+    var busy = document.getElementById('qp-live-busy');
+    if (busy) busy.style.display = '';
 
-    var charges = (v.charges || []).map(function (c) {
-        return '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">' + qpLiveEsc(c.label || 'Charge') + '</span>'
-            + '<span>' + qpLiveMoney(c.amount) + '</span></div>';
-    }).join('');
-    // GST comes back as one line per tax (CGST, SGST or IGST)
-    var taxes = (v.taxes || []).map(function (t) {
-        return '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">' + qpLiveEsc(t[0]) + '</span>'
-            + '<span>' + qpLiveMoney(t[1]) + '</span></div>';
-    }).join('');
-
-    var body = ''
-        + '<div style="background:#0f2a4a;color:#fff;padding:11px 14px;display:flex;justify-content:space-between;align-items:center">'
-        + '<div><div style="font-size:13px;font-weight:800;line-height:1.1">' + qpLiveEsc((v.seller && v.seller.name) || 'TL PATHAK GROUP') + '</div>'
-        + '<div style="font-size:8.5px;color:#9fb4cd;letter-spacing:.08em;font-weight:700">MACHINES FOR FUTURE</div></div>'
-        + '<div style="text-align:right"><div style="font-size:8px;letter-spacing:.14em;color:#f87171;font-weight:800">QUOTATION</div>'
-        + '<div style="font-size:10px;font-weight:700">' + qpLiveEsc(v.quoteNo || 'number on generate') + '</div>'
-        + '<div style="font-size:9px;color:#9fb4cd">' + qpLiveEsc(v.date || '') + '</div></div></div>'
-
-        + '<div style="padding:12px 14px">'
-        + '<div style="font-size:8px;letter-spacing:.14em;color:#64748b;font-weight:800">TO</div>'
-        + '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px">' + qpLiveEsc(v.customer || 'Customer name') + '</div>'
-        + (v.attn ? '<div style="font-size:10.5px;color:#475569">Kind attention: ' + qpLiveEsc(v.attn) + '</div>' : '')
-        + (v.addr ? '<div style="font-size:10.5px;color:#475569">' + qpLiveEsc(v.addr) + '</div>' : '')
-        + (v.gstin ? '<div style="font-size:10.5px;color:#475569">GSTIN: ' + qpLiveEsc(v.gstin) + '</div>' : '')
-
-        + '<table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:11px">'
-        + '<thead><tr style="background:#f1f5f9">'
-        + '<th style="padding:5px 6px;text-align:left;font-size:8px;letter-spacing:.09em;color:#64748b">#</th>'
-        + '<th style="padding:5px 6px;text-align:left;font-size:8px;letter-spacing:.09em;color:#64748b">DESCRIPTION</th>'
-        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">QTY</th>'
-        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">RATE</th>'
-        + '<th style="padding:5px 6px;text-align:right;font-size:8px;letter-spacing:.09em;color:#64748b">AMOUNT</th>'
-        + '</tr></thead><tbody>' + rows + '</tbody></table>'
-
-        + '<div style="margin-left:auto;width:60%;font-size:10.5px;margin-top:9px">'
-        + '<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#64748b">Subtotal</span><span>' + qpLiveMoney(v.sub) + '</span></div>'
-        + charges
-        + (charges ? '<div style="display:flex;justify-content:space-between;padding:2px 0;border-top:1px solid #e2e8f0;margin-top:2px"><span style="color:#64748b">Taxable value</span><span>' + qpLiveMoney(v.taxable) + '</span></div>' : '')
-        + taxes
-        + '<div style="display:flex;justify-content:space-between;border-top:2px solid #0f2a4a;margin-top:4px;padding-top:5px;font-weight:800;font-size:13px">'
-        + '<span>Total</span><span>\u20b9 ' + qpLiveMoney(v.grand) + '</span></div></div>'
-        + '</div>';
-
-    panel.innerHTML = qpLiveShell(body, onPhone);
-    if (onPhone) {
-        panel.onclick = function (e) { if (e.target === panel) qpLiveToggle(); };
+    var seq = ++qpLiveSeq;
+    qpLiveBusy = true;
+    var bytes = null, failed = '';
+    var wasPreview = window.qpPreviewOnly;
+    try {
+        window.qpPreviewOnly = true; window.qpPreviewBytes = null;
+        await generateQuotePdf();
+        bytes = window.qpPreviewBytes;
+    } catch (e) {
+        failed = (e && e.message) ? e.message : 'the quotation could not be drawn';
+    } finally {
+        window.qpPreviewOnly = wasPreview;
+        qpLiveBusy = false;
     }
+    if (seq !== qpLiveSeq || !qpLiveOn) { if (qpLiveAgain) { qpLiveAgain = false; qpLivePreview(); } return; }
+
+    if (bytes) {
+        var next = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        var frame = document.getElementById('qp-live-frame');
+        if (!frame) { panel.innerHTML = qpLiveFrame(onPhone, '', false); frame = document.getElementById('qp-live-frame'); }
+        if (frame) frame.src = next + '#toolbar=0&navpanes=0&view=FitH';
+        if (qpLiveUrl) URL.revokeObjectURL(qpLiveUrl);
+        qpLiveUrl = next;
+    } else if (!document.getElementById('qp-live-frame')) {
+        panel.innerHTML = qpLiveShell('<p style="padding:20px;font-size:12.5px;color:#92400e;background:#fffbeb">Could not draw the quotation: ' + qpLiveEsc(failed) + '</p>', onPhone);
+    }
+    var b2 = document.getElementById('qp-live-busy');
+    if (b2) b2.style.display = 'none';
+    if (qpLiveAgain) { qpLiveAgain = false; qpLivePreview(); }
 }
-
-// The live view follows the quotation: it opens with it for whoever asked to have it,
-// and closes with it. Closing it that way is not taken as changing your mind.
-(function () {
-    var close = window.closeQuotePdf, open = window.openQuotePdf;
-    if (typeof close === 'function') {
-        window.closeQuotePdf = function () {
-            try { if (qpLiveOn) qpLiveToggle(true); } catch (e) {}
-            return close.apply(this, arguments);
-        };
-    }
-    if (typeof open === 'function') {
-        window.openQuotePdf = function () {
-            var r = open.apply(this, arguments);
-            try {
-                if (qpLiveWanted() && !qpLiveOn) setTimeout(function () { qpLiveToggle(true); }, 250);
-                else if (qpLiveOn) setTimeout(qpLivePreview, 250);
-            } catch (e) {}
-            return r;
-        };
-    }
-})();
 
 function qpLiveShell(inner, onPhone) {
     return '<div style="' + (onPhone ? 'width:100%;max-width:520px;margin:auto 0 0;border-radius:18px 18px 0 0' : 'border-radius:12px')
         + ';background:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(15,42,74,.14)">'
         + '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0">'
         + '<span style="font-size:10px;font-weight:800;letter-spacing:.12em;color:#64748b">LIVE VIEW</span>'
-        + '<span style="flex:1;font-size:10px;color:#94a3b8">the offer page, as you type</span>'
+        + '<span style="flex:1;font-size:10px;color:#94a3b8">the real quotation, as you type</span>'
         + '<button type="button" onclick="qpLiveToggle()" style="font-size:11px;font-weight:800;color:#475569">Close</button></div>'
         + inner
         + '<p style="padding:9px 12px;margin:0;font-size:9.5px;color:#94a3b8;border-top:1px solid #f1f5f9;line-height:1.5">'
-        + 'This is the offer page only. Specifications, scope, terms, drawings and the bank page come with the real PDF \u2014 press <b>Real PDF</b> to see all of it.</p>'
+        + 'Every page of the real quotation. It is not numbered or saved until you press <b>Generate Quotation PDF</b>.</p>'
         + '</div>';
 }
 
