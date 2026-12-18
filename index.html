@@ -551,7 +551,28 @@
 
                 <!-- Tab: Admin Panel -->
                 <section id="tab-admin" class="hidden space-y-4 sm:space-y-6">
-                    
+
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 pt-2">Old CRM</h2>
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-violet-200 shadow-md">
+                        <div class="flex items-center gap-2.5 mb-2">
+                            <div class="bg-violet-100 text-violet-700 p-2.5 rounded-xl"><i data-lucide="database" class="w-5 h-5"></i></div>
+                            <div><h3 class="font-bold text-slate-900">Products from the old CRM</h3>
+                                <p class="text-[11.5px] text-slate-500">Its spreadsheet stays in Drive; the app reads it, so updating the file updates the app.</p></div>
+                        </div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1 mt-3">Google Sheets or Drive link</label>
+                        <input id="crm-link" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" placeholder="https://docs.google.com/spreadsheets/d/...">
+                        <p class="text-[11px] text-slate-500 mt-1.5">Share it so anyone with the link can view, otherwise the app cannot read it. The first sheet is used, and the columns are worked out from the headings.</p>
+                        <div class="flex gap-2 mt-3 flex-wrap">
+                            <button type="button" onclick="tlpCrmSave()" class="bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl">Save and read it</button>
+                            <button type="button" onclick="tlpCrmTest()" class="bg-white border border-slate-300 text-slate-800 font-bold text-sm px-4 py-2.5 rounded-xl">Check it without saving</button>
+                            <label class="flex items-center gap-2 ml-auto text-[12px] font-semibold text-slate-700">
+                                <input type="checkbox" id="crm-promote" onchange="tlpCrmPromoteSet(this.checked)" class="w-4 h-4">
+                                Offer &ldquo;add to the catalogue&rdquo; on old CRM products
+                            </label>
+                        </div>
+                        <div id="crm-status" class="mt-3 text-[12px]"></div>
+                    </div>
+
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 pt-2">Product database</h2>
                     <!-- MULTI-SHEET CLOUD INTEGRATION BOX -->
                     <div class="bg-white p-5 sm:p-6 rounded-2xl border border-blue-200 shadow-md">
@@ -1110,6 +1131,7 @@
 
         function showTab(tabId) {
             activeTab = tabId;
+            if (tabId === 'admin' && typeof tlpCrmAdminFill === 'function') setTimeout(tlpCrmAdminFill, 60);
             
             ['dashboard', 'finder', 'prices', 'leads', 'clients', 'plants', 'admin'].forEach(tab => {
                 const element = document.getElementById(`tab-${tab}`);
@@ -9457,7 +9479,9 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div><label class="qp-l" for="qp-ref">Customer reference / enquiry no.</label><input id="qp-ref" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-date">Quotation date</label><input id="qp-date" class="qp-in" type="date" onchange="qpRefreshNo()"></div>
                     <div><label class="qp-l" for="qp-valid">Valid for (days)</label><input id="qp-valid" class="qp-in" type="number" value="30" min="1"></div>
-                    <div class="qp-span"><label class="qp-l" for="qp-no">Quotation no. (automatic)</label><input id="qp-no" class="qp-in" type="text" readonly style="background:#f8fafc;color:#475569"></div>
+                    <div class="qp-span"><label class="qp-l" for="qp-no">Quotation no. &mdash; filled in automatically, type over it to set your own</label>
+                        <input id="qp-no" class="qp-in" type="text" oninput="qpNoTyped()" placeholder="TLPG/QT/26-27/1218">
+                        <p class="qp-hint" id="qp-no-hint"></p></div>
                 </div>
             </div>
 
@@ -9470,6 +9494,14 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     <div id="qp-prod-results" class="hidden" style="margin-top:6px;max-height:280px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px"></div>
                     <p class="qp-hint" id="qp-prod-hint">Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.</p>
                 </div>
+      <div class="qp-box" style="margin-bottom:10px">
+        <label class="qp-l" for="qp-crm-search" style="font-weight:800;color:#0f172a">Or find it in the old CRM</label>
+        <input id="qp-crm-search" class="qp-in" type="search" placeholder="Search the old CRM spreadsheet…" autocomplete="off"
+            oninput="qpCrmSearch(this.value)" onfocus="qpCrmSearch(this.value)">
+        <div id="qp-crm-results" class="hidden" style="border:1px solid #e2e8f0;border-radius:9px;margin-top:6px;overflow:hidden;max-height:240px;overflow-y:auto"></div>
+        <p class="qp-hint" id="qp-crm-hint">Products from the spreadsheet your old CRM exported. Name, price, description, specifications, HSN and tax come across with it.</p>
+      </div>
+      <div id="qp-crm-promote" class="hidden" style="margin-bottom:10px"></div>
       <div id="qp-pics" class="hidden" style="margin-top:10px"></div>
       <div id="tlx-panel" class="hidden" style="margin-top:9px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff">
         <div style="background:#0f2a4a;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:9px">
@@ -9833,7 +9865,9 @@ function qpRead() {
     const addrLines = g('qp-address').split('\n').map(s => s.trim()).filter(Boolean);
     return {
         seller, contact: g('qp-attn'), qtyN,
-        design: g('qp-design'), date, validUntil: qpToday(valid), base, quoteNo: qpNextNo(base),
+        design: g('qp-design'), date, validUntil: qpToday(valid), base,
+        quoteNo: (typeof qpNoManual === 'function' && qpNoManual()) ? String(g('qp-no')).trim() : qpNextNo(base),
+        quoteNoManual: (typeof qpNoManual === 'function' && qpNoManual()),
         customer: g('qp-customer'), attn: g('qp-attn'), addr: addrLines.concat(stateName && !exportCust ? [stateName] : []).join(', '),
         gstin: g('qp-gstin'), stateCode, stateName, ref: g('qp-ref'),
         machine, cap, items, sub, taxes, grand, intra, charges, taxable, gstType, gstRate, totalLines, exportCust,
@@ -9953,13 +9987,47 @@ async function qpFirstWorkingUrl(urls) {
     return img ? img.src : null;
 }
 
+// The number is worked out for you, but it is yours to change: an old CRM number,
+// a client's own reference, a revision. Once it is typed over, nothing overwrites
+// it - not the date, not the company, not the central numbering.
+function qpNoTyped() {
+    const el = qpEl('qp-no');
+    if (el) el.dataset.manual = '1';
+    qpNoHint();
+}
+function qpNoManual() {
+    const el = qpEl('qp-no');
+    return !!(el && el.dataset.manual === '1' && String(el.value || '').trim());
+}
+function qpNoHint() {
+    const h = qpEl('qp-no-hint');
+    if (!h) return;
+    const ed = qpEl('quotepdf-modal').dataset;
+    if (qpNoManual()) {
+        h.innerHTML = 'Your own number \u2014 this is what will be printed. '
+            + '<button type="button" onclick="qpNoAuto()" style="color:#2563eb;font-weight:700">put the automatic one back</button>';
+    } else if (ed.editId && ed.editNo) {
+        h.textContent = 'Editing an existing quotation, so the number stays the same.';
+    } else if (typeof tlpApi === 'function' && localStorage.getItem('tlp_session_token')) {
+        h.textContent = 'The final number is issued when the quotation is created, so two people can never get the same one.';
+    } else {
+        h.textContent = '';
+    }
+}
+function qpNoAuto() {
+    const el = qpEl('qp-no');
+    if (el) delete el.dataset.manual;
+    qpRefreshNo();
+}
 function qpRefreshNo() {
     const el = qpEl('qp-no');
     if (!el) return;
+    if (qpNoManual()) { qpNoHint(); return; }      // typed over: leave it alone
     const ed = qpEl('quotepdf-modal').dataset;
-    if (ed.editId && ed.editNo) { el.value = ed.editNo + '  (editing: the number stays the same)'; return; }
+    if (ed.editId && ed.editNo) { el.value = ed.editNo; qpNoHint(); return; }
     const base = qpBase(qpEl('qp-date')?.value || qpToday(), qpSellerFor(qpEl('qp-company')?.value).prefix);
-    el.value = (typeof tlpApi === 'function' && localStorage.getItem('tlp_session_token')) ? base + '  (final number is issued when the quote is created)' : qpNextNo(base);
+    el.value = (typeof tlpApi === 'function' && localStorage.getItem('tlp_session_token')) ? base : qpNextNo(base);
+    qpNoHint();
 }
 
 window.qpExtraProducts = window.qpExtraProducts || [];
@@ -10027,7 +10095,8 @@ async function generateQuotePdf() {
         // Quotation number: issued centrally so two people can never get the same one
         let numberedCentrally = false;
         const editId = qpEl('quotepdf-modal').dataset.editId || '', editNo = qpEl('quotepdf-modal').dataset.editNo || '';
-        if (editId && editNo) { v.quoteNo = editNo; numberedCentrally = !window.qpPreviewOnly; }
+        if (v.quoteNoManual) { /* you typed this one in: it stands */ }
+        else if (editId && editNo) { v.quoteNo = editNo; numberedCentrally = !window.qpPreviewOnly; }
         else if (!window.qpPreviewOnly && typeof tlpApi === 'function' && localStorage.getItem('tlp_session_token')) {
             st.textContent = 'Getting the quotation number…';
             const nr = await tlpApi({ action: 'quote_number', prefix: SL.prefix, date: v.date });
@@ -10949,13 +11018,13 @@ function qpReadyRender() {
 // touching take one line instead of a screenful. Nothing is moved: the existing
 // markup is wrapped where it stands, so every field keeps its id and its script.
 var QP_FOLD = {
-    '1': { title: 'Template', sum: function () {
+    '1': { title: 'Template', open: true, sum: function () {
         var g = function (id) { var e = document.getElementById(id); return e ? (e.options ? (e.options[e.selectedIndex] || {}).text || '' : e.value) : ''; };
         var d = g('qp-design'), l = g('qp-layout'), c = g('qp-currency'), sz = g('qp-size');
         if (!(document.getElementById('qp-design') || {}).value) return 'no template chosen yet';
         return [d, l, c, sz].filter(Boolean).join(' \u00b7 ');
     }, warn: function () { return !(document.getElementById('qp-design') || {}).value; } },
-    '2': { title: 'Client', sum: function () {
+    '2': { title: 'Client', open: true, sum: function () {
         var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
         var n = g('qp-customer');
         if (!n) return 'nobody chosen yet';
@@ -11087,6 +11156,7 @@ function qpNewQuote(silent) {
     m.querySelectorAll('input[id],textarea[id]').forEach(el => { if (el.type === 'checkbox') el.checked = false; else if (!keep[el.id]) el.value = ''; });
     qpEl('qp-qty').value = 1; qpEl('qpm-qty').value = 1; qpEl('qp-valid').value = 30; qpEl('qp-gst-rate').value = 18; qpEl('qp-gst-type').value = 'auto'; qpEl('qp-state').value = qpSellerFor(qpEl('qp-company').value).stateCode || '19';
     window.qpExtraProducts = []; window.qpCharges = []; m.dataset.productId = 'blank'; delete m.dataset.leadId; delete m.dataset.editId; delete m.dataset.editNo;
+    const noEl = qpEl('qp-no'); if (noEl) delete noEl.dataset.manual;
     if (typeof tlpApplyQuotePrefs === 'function') tlpApplyQuotePrefs(true);
     if (typeof tlpBasketClear === 'function') tlpBasketClear();
     qpEl('qp-status').textContent = ''; qpEl('qp-gstin-msg').textContent = '';
@@ -14455,6 +14525,329 @@ async function tlxSave(scope) {
     if (btn) { btn.textContent = was; btn.disabled = false; }
 }
 
+// ---------- Products from the old CRM ----------
+// The old CRM lives as a spreadsheet in Drive. It is read from there rather than
+// uploaded, so updating the file updates the app. Column names are worked out
+// from the headings, because an old export rarely uses the names you would pick.
+var TLP_CRM = { rows: [], loadedAt: 0, source: '', error: '', loading: false };
+var TLP_CRM_KEEP = 30 * 60 * 1000;
+
+function tlpCrmSheetId(link) {
+    var u = String(link || '').trim();
+    var m = u.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{10,})/)
+        || u.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/)
+        || u.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{20,}$/.test(u) ? u : '';
+}
+// Which column is which. Checked longest-first so "unit price" does not match
+// before "price", and so a "description" column never gets taken for a name.
+var TLP_CRM_COLS = [
+    ['code',  [/^(item|product|material|part)\s*(code|no|number|id)$/i, /^sku$/i, /^code$/i, /^id$/i]],
+    ['hsn',   [/hsn/i, /^sac$/i]],
+    ['gst',   [/^(gst|tax|vat)\s*(%|rate|percent)?$/i]],
+    ['price', [/^(unit\s*)?(price|rate|amount|mrp|cost\s*to\s*customer|selling\s*price)$/i, /price/i, /\brate\b/i]],
+    ['specs', [/^(specification|specs|technical|parameters?)$/i, /specification/i]],
+    ['desc',  [/^(description|details|remarks|particulars)$/i, /description/i]],
+    ['name',  [/^(product|item|machine|material)\s*(name|description)?$/i, /^name$/i, /^title$/i]]
+];
+function tlpCrmMap(headers) {
+    var map = {}, used = {};
+    TLP_CRM_COLS.forEach(function (pair) {
+        var field = pair[0], tests = pair[1];
+        for (var t = 0; t < tests.length && !(field in map); t++) {
+            for (var i = 0; i < headers.length; i++) {
+                if (used[i]) continue;
+                if (tests[t].test(String(headers[i] || '').trim())) { map[field] = i; used[i] = 1; break; }
+            }
+        }
+    });
+    // nothing looked like a name: take the first column that is not already spoken for
+    if (!('name' in map)) {
+        for (var i = 0; i < headers.length; i++) if (!used[i] && String(headers[i] || '').trim()) { map.name = i; break; }
+    }
+    return map;
+}
+function tlpCrmNum(v) {
+    var n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/[^0-9.\-]/g, ''));
+    return isFinite(n) ? n : 0;
+}
+async function tlpCrmFetch(link) {
+    var id = tlpCrmSheetId(link);
+    if (!id) throw new Error('That does not look like a Google Sheets or Drive link.');
+    var url = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=xlsx';
+    var buf = null;
+    if (typeof fetchBinaryWithFallback === 'function') {
+        buf = await fetchBinaryWithFallback(url);
+    } else {
+        var res = await fetch(url, { credentials: 'omit' });
+        if (!res.ok) throw new Error('The file could not be read (HTTP ' + res.status + '). Is it shared so anyone with the link can view it?');
+        buf = await res.arrayBuffer();
+    }
+    var wb = XLSX.read(buf, { type: 'array' });
+    var sheet = wb.Sheets[wb.SheetNames[0]];
+    var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false, defval: '' });
+    if (!grid.length) throw new Error('That sheet is empty.');
+    // the heading row is the first with two or more non-empty cells
+    var h = 0;
+    for (var i = 0; i < Math.min(grid.length, 10); i++) {
+        if (grid[i].filter(function (c) { return String(c).trim(); }).length >= 2) { h = i; break; }
+    }
+    var headers = grid[h].map(function (c) { return String(c).trim(); });
+    var map = tlpCrmMap(headers);
+    var out = [];
+    for (var r = h + 1; r < grid.length; r++) {
+        var row = grid[r];
+        var name = String(row[map.name] === undefined ? '' : row[map.name]).trim();
+        if (!name) continue;
+        out.push({
+            name: name,
+            code: map.code !== undefined ? String(row[map.code] || '').trim() : '',
+            price: map.price !== undefined ? tlpCrmNum(row[map.price]) : 0,
+            desc: map.desc !== undefined ? String(row[map.desc] || '').trim() : '',
+            specs: map.specs !== undefined ? String(row[map.specs] || '').trim() : '',
+            hsn: map.hsn !== undefined ? String(row[map.hsn] || '').trim() : '',
+            gst: map.gst !== undefined ? tlpCrmNum(row[map.gst]) : 0
+        });
+    }
+    return { rows: out, headers: headers, map: map, count: out.length };
+}
+// A second search while the file is still downloading must wait for the same
+// download, not be handed the half-empty state and conclude there is nothing.
+var TLP_CRM_INFLIGHT = null;
+function tlpCrmLoad(force) {
+    if (!force && TLP_CRM.loadedAt && (Date.now() - TLP_CRM.loadedAt) < TLP_CRM_KEEP) return Promise.resolve(TLP_CRM);
+    if (TLP_CRM_INFLIGHT) return TLP_CRM_INFLIGHT;
+    TLP_CRM_INFLIGHT = (async function () {
+        var link = await tlpCrmLink();
+        if (!link) { TLP_CRM.error = ''; TLP_CRM.rows = []; return TLP_CRM; }
+        try {
+            var got = await tlpCrmFetch(link);
+            TLP_CRM = { rows: got.rows, loadedAt: Date.now(), source: link, error: '', loading: false, headers: got.headers, map: got.map };
+        } catch (e) {
+            TLP_CRM.error = (e && e.message) ? e.message : 'The old CRM file could not be read.';
+        }
+        return TLP_CRM;
+    })().finally(function () { TLP_CRM_INFLIGHT = null; });
+    return TLP_CRM_INFLIGHT;
+}
+// Where the link is kept: in the same table as the machine extras, under its own
+// scope, so no new backend table was needed for it.
+async function tlpCrmLink() {
+    if (window.__crmLink !== undefined) return window.__crmLink;
+    try {
+        var store = await tlxLoad(false);
+        var row = store.machine && store.machine['__oldcrm__'];
+        window.__crmLink = (row && row.specs && row.specs.length && row.specs[0][1]) ? String(row.specs[0][1]) : '';
+    } catch (e) { window.__crmLink = ''; }
+    return window.__crmLink;
+}
+async function tlpCrmSetLink(link) {
+    window.__crmLink = String(link || '').trim();
+    try {
+        await dataClient.from('machine_extras').upsert({
+            scope: 'machine', key: '__oldcrm__', scope_key: 'machine|__oldcrm__',
+            specs_json: JSON.stringify([['link', window.__crmLink]]),
+            accessories_json: '[]', active: true,
+            updated_by: currentUser ? currentUser.id : '', updated_at: new Date().toISOString()
+        }, { onConflict: 'scope_key' });
+        TLX_CACHE.loadedAt = 0;
+    } catch (e) {}
+    TLP_CRM.loadedAt = 0;
+}
+
+
+// --- the admin side of the old CRM ----------------------------------------
+function tlpCrmPromoteSet(on) {
+    try { localStorage.setItem('tlp_crm_promote', on ? 'on' : 'off'); } catch (e) {}
+    if (typeof qpCrmPromoteShow === 'function') qpCrmPromoteShow();
+}
+async function tlpCrmAdminFill() {
+    var el = document.getElementById('crm-link');
+    if (!el) return;
+    el.value = (await tlpCrmLink()) || '';
+    var cb = document.getElementById('crm-promote');
+    if (cb) cb.checked = (typeof qpCrmPromoteAllowed === 'function') ? qpCrmPromoteAllowed() : true;
+}
+function tlpCrmSay(html, tone) {
+    var box = document.getElementById('crm-status');
+    if (!box) return;
+    var c = tone === 'bad' ? 'background:#fffbeb;color:#92400e;border:1px solid #fde68a'
+          : tone === 'good' ? 'background:#f0fdf4;color:#166534;border:1px solid #bbf7d0'
+          : 'background:#f8fafc;color:#475569;border:1px solid #e2e8f0';
+    box.innerHTML = '<div style="padding:9px 12px;border-radius:10px;' + c + '">' + html + '</div>';
+}
+// Read it and say what was found, column by column, so a wrong heading shows up
+// here rather than as a blank line on a client's quotation.
+async function tlpCrmTest(link) {
+    var el = document.getElementById('crm-link');
+    var url = typeof link === 'string' ? link : (el ? el.value : '');
+    if (!String(url || '').trim()) { tlpCrmSay('Put the link in first.', 'bad'); return null; }
+    tlpCrmSay('Reading it\u2026');
+    try {
+        var got = await tlpCrmFetch(url);
+        var names = { name: 'Name', code: 'Code', price: 'Price', desc: 'Description', specs: 'Specifications', hsn: 'HSN', gst: 'Tax %' };
+        var found = Object.keys(names).filter(function (k) { return got.map[k] !== undefined; })
+            .map(function (k) { return names[k] + ' \u2190 \u201c' + String(got.headers[got.map[k]] || '').slice(0, 24) + '\u201d'; });
+        var missing = Object.keys(names).filter(function (k) { return got.map[k] === undefined; }).map(function (k) { return names[k]; });
+        tlpCrmSay('<b>' + got.count + ' products read.</b><br>' + found.join(' &nbsp;\u00b7&nbsp; ')
+            + (missing.length ? '<br><span style="opacity:.8">No column found for: ' + missing.join(', ') + '</span>' : ''), 'good');
+        return got;
+    } catch (e) {
+        tlpCrmSay((e && e.message) || 'It could not be read.', 'bad');
+        return null;
+    }
+}
+async function tlpCrmSave() {
+    var el = document.getElementById('crm-link');
+    var got = await tlpCrmTest(el ? el.value : '');
+    if (!got) return;
+    await tlpCrmSetLink(el ? el.value : '');
+    await tlpCrmLoad(true);
+    tlpCrmSay('<b>Saved.</b> ' + got.count + ' products from the old CRM are now searchable in every quotation.', 'good');
+}
+
+// --- the second column in Products ----------------------------------------
+var QP_CRM_MAX = 10;
+function qpCrmMatch(list, q) {
+    var query = qpProdNorm(q);
+    if (!query) return [];
+    var words = query.split(' '), out = [];
+    for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var hay = qpProdNorm([p.name, p.code, p.desc, p.specs].filter(Boolean).join(' '));
+        var tokens = hay ? hay.split(' ') : [];
+        var score = 0, hits = 0, firstHit = 0;
+        for (var j = 0; j < words.length; j++) {
+            var w = words[j], best = 0;
+            for (var k = 0; k < tokens.length; k++) {
+                var t = tokens[k];
+                if (t === w) { best = Math.max(best, 12); continue; }
+                if (t.indexOf(w) === 0) { best = Math.max(best, 8); continue; }
+                if (t.indexOf(w) > 0) { best = Math.max(best, 4); continue; }
+                if (qpProdNear(t, w)) best = Math.max(best, 3);
+            }
+            if (best) { score += best; hits++; if (j === 0) firstHit = best; }
+        }
+        if (!hits) continue;
+        if (hits < words.length && !firstHit) continue;
+        if (qpProdNorm(p.name).indexOf(words[0]) === 0) score += 6;
+        out.push({ p: p, score: score, near: hits < words.length });
+    }
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, QP_CRM_MAX);
+}
+async function qpCrmSearch(q) {
+    var box = document.getElementById('qp-crm-results'), hint = document.getElementById('qp-crm-hint');
+    if (!box) return;
+    var typed = String(q || '');
+    if (!TLP_CRM.loadedAt && hint) hint.textContent = 'Reading the old CRM file\u2026';
+    var store = await tlpCrmLoad(false);
+    var now = document.getElementById('qp-crm-search');
+    if (now && String(now.value || '') !== typed) return;      // they kept typing; a later search will draw
+    if (store.error) {
+        box.classList.remove('hidden');
+        box.innerHTML = '<p style="padding:9px 11px;font-size:11.5px;color:#92400e;background:#fffbeb">' + qpPickEsc(store.error) + '</p>';
+        return;
+    }
+    if (!store.rows.length) {
+        box.classList.add('hidden');
+        if (hint) hint.textContent = window.__crmLink
+            ? 'The old CRM file has no rows the app can read.'
+            : 'No old CRM file linked yet. An admin can add its Google Drive link in Admin \u203a Old CRM.';
+        return;
+    }
+    if (!String(q || '').trim()) { box.classList.add('hidden'); if (hint) hint.textContent = store.rows.length + ' products in the old CRM.'; return; }
+    var hits = qpCrmMatch(store.rows, q);
+    if (!hits.length) {
+        box.classList.remove('hidden');
+        box.innerHTML = '<p style="padding:9px 11px;font-size:11.5px;color:#64748b">Nothing in the old CRM matches that.</p>';
+        return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = hits.map(function (hit, i) {
+        var p = hit.p;
+        var sub = [p.code ? 'code ' + p.code : '', p.hsn ? 'HSN ' + p.hsn : '', p.price ? qpCurLabel() + qpMoney(p.price) : 'no price'].filter(Boolean).join(' \u00b7 ');
+        return '<button type="button" data-qp-crm="' + i + '" '
+            + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
+            + '<span style="width:30px;height:24px;border-radius:5px;background:#ede9fe;color:#6d28d9;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">CRM</span>'
+            + '<span style="flex:1;min-width:0">'
+            + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + qpPickEsc(p.name)
+            + (hit.near ? ' <span style="font-size:9.5px;font-weight:700;color:#b45309;background:#fef3c7;padding:1px 5px;border-radius:5px">close match</span>' : '')
+            + '</span>'
+            + (sub ? '<span style="display:block;font-size:10.5px;color:#64748b">' + qpPickEsc(sub) + '</span>' : '')
+            + '</span></button>';
+    }).join('');
+    window.__crmHits = hits.map(function (h) { return h.p; });
+    if (hint) hint.textContent = hits.length + ' found in the old CRM. Tap one to put it on the quotation.';
+}
+// Everything the file holds comes across: name, price, description,
+// specifications, the old code and the tax details.
+function qpCrmPick(i) {
+    var p = (window.__crmHits || [])[Number(i)];
+    if (!p) return;
+    var set = function (id, v) { var el = document.getElementById(id); if (el && v !== undefined && v !== null && String(v) !== '') el.value = v; };
+    var mainEmpty = !String((document.getElementById('qp-machine') || {}).value || '').trim();
+    if (mainEmpty) {
+        set('qp-machine', p.name);
+        if (p.price) set('qp-rate', p.price);
+        if (p.hsn) set('qp-hsn', p.hsn);
+        if (p.gst) set('qp-gst-rate', p.gst);
+        if (p.desc) set('qp-desc', p.desc);
+        if (p.specs) set('qp-specs', p.specs.split(/\s*[;|\n]\s*/).filter(Boolean).join('\n'));
+        if (p.code) {
+            var ref = document.getElementById('qp-ref');
+            if (ref && !String(ref.value || '').trim()) ref.value = 'Old CRM code ' + p.code;
+        }
+    } else {
+        window.qpExtraProducts = window.qpExtraProducts || [];
+        window.qpExtraProducts.push({
+            name: p.name, qty: 1, rate: p.price || 0, hsn: p.hsn || '',
+            desc: [p.desc, p.specs].filter(Boolean).join('\n'), links: [], imageUrls: []
+        });
+        if (typeof qpRenderProducts === 'function') qpRenderProducts();
+    }
+    var s = document.getElementById('qp-crm-search'); if (s) s.value = '';
+    var box = document.getElementById('qp-crm-results'); if (box) box.classList.add('hidden');
+    if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
+    window.__crmLast = p;
+    qpCrmPromoteShow();
+    if (typeof showNotification === 'function') showNotification(p.name + ' came across from the old CRM.', 'success');
+}
+// Promoting it into the live catalogue is offered, not forced: an admin can turn
+// the offer off and keep the catalogue changeable only from the master sheet.
+function qpCrmPromoteAllowed() {
+    try { return localStorage.getItem('tlp_crm_promote') !== 'off'; } catch (e) { return true; }
+}
+function qpCrmPromoteShow() {
+    var box = document.getElementById('qp-crm-promote');
+    if (!box) return;
+    var p = window.__crmLast;
+    if (!p || !qpCrmPromoteAllowed()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    box.innerHTML = '<div style="display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid #ddd6fe;background:#f5f3ff;border-radius:10px">'
+        + '<span style="font-size:11.5px;color:#5b21b6"><b>' + qpPickEsc(p.name) + '</b> came from the old CRM, not your catalogue.</span>'
+        + '<button type="button" onclick="qpCrmPromote()" style="margin-left:auto;font-size:11px;font-weight:800;color:#5b21b6;background:#ede9fe;border:1px solid #ddd6fe;border-radius:7px;padding:5px 9px">Add it to the catalogue</button>'
+        + '</div>';
+}
+async function qpCrmPromote() {
+    var p = window.__crmLast;
+    if (!p) return;
+    var box = document.getElementById('qp-crm-promote');
+    if (box) box.innerHTML = '<p style="font-size:11.5px;color:#5b21b6;padding:8px 11px">Adding to the catalogue\u2026</p>';
+    try {
+        await dataClient.from('catalog').insert({
+            name: p.name, category: 'FROM OLD CRM', price: p.price || 0,
+            specs: JSON.stringify(p.specs ? { 'Specification': p.specs } : {}),
+            rawDescription: p.desc || '', created_by: currentUser ? currentUser.id : ''
+        });
+        if (box) box.innerHTML = '<p style="font-size:11.5px;color:#166534;padding:8px 11px">Added to the catalogue under \u201cFROM OLD CRM\u201d. Sync to see it in the catalogue search.</p>';
+    } catch (e) {
+        if (box) box.innerHTML = '<p style="font-size:11.5px;color:#92400e;padding:8px 11px">Could not add it: '
+            + qpPickEsc((e && e.message) || 'the server did not answer') + '</p>';
+    }
+}
+
 // The rows carry their id in an attribute and one listener reads it. An onclick
 // written into the markup broke on the quotes around the id, which is why clicking
 // a result did nothing at all.
@@ -14464,6 +14857,11 @@ document.addEventListener('click', function (ev) {
         if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-pick')) {
             ev.preventDefault();
             qpProdPick(t.getAttribute('data-qp-pick'));
+            return;
+        }
+        if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-crm')) {
+            ev.preventDefault();
+            qpCrmPick(t.getAttribute('data-qp-crm'));
             return;
         }
         t = t.parentNode;
