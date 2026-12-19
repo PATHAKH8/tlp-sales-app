@@ -489,6 +489,12 @@ var Core = (function () {
     return 'B2B';
   }
 
+  /* Another place of business of the same GSTIN that the goods leave from (null = main address) */
+  function dispLoc(inv, company) {
+    if (!inv.dispatchFrom) return null;
+    return (company.locations || []).filter(function (l) { return l.id === inv.dispatchFrom; })[0] || null;
+  }
+
   /* Government e-invoice JSON (schema version 1.1) */
   function buildEinvoice(inv, company) {
     var t = computeTotals(inv, company);
@@ -525,6 +531,11 @@ var Core = (function () {
         Loc: inv.ship.city, Pin: Number(inv.ship.pin), Stcd: inv.ship.stcd
       };
     }
+    var dl = dispLoc(inv, company);
+    if (dl) {
+      var da = addrLines(dl.addr);
+      j.DispDtls = { Nm: company.legalName || company.name, Addr1: da[0], Addr2: da[1], Loc: dl.city, Pin: Number(dl.pin), Stcd: company.stcd };
+    }
     if (isExp) {
       j.ExpDtls = { ShipBNo: inv.exp && inv.exp.sbNo || undefined, Port: inv.exp && inv.exp.port || undefined,
         CntCode: inv.exp && inv.exp.country || undefined, ForCur: inv.exp && inv.exp.currency || undefined };
@@ -546,18 +557,18 @@ var Core = (function () {
   /* Standalone e-way bill JSON (for B2C bills, challans, branch transfers, or when IRN isn't used) */
   function buildEwb(inv, company) {
     var t = computeTotals(inv, company), b = inv.buyer || {}, tr = inv.transport || {};
-    var to = inv.ship && !inv.ship.same ? inv.ship : b;
+    var to = inv.ship && !inv.ship.same ? inv.ship : b, fr = dispLoc(inv, company) || company;
     var sub = inv.type === 'CHL' ? (inv.chlReason || '8') : (inv.type === 'EXP' ? '3' : '1');
     var j = {
       supplyType: 'O', subSupplyType: sub, subSupplyDesc: sub === '8' ? (inv.chlDesc || 'Branch transfer') : undefined,
       docType: inv.type === 'CHL' ? 'CHL' : (inv.type === 'B2C' || inv.type === 'B2B' || inv.type === 'EXP' || inv.type === 'SEZ' ? 'INV' : 'OTH'),
       docNo: inv.no, docDate: dmy(inv.date),
-      fromGstin: company.gstin, fromTrdName: company.name, fromAddr1: addrLines(company.addr)[0], fromPlace: company.city,
-      fromPincode: Number(company.pin), fromStateCode: Number(company.stcd), actFromStateCode: Number(company.stcd),
+      fromGstin: company.gstin, fromTrdName: company.name, fromAddr1: addrLines((fr.addr))[0], fromAddr2: addrLines(fr.addr)[1], fromPlace: fr.city,
+      fromPincode: Number(fr.pin), fromStateCode: Number(company.stcd), actFromStateCode: Number(company.stcd),
       toGstin: b.gstin && validGstin(b.gstin) ? b.gstin.toUpperCase() : 'URP', toTrdName: b.trade || b.name,
       toAddr1: addrLines(to.addr)[0], toPlace: to.city, toPincode: Number(to.pin),
       toStateCode: Number(inv.type === 'EXP' ? 99 : (inv.pos || b.stcd)), actToStateCode: Number(to.stcd || b.stcd),
-      transactionType: inv.ship && !inv.ship.same ? 2 : 1,
+      transactionType: (inv.ship && !inv.ship.same ? 1 : 0) + (dispLoc(inv, company) ? 2 : 0) + 1,
       totalValue: t.taxable, cgstValue: t.cgst, sgstValue: t.sgst, igstValue: t.igst, cessValue: 0,
       otherValue: t.roundOff, totInvValue: t.total,
       transMode: tr.vehicle ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
@@ -635,7 +646,7 @@ var Core = (function () {
   function ewbValidDays(km, odc) { km = Number(km) || 0; var per = odc ? 20 : 200; return Math.max(1, Math.ceil(km / per)); }
 
   return {
-    STATES: STATES, DOC_TYPES: DOC_TYPES, r2: r2, validGstin: validGstin, stateFromGstin: stateFromGstin, stateFromPin: stateFromPin,
+    dispLoc: dispLoc, STATES: STATES, DOC_TYPES: DOC_TYPES, r2: r2, validGstin: validGstin, stateFromGstin: stateFromGstin, stateFromPin: stateFromPin,
     taxKind: taxKind, computeTotals: computeTotals, ewbNeeded: ewbNeeded, fmtINR: fmtINR, words: words, dmy: dmy,
     buildEinvoice: buildEinvoice, buildEwb: buildEwb, checks: checks, nextNo: nextNo, fy: fy, ewbValidDays: ewbValidDays
   };
@@ -1100,7 +1111,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function otherFields(d) {
     var isExp = d.type === 'EXP', b = d.buyer;
+    var cc = co(d.companyId), locs = cc.locations || [];
+    var locOpt = function (sel, mainLabel) { return '<option value="">' + h(mainLabel) + '</option>' + locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (sel === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join(''); };
     return '<div class="col g10">' +
+      (locs.length ? field('Dispatch from', '<select class="in" id="dispFrom">' + locOpt(d.dispatchFrom, 'Main address · ' + cc.city + ' ' + cc.pin) + '</select>') : '') +
+      (d.type === 'CHL' ? field('Send to', '<select class="in" id="toLoc"><option value="">A party (choose on the Lines tab)</option>' +
+        '<option value="main"' + (d.toLoc === 'main' ? ' selected' : '') + '>Our main address · ' + h(cc.city) + '</option>' +
+        locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (d.toLoc === l.id ? ' selected' : '') + '>Our ' + h(l.name) + ' · ' + h(l.city) + '</option>'; }).join('') + '</select>') +
+        (locs.length ? '' : '<small class="mut">Add your godowns / showrooms in Configuration › Companies › Other places of business to transfer stock between them.</small>') : '') +
       '<label class="chk"><input type="checkbox" id="shipDiff"' + (d.ship.same ? '' : ' checked') + '> Ship to a different address / GSTIN</label>' +
       (d.ship.same ? '' : '<div class="sub grid2">' + field('Ship-to GSTIN', '<input class="in" id="s_gstin" value="' + h(d.ship.gstin) + '" maxlength="15">') +
         field('Ship-to name', '<input class="in" id="s_name" value="' + h(d.ship.name) + '">') + field('Address', '<input class="in" id="s_addr" value="' + h(d.ship.addr) + '">') +
@@ -1114,6 +1132,16 @@ if (typeof module !== 'undefined') module.exports = Core;
       (d.type === 'CHL' ? field('Reason', '<select class="in" id="chlReason">' + [['8', 'Branch / stock transfer'], ['4', 'Job work'], ['10', 'Line sales'], ['5', 'For own use'], ['11', 'Recipient not known'], ['12', 'Exhibition or fairs']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (d.chlReason === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '<label class="chk"><input type="checkbox" id="chlTax"' + (d.chlTaxable ? ' checked' : '') + '> Show GST on the challan</label>' : '') +
       '</div>';
+  }
+
+  /* Challan to one of our own places (same GSTIN): no GST, e-way bill "for own use" */
+  function ownTransfer(d, to) {
+    d.toLoc = to; if (!to) return;
+    var cc = co(d.companyId), l = to === 'main' ? cc : (cc.locations || []).filter(function (x) { return x.id === to; })[0];
+    if (!l) return;
+    if ((d.dispatchFrom || 'main') === (to === 'main' ? 'main' : to)) toast('Choose a different "Dispatch from" place');
+    d.buyer = { name: cc.legalName || cc.name, trade: cc.name, gstin: cc.gstin, addr: l.addr, city: l.city, pin: l.pin, stcd: cc.stcd, phone: '' };
+    d.pos = cc.stcd; d.ship = { same: true }; d.chlReason = '5'; d.chlTaxable = false; d.chlDesc = 'Stock transfer to ' + (to === 'main' ? 'main address' : l.name);
   }
 
   function dDoc() {
@@ -1419,7 +1447,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       (b.gstin ? '<div>GSTIN: ' + h(b.gstin) + '</div>' : (inv.type === 'B2C' ? '<div>Unregistered</div>' : '')) + (b.phone ? '<div>Ph: ' + h(b.phone) + '</div>' : '') + '</div>' +
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
-      (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') + '</div>' +
+      (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') +
+      (C.dispLoc(inv, c) ? '<div>Dispatch from: ' + h(C.dispLoc(inv, c).name) + ', ' + h(C.dispLoc(inv, c).addr) + ', ' + h(C.dispLoc(inv, c).city) + ' ' + h(C.dispLoc(inv, c).pin) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
       '<div>Reverse charge: ' + (inv.reverseCharge ? 'Yes' : 'No') + '</div></div></div>';
@@ -1497,6 +1526,12 @@ if (typeof module !== 'undefined') module.exports = Core;
       field('Address *', '<input class="in" data-c="addr" value="' + h(c.addr) + '">') +
       '<div class="grid2">' + field('City *', '<input class="in" data-c="city" value="' + h(c.city) + '">') + field('PIN *', '<input class="in" data-c="pin" value="' + h(c.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
       field('State *', '<select class="in" data-c="stcd">' + stateOpts(c.stcd) + '</select>') +
+      '<h3 class="mt6">Other places of business (same GSTIN)</h3><small class="mut">Godowns, showrooms or branches registered as additional places on this GSTIN. Use them as "Dispatch from" on bills and for stock transfers between your own locations.</small>' +
+      '<div class="col g8" id="locList">' + (c.locations || []).map(function (l, i) {
+        return '<div class="sub col g6"><div class="row g6"><input class="in f1" data-loc="' + i + '" data-lk="name" value="' + h(l.name) + '" placeholder="Name e.g. Siliguri godown"><button class="btn line sm bad" data-locdel="' + i + '">Remove</button></div>' +
+          '<input class="in" data-loc="' + i + '" data-lk="addr" value="' + h(l.addr) + '" placeholder="Address">' +
+          '<div class="grid2"><input class="in" data-loc="' + i + '" data-lk="city" value="' + h(l.city) + '" placeholder="City"><input class="in" data-loc="' + i + '" data-lk="pin" value="' + h(l.pin) + '" placeholder="PIN" maxlength="6" inputmode="numeric"></div></div>';
+      }).join('') + '</div><button class="btn line sm" id="locAdd">+ Add place of business</button>' +
       '<div class="grid2">' + field('Phone', '<input class="in" data-c="phone" value="' + h(c.phone) + '">') + field('Email', '<input class="in" data-c="email" value="' + h(c.email) + '">') + '</div>' +
       '<div class="grid2">' + field('Court jurisdiction (for terms)', '<input class="in" data-c="jurisdiction" value="' + h(c.jurisdiction) + '">') +
       field('Default payment terms (days)', '<input class="in" data-c="creditDays" value="' + h(c.creditDays || 30) + '" inputmode="numeric">') + '</div>' +
@@ -1657,6 +1692,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ($('#x_country')) d.exp = { country: v('x_country').toUpperCase(), currency: v('x_cur').toUpperCase(), port: v('x_port').toUpperCase(), sbNo: v('x_sb') };
     if ($('#r_no')) d.refDoc = { no: v('r_no'), date: v('r_date') };
     if ($('#chlReason')) { d.chlReason = v('chlReason'); d.chlTaxable = $('#chlTax').checked; }
+    if ($('#dispFrom')) d.dispatchFrom = v('dispFrom');
     var tr = d.transport;
     if ($('#t_irn')) d.wantIrn = $('#t_irn').checked;
     if ($('#t_with')) tr.withEwb = $('#t_with').checked;
@@ -1854,7 +1890,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     sheet('Choose party', '<div class="mut">Loading…</div>');
     var go2 = function (list) {
       sheet('Choose party', '<input class="in" id="cq" placeholder="Search name, GSTIN or city"><button class="btn line mt10" id="cNew" style="width:100%">+ New party</button><div class="mlist mt10">' + list.map(function (c, i) {
-        return '<button class="mrow" data-c="' + i + '"><div class="col"><b>' + h(c.name) + '</b><small class="mut">' + h(c.gstin || 'Unregistered') + ' · ' + h(c.city) + '</small></div>' + (c.due > 0.5 ? '<small class="bad">₹' + C.fmtINR(c.due, 0) + ' due</small>' : '') + '</button>';
+        return '<button class="mrow" data-c="' + i + '"><div class="col"><b>' + h(c.name) + (c.group ? ' <span class="tag" style="background:#E8F0FE;color:#1F4E9E">Our company</span>' : '') + '</b><small class="mut">' + h(c.gstin || 'Unregistered') + ' · ' + h(c.city) + '</small></div>' + (c.due > 0.5 ? '<small class="bad">₹' + C.fmtINR(c.due, 0) + ' due</small>' : '') + '</button>';
       }).join('') + '</div>', function (el) {
         $('#cq', el).oninput = function () { var v = this.value.toLowerCase(); $$('[data-c]', el).forEach(function (b) { b.hidden = b.textContent.toLowerCase().indexOf(v) < 0; }); };
         $('#cNew', el).onclick = function () { partySheet(null, true); };
@@ -1869,7 +1905,12 @@ if (typeof module !== 'undefined') module.exports = Core;
         });
       });
     };
-    (remote.clients ? Promise.resolve(remote.clients) : api.clients()).then(function (r) { remote.clients = r; go2(partyList()); }).catch(function () { go2(partyList()); });
+    var withGroup = function () {
+      var me = co(S.draft.companyId), own = S.companies.filter(function (x) { return x.id !== me.id && x.gstin && x.gstin !== me.gstin; })
+        .map(function (x) { return { name: x.legalName || x.name, trade: x.name, gstin: x.gstin, addr: x.addr, city: x.city, pin: x.pin, stcd: x.stcd || C.stateFromGstin(x.gstin), phone: x.phone, due: 0, group: true }; });
+      return own.concat(partyList());
+    };
+    (remote.clients ? Promise.resolve(remote.clients) : api.clients()).then(function (r) { remote.clients = r; go2(withGroup()); }).catch(function () { go2(withGroup()); });
   }
   function paymentSheet(invId, partyName) {
     var open = invsOfCo().filter(function (i) { return countsForMoney(i) && dueOf(i) > 0.5 && (!partyName || i.buyer.name === partyName); });
@@ -1930,7 +1971,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         clearTimeout(pt); pt = setTimeout(function () { readEdit(); livePreview(); }, 350);
       };
       $('#app').onchange = function (e) {
-        if (e.target.matches('[data-k="gst"], #b_stcd, #t_with, #t_irn, #shipDiff, #chlTax')) { readEdit(); if (e.target.id === 'shipDiff') d.ship.same = !e.target.checked; if (e.target.id === 't_with') d.transport.ewbTouched = true; render(); }
+        if (e.target.matches('[data-k="gst"], #b_stcd, #t_with, #t_irn, #shipDiff, #chlTax, #dispFrom, #toLoc')) { readEdit(); if (e.target.id === 'toLoc') ownTransfer(d, e.target.value); if (e.target.id === 'shipDiff') d.ship.same = !e.target.checked; if (e.target.id === 't_with') d.transport.ewbTouched = true; render(); }
         else if (e.target.matches('[data-k="qty"], [data-k="rate"], [data-k="disc"]') && !d.transport.ewbTouched) { readEdit(); var was = d.transport.withEwb; autoEwb(d, C.computeTotals(d, co(d.companyId))); if (was !== d.transport.withEwb) render(); }
       };
       livePreview();
@@ -2169,7 +2210,18 @@ if (typeof module !== 'undefined') module.exports = Core;
       var r = new FileReader(); r.onload = function () { c.logo = r.result; save(); render(); }; r.readAsDataURL(f);
     };
     var lr = $('#logoRm'); if (lr) lr.onclick = function () { c.logo = ''; save(); render(); };
+    var readLocs = function () {
+      c.locations = c.locations || [];
+      $$('[data-loc]', form).forEach(function (i) { var l = c.locations[Number(i.dataset.loc)]; if (l) l[i.dataset.lk] = i.value.trim(); });
+    };
+    $('#locAdd').onclick = function () { readLocs(); c.locations.push({ id: 'loc' + Date.now().toString(36), name: '', addr: '', city: '', pin: '' }); render(); };
+    $$('[data-locdel]', form).forEach(function (b) { b.onclick = function () { readLocs(); c.locations.splice(Number(b.dataset.locdel), 1); render(); }; });
     $('#coSave').onclick = function () {
+      readLocs();
+      var badLoc = (c.locations || []).filter(function (l) { return !l.name || !l.addr || !/^[1-9][0-9]{5}$/.test(l.pin); })[0];
+      if (badLoc) { toast('Each place of business needs a name, address and 6-digit PIN'); return; }
+      var otherState = (c.locations || []).filter(function (l) { var st = C.stateFromPin(l.pin); return st && c.stcd && st !== c.stcd; })[0];
+      if (otherState) { toast(otherState.name + ': PIN is in ' + C.STATES[C.stateFromPin(otherState.pin)] + ' — a place in another state needs its own GSTIN (add it as a separate company)'); return; }
       $$('[data-c]', form).forEach(function (i) {
         var k = i.dataset.c;
         if (k === 'logo' && !i.value.trim() && /^data:/.test(c.logo || '')) return;
