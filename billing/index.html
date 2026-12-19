@@ -709,11 +709,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     ['b2b', 'B2B tax invoice + IRN'], ['b2c', 'Unregistered buyer invoice'], ['exp', 'Export / SEZ invoice'],
     ['crn', 'Credit / debit notes'], ['chl', 'Delivery challan / branch transfer'], ['ewb', 'Make / update e-way bill'],
     ['cancel', 'Cancel IRN / e-way bill'], ['editPrice', 'Edit price / discount on bill'], ['allBranches', "See all branches' bills"],
-    ['settings', 'Open billing settings']
+    ['company', 'Edit company details (address, bank, places)'], ['settings', 'Open billing settings (admin)']
   ];
   var ROLES = {
     Admin: PERMS.map(function (p) { return p[0]; }),
-    Accounts: ['b2b', 'b2c', 'exp', 'crn', 'chl', 'ewb', 'cancel', 'editPrice'],
+    Accounts: ['b2b', 'b2c', 'exp', 'crn', 'chl', 'ewb', 'cancel', 'editPrice', 'company'],
     Sales: ['b2c', 'ewb'],
     Dispatch: ['chl', 'ewb'],
     'View only': []
@@ -903,7 +903,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function topbar() {
     var nav = [['list', 'Invoices'], ['ewb', 'E-way bills'], ['parties', 'Customers'], ['items', 'Items'], ['reports', 'Reports']];
-    if (can('settings')) nav.push(['settings', 'Configuration']);
+    if (can('settings') || can('company')) nav.push(['settings', 'Configuration']);
     var cur = view === 'home' || view === 'edit' || view === 'doc' ? 'list' : view;
     return '<header class="topbar"><a class="tb-apps" href="' + h(S.settings.homeUrl || '../home/') + '" aria-label="All TL Pathak apps">' + ICON.grid + '</a><span class="tb-name">Billing</span>' +
       '<nav class="tb-nav">' + nav.map(function (n) { return '<button data-go="' + n[0] + '" class="' + (cur === n[0] ? 'on' : '') + '">' + n[1] + '</button>'; }).join('') + '</nav>' +
@@ -1318,7 +1318,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function mMore() {
     var rows = [['ewb', 'E-way bills', ICON.truck], ['reports', 'Reports & GST summary', ICON.chart]];
-    if (can('settings')) rows.push(['settings', 'Settings', ICON.gear]);
+    if (can('settings') || can('company')) rows.push(['settings', can('settings') ? 'Settings' : 'Company details', ICON.gear]);
     return '<header class="mhead"><h1>More</h1></header><section class="pad col g10"><div class="mlist">' +
       rows.map(function (r) { return '<button class="mrow" data-go="' + r[0] + '"><div class="row g10">' + r[2] + '<b>' + r[1] + '</b></div><span class="mut">›</span></button>'; }).join('') +
       '<a class="mrow" href="' + h(S.settings.homeUrl || '../home/') + '"><div class="row g10">' + ICON.grid + '<b>All TL Pathak apps</b></div><span class="mut">›</span></a></div>' +
@@ -1505,10 +1505,11 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---- settings ---- */
   function vSettings() {
-    if (!can('settings')) return header('Settings') + '<section class="pad">Only the admin can open settings.</section>';
+    if (!can('settings') && !can('company')) return header('Settings') + '<section class="pad">Only the admin can open settings.</section>';
     var tabs = [['companies', 'Companies'], ['provider', 'GST portal'], ['users', 'Users'], ['numbering', 'Numbering'], ['design', 'Invoice design']];
+    if (!can('settings')) { tabs = [['companies', 'Companies']]; settingsTab = 'companies'; }
     var body = { companies: sCompanies, provider: sProvider, users: sUsers, numbering: sNumbering, design: sDesign }[settingsTab]();
-    return header('Billing settings', 'Admin only') + '<nav class="tabs">' + tabs.map(function (t) {
+    return header(can('settings') ? 'Billing settings' : 'Company details', can('settings') ? 'Admin only' : 'Address, bank and places of business') + '<nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (settingsTab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</nav><section class="pad col g12">' + body + '</section>';
   }
@@ -1516,12 +1517,12 @@ if (typeof module !== 'undefined') module.exports = Core;
   function sCompanies() {
     var c = co(viewArg && viewArg.co ? viewArg.co : S.companyId);
     return '<div class="row g8"><select class="in f1" id="coPick">' + S.companies.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + h(x.name) + (x.city ? ' · ' + h(x.city) : '') + '</option>'; }).join('') +
-      '</select><button class="btn line sm" id="coAdd">+ Company</button></div>' +
-      (api.live() ? '<button class="btn line sm" id="coPull">' + ICON.down + ' Pull companies from Sales app</button>' : '') +
+      '</select>' + (can('settings') ? '<button class="btn line sm" id="coAdd">+ Company</button>' : '') + '</div>' +
+      (api.live() && can('settings') ? '<button class="btn line sm" id="coPull">' + ICON.down + ' Pull companies from Sales app</button>' : '') +
       '<div class="card col g8" id="coForm" data-id="' + c.id + '"><h3>Company details</h3>' +
       field('Trade name *', '<input class="in" data-c="name" value="' + h(c.name) + '">') +
       field('Legal name (as on GST certificate) *', '<input class="in" data-c="legalName" value="' + h(c.legalName) + '">') +
-      field('GSTIN *', '<input class="in" data-c="gstin" value="' + h(c.gstin) + '" maxlength="15" placeholder="15-digit GSTIN">') +
+      field('GSTIN *', '<input class="in" data-c="gstin" value="' + h(c.gstin) + '" maxlength="15" placeholder="15-digit GSTIN"' + (can('settings') ? '' : ' readonly title="Only the admin can change the GSTIN"') + '>') +
       '<div id="coGstMsg">' + (c.gstin ? (C.validGstin(c.gstin) ? '<small class="ok">✓ GSTIN checksum valid · state ' + h(C.stateFromGstin(c.gstin)) + '</small>' : '<small class="bad">✕ GSTIN looks wrong</small>') : '') + '</div>' +
       field('Address *', '<input class="in" data-c="addr" value="' + h(c.addr) + '">') +
       '<div class="grid2">' + field('City *', '<input class="in" data-c="city" value="' + h(c.city) + '">') + field('PIN *', '<input class="in" data-c="pin" value="' + h(c.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
@@ -1535,14 +1536,14 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="grid2">' + field('Phone', '<input class="in" data-c="phone" value="' + h(c.phone) + '">') + field('Email', '<input class="in" data-c="email" value="' + h(c.email) + '">') + '</div>' +
       '<div class="grid2">' + field('Court jurisdiction (for terms)', '<input class="in" data-c="jurisdiction" value="' + h(c.jurisdiction) + '">') +
       field('Default payment terms (days)', '<input class="in" data-c="creditDays" value="' + h(c.creditDays || 30) + '" inputmode="numeric">') + '</div>' +
-      '<label class="chk"><input type="checkbox" data-c="einvoice"' + (c.einvoice ? ' checked' : '') + '> E-invoicing applies to this GSTIN (turnover over ₹5 crore)</label>' +
+      '<label class="chk"><input type="checkbox" data-c="einvoice"' + (c.einvoice ? ' checked' : '') + (can('settings') ? '' : ' disabled') + '> E-invoicing applies to this GSTIN (turnover over ₹5 crore)</label>' +
       field('HSN digits required', '<select class="in" data-c="hsnDigits"><option value="4"' + (c.hsnDigits == 4 ? ' selected' : '') + '>4 (turnover up to ₹5 crore)</option><option value="6"' + (c.hsnDigits == 6 ? ' selected' : '') + '>6 (over ₹5 crore)</option></select>') +
       '<h3 class="mt6">Bank</h3><div class="grid2">' + field('Bank', '<input class="in" data-b="name" value="' + h(c.bank.name) + '">') + field('Branch', '<input class="in" data-b="branch" value="' + h(c.bank.branch) + '">') +
       field('Account no.', '<input class="in" data-b="acct" value="' + h(c.bank.acct) + '">') + field('IFSC', '<input class="in" data-b="ifsc" value="' + h(c.bank.ifsc) + '" maxlength="11">') + '</div>' +
       '<h3 class="mt6">Logo</h3><div class="row g8"><div class="logo-prev">' + (c.logo ? '<img src="' + h(c.logo) + '" alt="Logo">' : 'No logo') + '</div><label class="btn line sm">Upload<input type="file" id="logoUp" accept="image/*" hidden></label>' +
       (c.logo ? '<button class="btn line sm" id="logoRm">Remove</button>' : '') + '</div>' +
       field('…or logo link (https://…)', '<input class="in" data-c="logo" value="' + h(/^data:/.test(c.logo) ? '' : c.logo) + '" placeholder="https://cdn.shopify.com/…/logo.png">') +
-      '<div class="row g8 mt6"><button class="btn blue f1" id="coSave">Save company</button>' + (S.companies.length > 1 ? '<button class="btn line bad" id="coDel">Delete</button>' : '') + '</div></div>';
+      '<div class="row g8 mt6"><button class="btn blue f1" id="coSave">Save company</button>' + (S.companies.length > 1 && can('settings') ? '<button class="btn line bad" id="coDel">Delete</button>' : '') + '</div></div>';
   }
 
   function sProvider() {
@@ -2178,7 +2179,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function bCompanies() {
     var form = $('#coForm'), c = co(form.dataset.id);
     $('#coPick').onchange = function () { viewArg = { co: this.value }; render(); };
-    $('#coAdd').onclick = function () {
+    if ($('#coAdd')) $('#coAdd').onclick = function () {
       var n = JSON.parse(JSON.stringify(defaultCompanies()[0]));
       n.id = 'c' + Date.now().toString(36); n.name = 'New company'; n.legalName = ''; n.gstin = ''; n.addr = ''; n.city = ''; n.pin = ''; n.phone = ''; n.logo = '';
       n.bank = { name: '', branch: '', acct: '', ifsc: '' }; n.prefix = 'NEW';
