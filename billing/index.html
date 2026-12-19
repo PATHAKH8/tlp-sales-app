@@ -1094,9 +1094,23 @@ if (typeof module !== 'undefined') module.exports = Core;
   function itemDatalist() {
     return '<datalist id="itemList">' + allItems().map(function (x) { return '<option value="' + h(x.desc) + '">'; }).join('') + '</datalist>';
   }
+  /* From / to places for this bill: our places of business under the same GSTIN */
+  function placeFields(d) {
+    var cc = co(d.companyId), locs = cc.locations || [], canEditCo = can('settings') || can('company');
+    var locName = function (l) { return h(l.name) + ' · ' + h(l.addr) + ', ' + h(l.city) + ' ' + h(l.pin); };
+    var out = '<div class="sub col g8"><b>Dispatch from (our place)</b>' +
+      '<select class="in" id="dispFrom"><option value="">Main address · ' + h(cc.addr) + ', ' + h(cc.city) + ' ' + h(cc.pin) + '</option>' +
+      locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (d.dispatchFrom === l.id ? ' selected' : '') + '>' + locName(l) + '</option>'; }).join('') + '</select>';
+    if (d.type === 'CHL') out += '<b class="mt6">Send to</b><select class="in" id="toLoc"><option value="">A party (choose on the Lines tab)</option>' +
+      '<option value="main"' + (d.toLoc === 'main' ? ' selected' : '') + '>Our main address · ' + h(cc.addr) + ', ' + h(cc.city) + '</option>' +
+      locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (d.toLoc === l.id ? ' selected' : '') + '>Our ' + locName(l) + '</option>'; }).join('') + '</select>' +
+      (d.toLoc ? '<small class="ok">Own place, same GSTIN — no GST, e-way bill "For own use"</small>' : '');
+    out += (canEditCo ? '<button class="lnk sm" id="placesGo" type="button">' + (locs.length ? 'Add or edit our places' : '+ Add our other places (godown, unit, showroom)') + '</button>' : (locs.length ? '' : '<small class="mut">Ask the admin to add your other places in Configuration › Companies.</small>')) + '</div>';
+    return out;
+  }
   function transportFields(d, wide) {
     var spec = C.DOC_TYPES[d.type], c = co(d.companyId), tr = d.transport, t = C.computeTotals(d, c), need = C.ewbNeeded(d, t);
-    return '<div class="col g10">' +
+    return '<div class="col g10">' + placeFields(d) +
       (spec.irn ? '<label class="sw"><span>Generate e-invoice (IRN + QR)' + (c.einvoice ? '' : ' <small class="mut">— off for this company</small>') + '</span><input type="checkbox" id="t_irn"' + (d.wantIrn !== false && c.einvoice ? ' checked' : '') + (c.einvoice ? '' : ' disabled') + '></label>' : '') +
       (can('ewb') ? '<label class="sw"><span>Make e-way bill' + (need ? ' <small class="amb">needed (goods over ₹50,000)</small>' : ' <small class="mut">optional</small>') + '</span><input type="checkbox" id="t_with"' + (tr.withEwb ? ' checked' : '') + '></label>' : '') +
       (tr.withEwb && can('ewb') ? '<div class="' + (wide ? 'grid3' : 'grid2') + '">' +
@@ -1111,14 +1125,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function otherFields(d) {
     var isExp = d.type === 'EXP', b = d.buyer;
-    var cc = co(d.companyId), locs = cc.locations || [];
-    var locOpt = function (sel, mainLabel) { return '<option value="">' + h(mainLabel) + '</option>' + locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (sel === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join(''); };
     return '<div class="col g10">' +
-      (locs.length ? field('Dispatch from', '<select class="in" id="dispFrom">' + locOpt(d.dispatchFrom, 'Main address · ' + cc.city + ' ' + cc.pin) + '</select>') : '') +
-      (d.type === 'CHL' ? field('Send to', '<select class="in" id="toLoc"><option value="">A party (choose on the Lines tab)</option>' +
-        '<option value="main"' + (d.toLoc === 'main' ? ' selected' : '') + '>Our main address · ' + h(cc.city) + '</option>' +
-        locs.map(function (l) { return '<option value="' + h(l.id) + '"' + (d.toLoc === l.id ? ' selected' : '') + '>Our ' + h(l.name) + ' · ' + h(l.city) + '</option>'; }).join('') + '</select>') +
-        (locs.length ? '' : '<small class="mut">Add your godowns / showrooms in Configuration › Companies › Other places of business to transfer stock between them.</small>') : '') +
       '<label class="chk"><input type="checkbox" id="shipDiff"' + (d.ship.same ? '' : ' checked') + '> Ship to a different address / GSTIN</label>' +
       (d.ship.same ? '' : '<div class="sub grid2">' + field('Ship-to GSTIN', '<input class="in" id="s_gstin" value="' + h(d.ship.gstin) + '" maxlength="15">') +
         field('Ship-to name', '<input class="in" id="s_name" value="' + h(d.ship.name) + '">') + field('Address', '<input class="in" id="s_addr" value="' + h(d.ship.addr) + '">') +
@@ -2036,16 +2043,18 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
           field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
           field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+          ((co(S.draft.companyId).locations || []).length ? field('Dispatch from', '<select class="in" id="mk_disp"><option value="">Main address · ' + h(co(S.draft.companyId).city) + '</option>' + co(S.draft.companyId).locations.map(function (l) { return '<option value="' + h(l.id) + '"' + (S.draft.dispatchFrom === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join('') + '</select>') : '') +
           (S.draft.ship && !S.draft.ship.same ? '<h3 class="mt10">Ship to</h3><div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(S.draft.ship.city) + '">') +
             field('PIN', '<input class="in" id="s_pin" value="' + h(S.draft.ship.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
             field('State', '<select class="in" id="s_stcd">' + stateOpts(C.stateFromPin(S.draft.ship.pin) || S.draft.ship.stcd) + '</select>') : '') +
           '<button class="btn red mt10" id="mk_go" style="width:100%">Make e-way bill</button>', function (el) {
           $('#mk_go', el).onclick = function () {
             tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value;
+            if ($('#mk_disp', el)) S.draft.dispatchFrom = $('#mk_disp', el).value;
             if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
             api.generate(dd, C.buildEwb(dd, co(dd.companyId)), kind).then(function (r) {
-              Object.assign(inv, { transport: tr, ship: dd.ship, ewbNo: r.ewbNo, ewbValidTill: r.ewbValidTill || '', ewbAt: new Date().toISOString() }); logIt(inv, 'E-way bill ' + r.ewbNo + ' made');
+              Object.assign(inv, { transport: tr, ship: dd.ship, dispatchFrom: dd.dispatchFrom, ewbNo: r.ewbNo, ewbValidTill: r.ewbValidTill || '', ewbAt: new Date().toISOString() }); logIt(inv, 'E-way bill ' + r.ewbNo + ' made');
               S.draft = null; api.saveInvoice(inv); save(); render(); toast('E-way bill made');
             }).catch(function (e) { S.draft = null; sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div>'); });
           };
@@ -2363,6 +2372,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   S.invoices.forEach(function (i) { i.payments = i.payments || []; i.log = i.log || []; });
 
   window.TLPBilling = { version: VERSION, state: function () { return S; } };
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'placesGo') { if (typeof readEdit === 'function') try { readEdit(); } catch (x) {} save(); settingsTab = 'companies'; viewArg = { co: S.draft && S.draft.companyId }; go('settings'); toast('Add the place under "Other places of business", Save, then come back to the draft'); }
+  });
   /* typing a 6-digit PIN fills the State next to it */
   document.addEventListener('input', function (e) {
     var map = { s_pin: 's_stcd', pa_pin: 'pa_stcd' }, t = e.target, sel = t && map[t.id] && document.getElementById(map[t.id]);
