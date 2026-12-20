@@ -647,7 +647,7 @@ function planCard(r){const p=r.plan;if(!p)return '';if(!PLANG)PLANG=JSON.parse(J
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px;color:var(--ink)">📍 Local first — ${esc(p.local||'Odisha')}</b><label class="sw"><input type="checkbox" ${p.on?'checked':''} onchange="planOn(this.checked)"> On</label></div>
   <div class="grid2" style="margin-top:8px;gap:8px">
    <div style="background:#dcfce7;border-radius:8px;padding:8px;color:var(--ink)"><b>🟢 Buyer in Odisha</b><br>Your groups below → bought automatically (as set). Anything else → Ask me.</div>
-   <div style="background:#fef3c7;border-radius:8px;padding:8px;color:var(--ink)"><b>🟡 Buyer outside Odisha</b><br>Main groups → Ask me (you tap Buy). "Odisha only" groups and anything else → not bought.</div></div>
+   <div style="background:#fef3c7;border-radius:8px;padding:8px;color:var(--ink)"><b>🟡 Nearby states</b> <span class="sub">(edit, comma separated)</span><input value="${esc(p.near!=null?p.near:'West Bengal, Jharkhand, Chhattisgarh, Andhra Pradesh')}" onchange="planNear(this.value)" style="width:100%;margin:4px 0">Main groups → Ask me on Telegram. <b>Rest of India → not bought</b>, except groups set to "Auto-buy anywhere".</div></div>
   ${PLANG.length?PLANG.map((g,i)=>`<div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px;margin-top:8px">
    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input value="${esc(g.name)}" style="flex:1 1 180px;font-weight:700" onchange="PLANG[${i}].name=this.value">
    <select style="border-color:${col[g.tier]||'#ccc'};color:${col[g.tier]||'inherit'};font-weight:700" onchange="PLANG[${i}].tier=this.value;drawCats()">${Object.keys(T).map(k=>`<option value="${k}" ${g.tier===k?'selected':''}>${esc(T[k])}</option>`).join('')}</select>
@@ -659,6 +659,7 @@ function planCard(r){const p=r.plan;if(!p)return '';if(!PLANG)PLANG=JSON.parse(J
    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:6px">${ci.rows.map(c=>`<div style="background:${c.bought?'#dcfce7':'#fff7ed'};border:1px solid ${c.bought?'#bbf7d0':'#fed7aa'};border-radius:7px;padding:5px 7px;font-size:12px;color:var(--ink)">${esc(c.city)}<br><span class="sub">${c.enq} · ${c.bought} bought</span></div>`).join('')||'<div class="sub">No Odisha leads in 30 days.</div>'}</div>
    ${ci.missing.length?`<div class="sub" style="margin-top:6px;color:#b45309">Nothing at all from: ${ci.missing.map(esc).join(', ')}</div>`:''}</div>
   <div class="sub" style="margin-top:8px">When Local first is on, the learned list below is used only for categories you set to Never (or set by hand).</div></div>`}
+async function planNear(v){const r=await call('planSave',{plan:{near:v}});toast(r.ok?'Nearby states saved':'Failed');if(r.ok&&CATD)CATD.plan=r.plan}
 async function planOn(v){const r=await call('planSave',{plan:{on:v}});toast(r.ok?(v?'Local first is on':'Local first is off — using the learned list'):'Failed');if(r.ok&&CATD)CATD.plan=r.plan;drawCats()}
 async function planSave(){const r=await call('planSave',{account:CATACC||CATD.account,groups:PLANG});toast(r.ok?'Saved — local-first groups for '+(CATACC||CATD.account):(r.msg||'Failed'));if(r.ok){CATD.plan=r.plan;PLANG=null;drawCats()}}
 
