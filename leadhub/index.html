@@ -606,7 +606,7 @@ function tgDraw(){const b=$('tgBox'),r=TGS;if(!b||!r)return;const box=(bg,bd,h)=
    <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="tgTok" type="password" autocomplete="off" placeholder="Paste the bot token here" style="flex:1 1 240px"><button class="btn" id="tgBtn" onclick="tgSetup()">Connect</button></div>`)}
 function confirmDel(){return window.confirm?confirm('Disconnect Telegram? BuyLead asks go back to email.'):true}
 async function tgSetup(){const t=($('tgTok')||{}).value||'';if(!t.trim())return;const b=$('tgBtn');b.disabled=true;b.textContent='Connecting…';
-  const r=await call('tgSetup',{token:t.trim()}).catch(()=>({ok:false,msg:'No connection'}));b.disabled=false;b.textContent='Connect';
+  const r=await call('tgSetup',{botToken:t.trim()}).catch(()=>({ok:false,msg:'No connection'}));b.disabled=false;b.textContent='Connect';
   if(!r.ok){toast(r.msg||'Could not connect');return}toast('Bot found — now press Start in Telegram');TGS={ok:true,set:true,connected:false,bot:r.bot,link:r.link};tgDraw()}
 async function tgDo(a,x){const r=await call(a,x||{}).catch(()=>({ok:false}));toast(r.ok?(a==='tgTest'?'Test sent — check Telegram':'Done'):(r.msg||'Failed'));tgLoad()}
 function renderBuy(){const n=D.buys.filter(b=>b.status==='Waiting').length+D.buys.filter(b=>b.status==='New'&&b.tier==='Hot').length;$('kBuy').textContent=n;$('nBuy').innerHTML=n?`<span class="badge">${n}</span>`:'';
