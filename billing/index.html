@@ -1242,6 +1242,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (inv.ewbNo && !inv.ewbCancelled) out.push('<button class="btn line sm" id="ewbPdf">' + ICON.print + ' E-way bill PDF</button>');
     if (inv.irn && !inv.cancelled && can('crn') && inv.type !== 'CRN') out.push('<button class="btn line sm" id="mkNote">Credit note</button>');
     var ewbLive = inv.ewbNo && !inv.ewbCancelled && !inv.ewbClosed, ewbAt = inv.ewbAt || inv.ackDt, ewbAge = ewbAt ? (Date.now() - new Date(ewbAt)) / 36e5 : 99;
+    if (ewbLive && can('ewb')) out.push('<button class="btn line sm" id="partB">' + (inv.ewbValidTill && (inv.transport.vehicle || inv.transport.docNo) ? 'Update Part B' : 'Add Part B') + '</button>');
     if (ewbLive && can('cancel') && ewbAge < 24) out.push('<button class="btn line sm bad" id="cxEwb">Cancel e-way bill (' + Math.max(1, Math.floor(24 - ewbAge)) + ' h left)</button>');
     if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && (!ewbLive || ewbAge < 24)) out.push('<button class="btn line sm bad" id="cxIrn">' + (ewbLive ? 'Cancel IRN + e-way bill' : 'Cancel IRN') + ' (' + Math.max(1, Math.floor(24 - irnAge)) + ' h left)</button>');
     if (inv.irn && !inv.cancelled && irnAge >= 24 && can('cancel')) out.push('<span class="mut sm">IRN can no longer be cancelled (24 h passed) — use Credit note</span>');
@@ -1788,6 +1789,33 @@ if (typeof module !== 'undefined') module.exports = Core;
       sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div><p class="mut">The bill is kept as a draft. Fix the issue and save again.</p>');
     });
   }
+  /* E-way bill Part B: vehicle / transporter document (first time or change) */
+  function partBSheet(inv, after) {
+    var tr = inv.transport || (inv.transport = {}), c = co(inv.companyId), dl = C.dispLoc(inv, c) || c;
+    var first = !inv.ewbValidTill || !tr.vehicle && !tr.docNo;
+    sheet((first ? 'Add Part B' : 'Update Part B') + ' · EWB ' + h(inv.ewbNo),
+      '<div class="grid2">' + field('Mode', '<select class="in" id="vm">' + [['1', 'Road'], ['2', 'Rail'], ['3', 'Air'], ['4', 'Ship']].map(function (m) { return '<option value="' + m[0] + '"' + ((tr.mode || '1') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>') +
+      field('Vehicle no.', '<input class="in" id="vv" value="' + h(tr.vehicle || '') + '" placeholder="WB11A1234">') + '</div>' +
+      '<div class="grid2">' + field('Transporter Doc. No.', '<input class="in" id="vdn" value="' + h(tr.docNo || '') + '" placeholder="LR / CN / RR / AWB">') +
+      field('Transporter Doc. Date', '<input class="in" type="date" id="vdd" value="' + h(tr.docDate || '') + '">') + '</div>' +
+      '<div class="grid2">' + field('Reason', '<select class="in" id="vr">' + (first ? '<option value="4">First time</option>' : '') + '<option value="1">Breakdown</option><option value="2">Transhipment</option><option value="3">Others</option></select>') +
+      field('From place', '<input class="in" id="vp" value="' + h(dl.city || '') + '">') + '</div>' +
+      '<small class="mut">Road needs the vehicle no. Rail / air / ship need the Transporter Doc. No. and date.</small>' +
+      '<button class="btn blue mt10" id="vGo" style="width:100%">' + (first ? 'Add Part B' : 'Update Part B') + '</button>', function (el) {
+      $('#vGo', el).onclick = function () {
+        var mode = $('#vm', el).value, v = $('#vv', el).value.replace(/\s/g, '').toUpperCase(), dn = $('#vdn', el).value.trim().toUpperCase(), dd = $('#vdd', el).value;
+        if (mode === '1' && !v) { toast('Enter the vehicle no.'); return; }
+        if (mode !== '1' && !dn) { toast('Enter the Transporter Doc. No.'); return; }
+        if (dn && !dd) { toast('Enter the Transporter Doc. Date'); return; }
+        var b = this; b.disabled = true; b.textContent = 'Updating…';
+        api.ewbAction(inv, 'vehicle', { vehicle: v, mode: mode, docNo: dn, docDate: dd, reason: $('#vr', el).value, place: $('#vp', el).value, stcd: c.stcd }).then(function (r) {
+          Object.assign(tr, { mode: mode, vehicle: v, docNo: dn, docDate: dd });
+          inv.ewbValidTill = r.ewbValidTill || inv.ewbValidTill; logIt(inv, 'E-way bill Part B ' + (v || dn)); api.saveInvoice(inv); save();
+          toast('Part B updated'); if (after) after();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Try again'; toast(e.message); });
+      };
+    });
+  }
   /* Show the bill as a DRAFT first; nothing goes to the GST portal until "Confirm" */
   function reviewSheet(andNew) {
     readEdit();
@@ -2121,6 +2149,7 @@ if (typeof module !== 'undefined') module.exports = Core;
           };
         });
       };
+      if ((x = $('#partB'))) x.onclick = function () { partBSheet(inv, function () { closeSheet(); render(); }); };
       if ((x = $('#cxEwb'))) x.onclick = function () {
         sheet('Cancel e-way bill ' + inv.ewbNo, field('Reason', '<select class="in" id="er"><option value="1">Duplicate</option><option value="2">Order cancelled</option><option value="3">Data entry mistake</option><option value="4">Others</option></select>') +
           '<p class="mut sm">Allowed within 24 hours of making it, if the goods have not moved. The invoice and IRN stay valid.</p><button class="btn red mt10" id="eGo" style="width:100%">Cancel e-way bill</button>', function (el) {
@@ -2168,7 +2197,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         }).catch(function (e) { b.disabled = false; sheet('Could not get the e-way bill PDF', '<div class="bad">' + h(e.message) + '</div>' + (/^TEST/i.test(String(inv.ewbNo)) || inv.test ? '<p class="mut">This is a Sandbox (test) e-way bill — the portal may not have a PDF for it. Real e-way bills download fine.</p>' : '')); });
       };
       if ((x = $('#noteAdd'))) x.onclick = function () { var t = $('#noteIn').value.trim(); if (!t) return; logIt(inv, t); api.saveInvoice(inv); save(); render(); };
-      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf', 'cxEwb'].forEach(function (id) {
+      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf', 'cxEwb', 'partB'].forEach(function (id) {
         var f = $('#' + id) && $('#' + id).onclick; if (f) $$('[id="' + id + '"]').forEach(function (el) { el.onclick = f; });
       });
     },
@@ -2197,17 +2226,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         b.onclick = function () {
           var inv = S.invoices.find(function (i) { return i.id === b.dataset.id; }), act = b.dataset.ewb;
           var done = function (r, msg) { Object.assign(inv, r || {}); api.saveInvoice(inv); closeSheet(); render(); toast(msg); };
-          if (act === 'vehicle') {
-            sheet('Vehicle / Part B', field('Vehicle no.', '<input class="in" id="vv" value="' + h(inv.transport.vehicle) + '">') +
-              field('Reason', '<select class="in" id="vr"><option value="1">Breakdown</option><option value="2">Transhipment</option><option value="4">First time</option><option value="3">Others</option></select>') +
-              field('From place', '<input class="in" id="vp" value="' + h(co(inv.companyId).city) + '">') + '<button class="btn blue mt10" id="vGo" style="width:100%">Update</button>', function (el) {
-              $('#vGo', el).onclick = function () {
-                var v = $('#vv').value.replace(/\s/g, '').toUpperCase();
-                api.ewbAction(inv, 'vehicle', { vehicle: v, reason: $('#vr').value, place: $('#vp').value, stcd: co(inv.companyId).stcd }).then(function (r) {
-                  inv.transport.vehicle = v; done({ ewbValidTill: r.ewbValidTill || inv.ewbValidTill }, 'Vehicle updated');
-                }).catch(function (e) { toast(e.message); });
-              };
-            });
+          if (act === 'vehicle') { partBSheet(inv, function () { closeSheet(); render(); }); return;
           } else if (act === 'extend') {
             sheet('Extend validity', field('Distance still to go (km)', '<input class="in" id="xk" inputmode="numeric">') + field('Current place', '<input class="in" id="xp">') +
               field('Reason', '<select class="in" id="xr"><option value="1">Natural calamity</option><option value="2">Law and order</option><option value="4">Transhipment</option><option value="5">Accident</option><option value="99">Others</option></select>') +
