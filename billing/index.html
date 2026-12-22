@@ -104,6 +104,7 @@ textarea.in{height:auto;padding:8px 10px;resize:vertical}
 .mode.grey{background:#fff;color:var(--mut);border:1px solid var(--line)}.mode.amber{background:#FDF0DD;color:var(--amb)}.mode.green{background:#DFF4EC;color:var(--ok)}
 .docwrap{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto}
 /* ---------- printed document ---------- */
+.doc .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5}.doc .wm span{transform:rotate(-30deg);font:800 120px/1 Inter,Arial,sans-serif;color:rgba(209,36,47,.13);letter-spacing:.08em;border:10px solid rgba(209,36,47,.13);padding:10px 40px;border-radius:18px}
 .doc{width:794px;min-height:1050px;padding:34px 38px;background:#fff;color:#141B2D;position:relative;display:flex;flex-direction:column;gap:14px;line-height:1.35}
 .doc small{font-size:.78em;color:#5B6478;font-weight:700;letter-spacing:.05em;display:block}
 .d-head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
@@ -1177,6 +1178,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   var COPY_LABELS = ['Original for recipient', 'Duplicate for transporter', 'Triplicate for supplier'];
   function printSheet(inv, c) {
+    if (inv.status === 'draft') { printCopies(inv, c, ['Draft — for checking / approval, not a tax invoice']); return; }
     var pick = (S.settings.printCopies || [true, true, true]).slice();
     sheet('Print / PDF', '<p class="mut sm">Tick the copies to print. Each copy prints on its own page.</p>' +
       COPY_LABELS.map(function (l, i) { return '<label class="chk"><input type="checkbox" data-cp="' + i + '"' + (pick[i] ? ' checked' : '') + '> ' + h(l) + '</label>'; }).join('') +
@@ -1227,7 +1229,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function docActions(inv, deskMode) {
     var spec = C.DOC_TYPES[inv.type], irnAge = inv.ackDt ? (Date.now() - new Date(inv.ackDt)) / 36e5 : 99, out = [];
-    if (inv.status === 'draft') out.push('<button class="btn red sm" id="editInv">Edit draft</button>');
+    if (inv.status === 'draft') out.push('<button class="btn red sm" id="finalInv">' + (spec.irn && co(inv.companyId).einvoice && inv.wantIrn !== false ? 'Make final bill + IRN' : 'Make final bill') + '</button>', '<button class="btn line sm" id="editInv">Edit draft</button>', '<button class="btn line sm" id="printDraft">' + ICON.print + ' Print draft</button>');
     if (spec.irn && !inv.irn && !inv.cancelled && inv.status !== 'draft' && S.settings.provider !== 'manual') out.push('<button class="btn red sm" id="retry">Get IRN now</button>');
     if (inv.status !== 'draft') out.push('<button class="btn line sm" id="printBtn">' + ICON.print + ' Print</button>');
     out.push('<button class="btn line sm" id="waShare">' + ICON.wa + ' WhatsApp</button>');
@@ -1320,7 +1322,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="grid3"><button class="tilebtn" id="printBtn">' + ICON.print + 'Print / PDF</button>' +
       (countsForMoney(inv) && dueOf(inv) > 0.5 ? '<button class="tilebtn" data-payfor="' + inv.id + '"><span class="okb">₹</span>Payment in</button>' : '<button class="tilebtn" data-go="list">' + ICON.bill + 'All bills</button>') +
       '<button class="tilebtn" id="moreAct">' + ICON.menu + 'More</button></div></section>' +
-      '<footer class="act col g8"><button class="btn green" id="waShare">' + ICON.wa + ' Share on WhatsApp</button><button class="btn line" data-new="' + inv.type + '">Create another</button></footer>' +
+      (inv.status === 'draft' ? '<footer class="act col g8"><button class="btn red" id="finalInv">Make final bill' + (C.DOC_TYPES[inv.type].irn && co(inv.companyId).einvoice && inv.wantIrn !== false ? ' + IRN' : '') + '</button><div class="row g8"><button class="btn line f1" id="editInv2">Edit draft</button><button class="btn line f1" id="printDraft">' + ICON.print + ' Print draft</button></div></footer>' :
+      '<footer class="act col g8"><button class="btn green" id="waShare">' + ICON.wa + ' Share on WhatsApp</button><button class="btn line" data-new="' + inv.type + '">Create another</button></footer>') +
       printHolder(inv, c);
   }
   function mMore() {
@@ -1477,7 +1480,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (s.terms && d.terms ? '<small class="mt6">TERMS</small><div class="pre">' + h(d.terms) + '</div>' : '') + '</div>' +
       (s.signature ? '<div class="d-box d-sign"><b>For ' + h(c.legalName || c.name) + '</b><div class="d-dec">' + h(d.declaration) + '</div><div class="d-sig">' + (inv.irn ? '<small>e-Invoice signed by IRP · ' + h(fmtDT(inv.ackDt)) + '</small>' : '') + '<b>' + h(d.signatory) + '</b></div></div>' : '') + '</div>';
     return '<div class="' + cls + '" style="--a:' + h(d.accent) + ';--a2:' + h(d.accent2) + ';font-family:' + h(d.font) + ',system-ui,sans-serif;font-size:' + Number(d.fontSize || 12) + 'px">' +
-      head + irnBlock + parties + (supplyNote ? '<div class="d-note">' + h(supplyNote) + '</div>' : '') + table + '<div class="d-mid"><div class="f1">' + hsnT +
+      (inv.status === 'draft' && !design ? '<div class="wm"><span>DRAFT</span></div>' : '') + head + irnBlock + parties + (supplyNote ? '<div class="d-note">' + h(supplyNote) + '</div>' : '') + table + '<div class="d-mid"><div class="f1">' + hsnT +
       (s.words ? '<div class="d-words"><b>Amount in words:</b> ' + h(C.words(t.total)) + '</div>' : '') + (inv.notes ? '<div class="d-words"><b>Notes:</b> ' + h(inv.notes) + '</div>' : '') +
       '</div>' + totals + '</div>' + bottom +
       (d.footer ? '<div class="d-foot"><span>' + h(d.footer) + '</span>' + (s.footerCities ? '<span>Howrah · Kolkata · Bengaluru · Coimbatore · Cuttack · Bhubaneswar · Ludhiana</span>' : '') + '</div>' : '') +
@@ -1779,6 +1782,39 @@ if (typeof module !== 'undefined') module.exports = Core;
       sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div><p class="mut">The bill is kept as a draft. Fix the issue and save again.</p>');
     });
   }
+  /* Show the bill as a DRAFT first; nothing goes to the GST portal until "Confirm" */
+  function reviewSheet(andNew) {
+    readEdit();
+    var d = S.draft, c = co(d.companyId), spec = C.DOC_TYPES[d.type], t = C.computeTotals(d, c);
+    var irnToo = spec.irn && c.einvoice && d.wantIrn !== false, ewbToo = d.transport && d.transport.withEwb;
+    var nos = S.invoices.filter(function (i) { return i.id !== d.id && i.companyId === d.companyId && C.fy(i.date) === C.fy(d.date); }).map(function (i) { return i.no; });
+    if (C.checks(d, c, nos).some(function (x) { return !x.ok && (irnToo || !/30-day/.test(x.text)); })) { saveFlow(!!andNew); return; }   // shows what to fix first
+    sheet('Check the draft before it becomes final', '<p class="mut sm">This is how the bill will look. Nothing is sent to the GST portal until you confirm.' +
+      (irnToo ? ' After confirming, the IRN can only be cancelled within 24 hours.' : '') + '</p>' +
+      '<div class="docwrap"><div>' + docHtml(d, c) + '</div></div>' +
+      '<div class="row between mt10"><b>Total ₹' + C.fmtINR(t.total) + '</b><small class="mut">' + h(d.no) + ' · ' + h(d.buyer && d.buyer.name || '') + '</small></div>' +
+      '<div class="row g8 mt10"><button class="btn line f1" id="rvEdit">Edit</button><button class="btn line f1" id="rvDraft">Keep as draft</button></div>' +
+      '<button class="btn red mt10" id="rvGo" style="width:100%">Confirm — make final bill' + (irnToo ? ' + IRN' : '') + (ewbToo ? ' + e-way bill' : '') + '</button>' +
+      '<small class="mut c mt6">Shortcuts: Ctrl+S saves the draft · Ctrl+Enter opens this check</small>', function (el) {
+      fitDocs();
+      $('#rvEdit', el).onclick = function () { closeSheet(); };
+      $('#rvDraft', el).onclick = function () { closeSheet(); saveDraftOnly(); save(); go('doc', d.id); };
+      $('#rvGo', el).onclick = function () { closeSheet(); saveFlow(!!andNew); };
+    });
+  }
+  /* Ctrl+S / Cmd+S saves; Ctrl+Enter = check and make final */
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var k = (e.key || '').toLowerCase();
+    if (k !== 's' && k !== 'enter') return;
+    e.preventDefault();
+    var openSheet = document.querySelector('.sheet.open, .sheetbox, #sheet:not([hidden])');
+    if (k === 'enter') { if (view === 'edit' && S.draft && !document.getElementById('rvGo')) reviewSheet(false); else { var g = document.getElementById('rvGo'); if (g) g.click(); } return; }
+    if (view === 'edit' && S.draft && !document.getElementById('rvGo')) { readEdit(); saveDraftOnly(true); save(); toast('Draft saved (Ctrl+S)'); render(); return; }
+    var ids = ['rvDraft', 'pa_ok', 'it_ok', 'm_ok', 'py_ok', 'en_ok', 'im_ok', 'mk_go', 'coSave', 'p_save', 'uSave', 'nSave', 'dSave', 'cpGo'];
+    for (var i = 0; i < ids.length; i++) { var b = document.getElementById(ids[i]); if (b && b.offsetParent !== null && !b.disabled) { b.click(); return; } }
+    toast('Nothing to save here');
+  });
   function saveDraftOnly(silent) {
     var d = S.draft; d.status = 'draft';
     var i = S.invoices.findIndex(function (x) { return x.id === d.id; });
@@ -1958,7 +1994,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   /* ================= event wiring ================= */
   function openInv(id) {
     var i = S.invoices.find(function (x) { return x.id === id; }); if (!i) return;
-    if (i.status === 'draft') { S.draft = JSON.parse(JSON.stringify(i)); go('edit'); } else go('doc', id);
+    go('doc', id);
   }
   function bindCommon() {
     ['coTop', 'coM', 'coMore'].forEach(function (id) { var sw = $('#' + id); if (sw) sw.onchange = function () { S.companyId = this.value; save(); if (view === 'edit' || view === 'doc') go('list'); else render(); }; });
@@ -2016,8 +2052,8 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Bill number & date', field('Bill no.', '<input class="in" id="en_no" value="' + h(d.no) + '" maxlength="16">') + field('Date', '<input class="in" type="date" id="en_date" value="' + h(d.date) + '">') +
           '<button class="btn red mt10" id="en_ok" style="width:100%">Done</button>', function (el) { $('#en_ok', el).onclick = function () { d.no = $('#en_no', el).value.trim(); d.date = $('#en_date', el).value; closeSheet(); render(); }; });
       };
-      if ((x = $('#saveGo'))) x.onclick = function () { saveFlow(false); };
-      if ((x = $('#saveNew'))) x.onclick = function () { saveFlow(true); };
+      if ((x = $('#saveGo'))) x.onclick = function () { reviewSheet(false); };
+      if ((x = $('#saveNew'))) x.onclick = function () { reviewSheet(true); };
       if ((x = $('#saveDraft'))) x.onclick = function () { readEdit(); saveDraftOnly(); save(); go('list'); };
     },
     doc: function () {
@@ -2025,6 +2061,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       var c = co(inv.companyId), x;
       $$('[data-dtab]').forEach(function (b) { b.onclick = function () { docTab = b.dataset.dtab; render(); }; });
       if ((x = $('#printBtn'))) x.onclick = function () { printSheet(inv, c); };
+      if ((x = $('#printDraft'))) x.onclick = function () { printCopies(inv, c, ['Draft — for checking / approval, not a tax invoice']); };
+      if ((x = $('#finalInv'))) x.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); S.draft.status = 'draft'; view = 'edit'; render(); reviewSheet(); };
       if ((x = $('#viewBill'))) x.onclick = function () {
         sheet('Bill preview', '<div class="docwrap"><div>' + docHtml(inv, c) + '</div></div><button class="btn line mt10" id="pv_print" style="width:100%">' + ICON.print + ' Print / save as PDF</button>', function (el) { fitDocs(); $('#pv_print', el).onclick = function () { closeSheet(); printSheet(inv, c); }; });
       };
@@ -2035,7 +2073,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank');
         logIt(inv, 'Shared on WhatsApp'); api.saveInvoice(inv); save();
       };
-      if ((x = $('#editInv'))) x.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); go('edit'); };
+      ['#editInv', '#editInv2'].forEach(function (sel) { var y = $(sel); if (y) y.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); go('edit'); }; });
       if ((x = $('#retry'))) x.onclick = function () { S.draft = JSON.parse(JSON.stringify(inv)); S.draft.status = 'draft'; view = 'edit'; saveFlow(false); };
       if ((x = $('#mkEwb'))) x.onclick = function () {
         S.draft = JSON.parse(JSON.stringify(inv)); S.draft.transport.withEwb = true;
