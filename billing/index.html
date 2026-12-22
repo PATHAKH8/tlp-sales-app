@@ -1122,8 +1122,8 @@ if (typeof module !== 'undefined') module.exports = Core;
         field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '" placeholder="WB11C4521">') +
         field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '" maxlength="15">') +
         field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
-        field('LR / CN no. (consignment note)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
-          field('LR / CN date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
+        field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
         '<small class="mut">Leave the vehicle blank to add it later (Part B).</small>' : '') +
       (S.settings.provider === 'manual' && spec.irn ? '<div class="info">Free mode: after saving, download the JSON from the bill and upload it on einvoice1.gst.gov.in, then paste the IRN back.</div>' : '') +
       (S.settings.testMode && api.live() ? '<div class="info">Sandbox is on — nothing is filed with the government.</div>' : '') + '</div>';
@@ -1462,7 +1462,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
       (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') +
-      (inv.transport && inv.transport.docNo ? '<div>LR / CN: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + (inv.transport.transName ? ' · ' + h(inv.transport.transName) : '') + '</div>' : '') +
+      (inv.transport && inv.transport.docNo ? '<div>Transporter Doc. No & Date: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + (inv.transport.transName ? ' · ' + h(inv.transport.transName) : '') + '</div>' : '') +
       (C.dispLoc(inv, c) ? '<div>Dispatch from: ' + h(C.dispLoc(inv, c).name) + ', ' + h(C.dispLoc(inv, c).addr) + ', ' + h(C.dispLoc(inv, c).city) + ' ' + h(C.dispLoc(inv, c).pin) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
@@ -2087,8 +2087,8 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
           field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
           field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
-          '<div class="grid2">' + field('LR / CN no. (consignment note)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
-          field('LR / CN date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
+          '<div class="grid2">' + field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
           ((co(S.draft.companyId).locations || []).length ? field('Dispatch from', '<select class="in" id="mk_disp"><option value="">Main address · ' + h(co(S.draft.companyId).city) + '</option>' + co(S.draft.companyId).locations.map(function (l) { return '<option value="' + h(l.id) + '"' + (S.draft.dispatchFrom === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join('') + '</select>') : '') +
           (S.draft.ship && !S.draft.ship.same ? '<h3 class="mt10">Ship to</h3><div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(S.draft.ship.city) + '">') +
             field('PIN', '<input class="in" id="s_pin" value="' + h(S.draft.ship.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
@@ -2096,7 +2096,7 @@ if (typeof module !== 'undefined') module.exports = Core;
           '<button class="btn red mt10" id="mk_go" style="width:100%">Make e-way bill</button>', function (el) {
           $('#mk_go', el).onclick = function () {
             tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value; tr.docNo = $('#t_docno', el).value.trim().toUpperCase(); tr.docDate = $('#t_docdt', el).value;
-            if (tr.docNo && !tr.docDate) { toast('Enter the LR / CN date too'); return; }
+            if (tr.docNo && !tr.docDate) { toast('Enter the Transporter Doc. Date too'); return; }
             if ($('#mk_disp', el)) S.draft.dispatchFrom = $('#mk_disp', el).value;
             if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
