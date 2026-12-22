@@ -548,8 +548,9 @@ var Core = (function () {
     if (tr.withEwb && !t.lines.every(function (l) { return l.isService; })) {
       j.EwbDtls = {
         TransId: tr.transId || undefined, TransName: tr.transName || undefined, Distance: Number(tr.distance) || 0,
-        TransMode: tr.vehicle ? (tr.mode || '1') : undefined, VehNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined,
-        VehType: tr.vehicle ? 'R' : undefined
+        TransMode: tr.vehicle || tr.docNo ? (tr.mode || '1') : undefined, VehNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined,
+        VehType: tr.vehicle && (!tr.mode || tr.mode === '1') ? 'R' : undefined,
+        TransDocNo: tr.docNo || undefined, TransDocDt: tr.docNo && tr.docDate ? dmy(tr.docDate) : undefined
       };
     }
     return clean(govClean(j));
@@ -572,9 +573,10 @@ var Core = (function () {
       transactionType: (inv.ship && !inv.ship.same ? 1 : 0) + (dispLoc(inv, company) ? 2 : 0) + 1,
       totalValue: t.taxable, cgstValue: t.cgst, sgstValue: t.sgst, igstValue: t.igst, cessValue: 0,
       otherValue: t.roundOff, totInvValue: t.total,
-      transMode: tr.vehicle ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
+      transMode: tr.vehicle || tr.docNo ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
       transporterId: tr.transId || undefined, transporterName: tr.transName || undefined,
-      vehicleNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined, vehicleType: tr.vehicle ? 'R' : undefined,
+      transDocNo: tr.docNo || undefined, transDocDate: tr.docNo && tr.docDate ? dmy(tr.docDate) : undefined,
+      vehicleNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined, vehicleType: tr.vehicle && (!tr.mode || tr.mode === '1') ? 'R' : undefined,
       itemList: t.lines.map(function (l) {
         return {
           productName: l.desc.slice(0, 100), productDesc: l.desc.slice(0, 100), hsnCode: Number(l.hsn), quantity: l.qty,
@@ -1119,7 +1121,9 @@ if (typeof module !== 'undefined') module.exports = Core;
         field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') +
         field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '" placeholder="WB11C4521">') +
         field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '" maxlength="15">') +
-        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') + '</div>' +
+        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+        field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
         '<small class="mut">Leave the vehicle blank to add it later (Part B).</small>' : '') +
       (S.settings.provider === 'manual' && spec.irn ? '<div class="info">Free mode: after saving, download the JSON from the bill and upload it on einvoice1.gst.gov.in, then paste the IRN back.</div>' : '') +
       (S.settings.testMode && api.live() ? '<div class="info">Sandbox is on — nothing is filed with the government.</div>' : '') + '</div>';
@@ -1238,6 +1242,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (inv.ewbNo && !inv.ewbCancelled) out.push('<button class="btn line sm" id="ewbPdf">' + ICON.print + ' E-way bill PDF</button>');
     if (inv.irn && !inv.cancelled && can('crn') && inv.type !== 'CRN') out.push('<button class="btn line sm" id="mkNote">Credit note</button>');
     var ewbLive = inv.ewbNo && !inv.ewbCancelled && !inv.ewbClosed, ewbAt = inv.ewbAt || inv.ackDt, ewbAge = ewbAt ? (Date.now() - new Date(ewbAt)) / 36e5 : 99;
+    if (ewbLive && can('ewb')) out.push('<button class="btn line sm" id="partB">' + (inv.ewbValidTill && (inv.transport.vehicle || inv.transport.docNo) ? 'Update Part B' : 'Add Part B') + '</button>');
     if (ewbLive && can('cancel') && ewbAge < 24) out.push('<button class="btn line sm bad" id="cxEwb">Cancel e-way bill (' + Math.max(1, Math.floor(24 - ewbAge)) + ' h left)</button>');
     if (inv.irn && !inv.cancelled && can('cancel') && irnAge < 24 && (!ewbLive || ewbAge < 24)) out.push('<button class="btn line sm bad" id="cxIrn">' + (ewbLive ? 'Cancel IRN + e-way bill' : 'Cancel IRN') + ' (' + Math.max(1, Math.floor(24 - irnAge)) + ' h left)</button>');
     if (inv.irn && !inv.cancelled && irnAge >= 24 && can('cancel')) out.push('<span class="mut sm">IRN can no longer be cancelled (24 h passed) — use Credit note</span>');
@@ -1458,6 +1463,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
       (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') +
+      (inv.transport && inv.transport.docNo ? '<div>Transporter Doc. No & Date: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + (inv.transport.transName ? ' · ' + h(inv.transport.transName) : '') + '</div>' : '') +
       (C.dispLoc(inv, c) ? '<div>Dispatch from: ' + h(C.dispLoc(inv, c).name) + ', ' + h(C.dispLoc(inv, c).addr) + ', ' + h(C.dispLoc(inv, c).city) + ' ' + h(C.dispLoc(inv, c).pin) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
@@ -1708,6 +1714,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ($('#t_irn')) d.wantIrn = $('#t_irn').checked;
     if ($('#t_with')) tr.withEwb = $('#t_with').checked;
     if ($('#t_mode')) { tr.mode = v('t_mode'); tr.distance = v('t_dist'); tr.vehicle = v('t_veh').replace(/\s/g, '').toUpperCase(); tr.transId = v('t_tid').toUpperCase(); tr.transName = v('t_tname'); }
+    if ($('#t_docno')) { tr.docNo = v('t_docno').trim().toUpperCase(); tr.docDate = v('t_docdt'); }
     $$('.item').forEach(function (row) {
       var it = d.items[Number(row.dataset.i)]; if (!it) return;
       $$('[data-k]', row).forEach(function (inp) { var k = inp.dataset.k; it[k] = ['qty', 'rate', 'disc', 'gst'].indexOf(k) >= 0 ? Number(String(inp.value).replace(/,/g, '')) || 0 : inp.value; });
@@ -1780,6 +1787,33 @@ if (typeof module !== 'undefined') module.exports = Core;
       if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
       saveDraftOnly(true); save();
       sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div><p class="mut">The bill is kept as a draft. Fix the issue and save again.</p>');
+    });
+  }
+  /* E-way bill Part B: vehicle / transporter document (first time or change) */
+  function partBSheet(inv, after) {
+    var tr = inv.transport || (inv.transport = {}), c = co(inv.companyId), dl = C.dispLoc(inv, c) || c;
+    var first = !inv.ewbValidTill || !tr.vehicle && !tr.docNo;
+    sheet((first ? 'Add Part B' : 'Update Part B') + ' · EWB ' + h(inv.ewbNo),
+      '<div class="grid2">' + field('Mode', '<select class="in" id="vm">' + [['1', 'Road'], ['2', 'Rail'], ['3', 'Air'], ['4', 'Ship']].map(function (m) { return '<option value="' + m[0] + '"' + ((tr.mode || '1') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>') +
+      field('Vehicle no.', '<input class="in" id="vv" value="' + h(tr.vehicle || '') + '" placeholder="WB11A1234">') + '</div>' +
+      '<div class="grid2">' + field('Transporter Doc. No.', '<input class="in" id="vdn" value="' + h(tr.docNo || '') + '" placeholder="LR / CN / RR / AWB">') +
+      field('Transporter Doc. Date', '<input class="in" type="date" id="vdd" value="' + h(tr.docDate || '') + '">') + '</div>' +
+      '<div class="grid2">' + field('Reason', '<select class="in" id="vr">' + (first ? '<option value="4">First time</option>' : '') + '<option value="1">Breakdown</option><option value="2">Transhipment</option><option value="3">Others</option></select>') +
+      field('From place', '<input class="in" id="vp" value="' + h(dl.city || '') + '">') + '</div>' +
+      '<small class="mut">Road needs the vehicle no. Rail / air / ship need the Transporter Doc. No. and date.</small>' +
+      '<button class="btn blue mt10" id="vGo" style="width:100%">' + (first ? 'Add Part B' : 'Update Part B') + '</button>', function (el) {
+      $('#vGo', el).onclick = function () {
+        var mode = $('#vm', el).value, v = $('#vv', el).value.replace(/\s/g, '').toUpperCase(), dn = $('#vdn', el).value.trim().toUpperCase(), dd = $('#vdd', el).value;
+        if (mode === '1' && !v) { toast('Enter the vehicle no.'); return; }
+        if (mode !== '1' && !dn) { toast('Enter the Transporter Doc. No.'); return; }
+        if (dn && !dd) { toast('Enter the Transporter Doc. Date'); return; }
+        var b = this; b.disabled = true; b.textContent = 'Updating…';
+        api.ewbAction(inv, 'vehicle', { vehicle: v, mode: mode, docNo: dn, docDate: dd, reason: $('#vr', el).value, place: $('#vp', el).value, stcd: c.stcd }).then(function (r) {
+          Object.assign(tr, { mode: mode, vehicle: v, docNo: dn, docDate: dd });
+          inv.ewbValidTill = r.ewbValidTill || inv.ewbValidTill; logIt(inv, 'E-way bill Part B ' + (v || dn)); api.saveInvoice(inv); save();
+          toast('Part B updated'); if (after) after();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Try again'; toast(e.message); });
+      };
     });
   }
   /* Show the bill as a DRAFT first; nothing goes to the GST portal until "Confirm" */
@@ -2081,13 +2115,16 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
           field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
           field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+          '<div class="grid2">' + field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
           ((co(S.draft.companyId).locations || []).length ? field('Dispatch from', '<select class="in" id="mk_disp"><option value="">Main address · ' + h(co(S.draft.companyId).city) + '</option>' + co(S.draft.companyId).locations.map(function (l) { return '<option value="' + h(l.id) + '"' + (S.draft.dispatchFrom === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join('') + '</select>') : '') +
           (S.draft.ship && !S.draft.ship.same ? '<h3 class="mt10">Ship to</h3><div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(S.draft.ship.city) + '">') +
             field('PIN', '<input class="in" id="s_pin" value="' + h(S.draft.ship.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
             field('State', '<select class="in" id="s_stcd">' + stateOpts(C.stateFromPin(S.draft.ship.pin) || S.draft.ship.stcd) + '</select>') : '') +
           '<button class="btn red mt10" id="mk_go" style="width:100%">Make e-way bill</button>', function (el) {
           $('#mk_go', el).onclick = function () {
-            tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value;
+            tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value; tr.docNo = $('#t_docno', el).value.trim().toUpperCase(); tr.docDate = $('#t_docdt', el).value;
+            if (tr.docNo && !tr.docDate) { toast('Enter the Transporter Doc. Date too'); return; }
             if ($('#mk_disp', el)) S.draft.dispatchFrom = $('#mk_disp', el).value;
             if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
@@ -2112,6 +2149,7 @@ if (typeof module !== 'undefined') module.exports = Core;
           };
         });
       };
+      if ((x = $('#partB'))) x.onclick = function () { partBSheet(inv, function () { closeSheet(); render(); }); };
       if ((x = $('#cxEwb'))) x.onclick = function () {
         sheet('Cancel e-way bill ' + inv.ewbNo, field('Reason', '<select class="in" id="er"><option value="1">Duplicate</option><option value="2">Order cancelled</option><option value="3">Data entry mistake</option><option value="4">Others</option></select>') +
           '<p class="mut sm">Allowed within 24 hours of making it, if the goods have not moved. The invoice and IRN stay valid.</p><button class="btn red mt10" id="eGo" style="width:100%">Cancel e-way bill</button>', function (el) {
@@ -2159,7 +2197,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         }).catch(function (e) { b.disabled = false; sheet('Could not get the e-way bill PDF', '<div class="bad">' + h(e.message) + '</div>' + (/^TEST/i.test(String(inv.ewbNo)) || inv.test ? '<p class="mut">This is a Sandbox (test) e-way bill — the portal may not have a PDF for it. Real e-way bills download fine.</p>' : '')); });
       };
       if ((x = $('#noteAdd'))) x.onclick = function () { var t = $('#noteIn').value.trim(); if (!t) return; logIt(inv, t); api.saveInvoice(inv); save(); render(); };
-      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf', 'cxEwb'].forEach(function (id) {
+      ['printBtn', 'waShare', 'editInv', 'retry', 'mkEwb', 'cxIrn', 'mkNote', 'dlJson', 'dlEwbJson', 'pasteIrn', 'ewbPdf', 'cxEwb', 'partB'].forEach(function (id) {
         var f = $('#' + id) && $('#' + id).onclick; if (f) $$('[id="' + id + '"]').forEach(function (el) { el.onclick = f; });
       });
     },
@@ -2188,17 +2226,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         b.onclick = function () {
           var inv = S.invoices.find(function (i) { return i.id === b.dataset.id; }), act = b.dataset.ewb;
           var done = function (r, msg) { Object.assign(inv, r || {}); api.saveInvoice(inv); closeSheet(); render(); toast(msg); };
-          if (act === 'vehicle') {
-            sheet('Vehicle / Part B', field('Vehicle no.', '<input class="in" id="vv" value="' + h(inv.transport.vehicle) + '">') +
-              field('Reason', '<select class="in" id="vr"><option value="1">Breakdown</option><option value="2">Transhipment</option><option value="4">First time</option><option value="3">Others</option></select>') +
-              field('From place', '<input class="in" id="vp" value="' + h(co(inv.companyId).city) + '">') + '<button class="btn blue mt10" id="vGo" style="width:100%">Update</button>', function (el) {
-              $('#vGo', el).onclick = function () {
-                var v = $('#vv').value.replace(/\s/g, '').toUpperCase();
-                api.ewbAction(inv, 'vehicle', { vehicle: v, reason: $('#vr').value, place: $('#vp').value, stcd: co(inv.companyId).stcd }).then(function (r) {
-                  inv.transport.vehicle = v; done({ ewbValidTill: r.ewbValidTill || inv.ewbValidTill }, 'Vehicle updated');
-                }).catch(function (e) { toast(e.message); });
-              };
-            });
+          if (act === 'vehicle') { partBSheet(inv, function () { closeSheet(); render(); }); return;
           } else if (act === 'extend') {
             sheet('Extend validity', field('Distance still to go (km)', '<input class="in" id="xk" inputmode="numeric">') + field('Current place', '<input class="in" id="xp">') +
               field('Reason', '<select class="in" id="xr"><option value="1">Natural calamity</option><option value="2">Law and order</option><option value="4">Transhipment</option><option value="5">Accident</option><option value="99">Others</option></select>') +
