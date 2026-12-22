@@ -548,8 +548,9 @@ var Core = (function () {
     if (tr.withEwb && !t.lines.every(function (l) { return l.isService; })) {
       j.EwbDtls = {
         TransId: tr.transId || undefined, TransName: tr.transName || undefined, Distance: Number(tr.distance) || 0,
-        TransMode: tr.vehicle ? (tr.mode || '1') : undefined, VehNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined,
-        VehType: tr.vehicle ? 'R' : undefined
+        TransMode: tr.vehicle || tr.docNo ? (tr.mode || '1') : undefined, VehNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined,
+        VehType: tr.vehicle && (!tr.mode || tr.mode === '1') ? 'R' : undefined,
+        TransDocNo: tr.docNo || undefined, TransDocDt: tr.docNo && tr.docDate ? dmy(tr.docDate) : undefined
       };
     }
     return clean(govClean(j));
@@ -572,9 +573,10 @@ var Core = (function () {
       transactionType: (inv.ship && !inv.ship.same ? 1 : 0) + (dispLoc(inv, company) ? 2 : 0) + 1,
       totalValue: t.taxable, cgstValue: t.cgst, sgstValue: t.sgst, igstValue: t.igst, cessValue: 0,
       otherValue: t.roundOff, totInvValue: t.total,
-      transMode: tr.vehicle ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
+      transMode: tr.vehicle || tr.docNo ? String(tr.mode || '1') : undefined, transDistance: String(Number(tr.distance) || 0),
       transporterId: tr.transId || undefined, transporterName: tr.transName || undefined,
-      vehicleNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined, vehicleType: tr.vehicle ? 'R' : undefined,
+      transDocNo: tr.docNo || undefined, transDocDate: tr.docNo && tr.docDate ? dmy(tr.docDate) : undefined,
+      vehicleNo: tr.vehicle ? tr.vehicle.replace(/\s/g, '').toUpperCase() : undefined, vehicleType: tr.vehicle && (!tr.mode || tr.mode === '1') ? 'R' : undefined,
       itemList: t.lines.map(function (l) {
         return {
           productName: l.desc.slice(0, 100), productDesc: l.desc.slice(0, 100), hsnCode: Number(l.hsn), quantity: l.qty,
@@ -1119,7 +1121,9 @@ if (typeof module !== 'undefined') module.exports = Core;
         field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') +
         field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '" placeholder="WB11C4521">') +
         field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '" maxlength="15">') +
-        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') + '</div>' +
+        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+        field('LR / CN no. (consignment note)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('LR / CN date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
         '<small class="mut">Leave the vehicle blank to add it later (Part B).</small>' : '') +
       (S.settings.provider === 'manual' && spec.irn ? '<div class="info">Free mode: after saving, download the JSON from the bill and upload it on einvoice1.gst.gov.in, then paste the IRN back.</div>' : '') +
       (S.settings.testMode && api.live() ? '<div class="info">Sandbox is on — nothing is filed with the government.</div>' : '') + '</div>';
@@ -1458,6 +1462,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
       (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') +
+      (inv.transport && inv.transport.docNo ? '<div>LR / CN: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + (inv.transport.transName ? ' · ' + h(inv.transport.transName) : '') + '</div>' : '') +
       (C.dispLoc(inv, c) ? '<div>Dispatch from: ' + h(C.dispLoc(inv, c).name) + ', ' + h(C.dispLoc(inv, c).addr) + ', ' + h(C.dispLoc(inv, c).city) + ' ' + h(C.dispLoc(inv, c).pin) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
@@ -1708,6 +1713,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ($('#t_irn')) d.wantIrn = $('#t_irn').checked;
     if ($('#t_with')) tr.withEwb = $('#t_with').checked;
     if ($('#t_mode')) { tr.mode = v('t_mode'); tr.distance = v('t_dist'); tr.vehicle = v('t_veh').replace(/\s/g, '').toUpperCase(); tr.transId = v('t_tid').toUpperCase(); tr.transName = v('t_tname'); }
+    if ($('#t_docno')) { tr.docNo = v('t_docno').trim().toUpperCase(); tr.docDate = v('t_docdt'); }
     $$('.item').forEach(function (row) {
       var it = d.items[Number(row.dataset.i)]; if (!it) return;
       $$('[data-k]', row).forEach(function (inp) { var k = inp.dataset.k; it[k] = ['qty', 'rate', 'disc', 'gst'].indexOf(k) >= 0 ? Number(String(inp.value).replace(/,/g, '')) || 0 : inp.value; });
@@ -2081,13 +2087,16 @@ if (typeof module !== 'undefined') module.exports = Core;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
           field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
           field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+          '<div class="grid2">' + field('LR / CN no. (consignment note)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
+          field('LR / CN date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
           ((co(S.draft.companyId).locations || []).length ? field('Dispatch from', '<select class="in" id="mk_disp"><option value="">Main address · ' + h(co(S.draft.companyId).city) + '</option>' + co(S.draft.companyId).locations.map(function (l) { return '<option value="' + h(l.id) + '"' + (S.draft.dispatchFrom === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join('') + '</select>') : '') +
           (S.draft.ship && !S.draft.ship.same ? '<h3 class="mt10">Ship to</h3><div class="grid2">' + field('City', '<input class="in" id="s_city" value="' + h(S.draft.ship.city) + '">') +
             field('PIN', '<input class="in" id="s_pin" value="' + h(S.draft.ship.pin) + '" maxlength="6" inputmode="numeric">') + '</div>' +
             field('State', '<select class="in" id="s_stcd">' + stateOpts(C.stateFromPin(S.draft.ship.pin) || S.draft.ship.stcd) + '</select>') : '') +
           '<button class="btn red mt10" id="mk_go" style="width:100%">Make e-way bill</button>', function (el) {
           $('#mk_go', el).onclick = function () {
-            tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value;
+            tr.mode = $('#t_mode', el).value; tr.distance = $('#t_dist', el).value; tr.vehicle = $('#t_veh', el).value.replace(/\s/g, '').toUpperCase(); tr.transId = $('#t_tid', el).value.toUpperCase(); tr.transName = $('#t_tname', el).value; tr.docNo = $('#t_docno', el).value.trim().toUpperCase(); tr.docDate = $('#t_docdt', el).value;
+            if (tr.docNo && !tr.docDate) { toast('Enter the LR / CN date too'); return; }
             if ($('#mk_disp', el)) S.draft.dispatchFrom = $('#mk_disp', el).value;
             if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
