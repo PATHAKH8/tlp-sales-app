@@ -1111,20 +1111,27 @@ if (typeof module !== 'undefined') module.exports = Core;
     out += (canEditCo ? '<button class="lnk sm" id="placesGo" type="button">' + (locs.length ? 'Add or edit our places' : '+ Add our other places (godown, unit, showroom)') + '</button>' : (locs.length ? '' : '<small class="mut">Ask the admin to add your other places in Configuration › Companies.</small>')) + '</div>';
     return out;
   }
+  /* Transporter ID with Fetch (GSTIN look-up) and a list of transporters used before */
+  function transporterFields(tr) {
+    var seen = {}, list = [];
+    S.invoices.forEach(function (i) { var x = i.transport || {}; if (x.transId && !seen[x.transId]) { seen[x.transId] = 1; list.push({ id: x.transId, name: x.transName || '' }); } });
+    return '<datalist id="trList">' + list.slice(-60).map(function (x) { return '<option value="' + h(x.id) + '">' + h(x.name) + '</option>'; }).join('') + '</datalist>' +
+      field('Transporter ID (GSTIN / TRANSIN)', '<div class="row g6"><input class="in f1" id="t_tid" list="trList" value="' + h(tr.transId) + '" maxlength="15" placeholder="15 characters"><button class="btn line sm" type="button" id="tFetch">Fetch</button></div><small class="mut" id="tMsg"></small>') +
+      field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">');
+  }
   function transportFields(d, wide) {
     var spec = C.DOC_TYPES[d.type], c = co(d.companyId), tr = d.transport, t = C.computeTotals(d, c), need = C.ewbNeeded(d, t);
     return '<div class="col g10">' + placeFields(d) +
       (spec.irn ? '<label class="sw"><span>Generate e-invoice (IRN + QR)' + (c.einvoice ? '' : ' <small class="mut">— off for this company</small>') + '</span><input type="checkbox" id="t_irn"' + (d.wantIrn !== false && c.einvoice ? ' checked' : '') + (c.einvoice ? '' : ' disabled') + '></label>' : '') +
       (can('ewb') ? '<label class="sw"><span>Make e-way bill' + (need ? ' <small class="amb">needed (goods over ₹50,000)</small>' : ' <small class="mut">optional</small>') + '</span><input type="checkbox" id="t_with"' + (tr.withEwb ? ' checked' : '') + '></label>' : '') +
-      (tr.withEwb && can('ewb') ? '<div class="' + (wide ? 'grid3' : 'grid2') + '">' +
+      (!t.lines.every(function (l) { return l.isService; }) ? '<h3 class="mt6">Transport details' + (tr.withEwb ? '' : ' <small class="mut">— printed on the bill (no e-way bill)</small>') + '</h3><div class="' + (wide ? 'grid3' : 'grid2') + '">' +
         field('Mode', '<select class="in" id="t_mode">' + [['1', 'Road'], ['2', 'Rail'], ['3', 'Air'], ['4', 'Ship']].map(function (m) { return '<option value="' + m[0] + '"' + (tr.mode === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>') +
-        field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') +
+        field('Distance km', '<div class="row g6"><input class="in f1" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = portal works it out"><button class="btn line sm" type="button" id="distEst">Estimate</button></div><small class="mut" id="distMsg">' + (tr.portalKm ? 'Portal used ' + h(tr.portalKm) + ' km' : 'Leave 0: the portal calculates PIN-to-PIN') + '</small>') +
         field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '" placeholder="WB11C4521">') +
-        field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '" maxlength="15">') +
-        field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+        transporterFields(tr) +
         field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
           field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
-        '<small class="mut">Leave the vehicle blank to add it later (Part B).</small>' : '') +
+        (tr.withEwb ? '<small class="mut">Leave the vehicle blank to add it later (Part B).</small>' : '') : '') +
       (S.settings.provider === 'manual' && spec.irn ? '<div class="info">Free mode: after saving, download the JSON from the bill and upload it on einvoice1.gst.gov.in, then paste the IRN back.</div>' : '') +
       (S.settings.testMode && api.live() ? '<div class="info">Sandbox is on — nothing is filed with the government.</div>' : '') + '</div>';
   }
@@ -1462,8 +1469,10 @@ if (typeof module !== 'undefined') module.exports = Core;
       (b.gstin ? '<div>GSTIN: ' + h(b.gstin) + '</div>' : (inv.type === 'B2C' ? '<div>Unregistered</div>' : '')) + (b.phone ? '<div>Ph: ' + h(b.phone) + '</div>' : '') + '</div>' +
       '<div><small>SHIP TO</small>' + (ship ? '<b>' + h(ship.name || b.name) + '</b><div>' + h(ship.addr) + ', ' + h(ship.city) + ' ' + h(ship.pin) + '</div>' + (ship.stcd ? '<div>State: ' + h(C.STATES[ship.stcd] || '') + ' (' + h(ship.stcd) + ')</div>' : '') + (ship.gstin ? '<div>GSTIN: ' + h(ship.gstin) + '</div>' : '') : '<b>Same as bill to</b>') +
       '<div>Place of supply: ' + h(C.STATES[inv.pos || b.stcd] || '') + ' (' + h(inv.pos || b.stcd) + ')</div>' +
-      (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + '</div>' : '') +
-      (inv.transport && inv.transport.docNo ? '<div>Transporter Doc. No & Date: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + (inv.transport.transName ? ' · ' + h(inv.transport.transName) : '') + '</div>' : '') +
+      (inv.transport && inv.transport.transName ? '<div>Transporter: ' + h(inv.transport.transName) + (inv.transport.transId ? ' (' + h(inv.transport.transId) + ')' : '') + '</div>' : '') +
+      (inv.transport && inv.transport.vehicle ? '<div>Vehicle: ' + h(inv.transport.vehicle) + ({ '2': ' · Rail', '3': ' · Air', '4': ' · Ship' }[inv.transport.mode] || '') + '</div>' : '') +
+      (inv.transport && inv.transport.docNo ? '<div>Transporter Doc. No & Date: ' + h(inv.transport.docNo) + (inv.transport.docDate ? ' dt ' + h(C.dmy(inv.transport.docDate)) : '') + '</div>' : '') +
+      (inv.transport && (inv.transport.portalKm || Number(inv.transport.distance)) ? '<div>Distance: ' + h(inv.transport.portalKm || inv.transport.distance) + ' km</div>' : '') +
       (C.dispLoc(inv, c) ? '<div>Dispatch from: ' + h(C.dispLoc(inv, c).name) + ', ' + h(C.dispLoc(inv, c).addr) + ', ' + h(C.dispLoc(inv, c).city) + ' ' + h(C.dispLoc(inv, c).pin) + '</div>' : '') + '</div>' +
       '<div><small>' + h(title.indexOf('NOTE') >= 0 ? 'NOTE' : 'INVOICE') + '</small><b>' + h(inv.no) + '</b><div>Date: ' + C.dmy(inv.date) + '</div>' +
       (inv.quoteRef ? '<div>Ref quote: ' + h(inv.quoteRef) + '</div>' : '') + (inv.refDoc && inv.refDoc.no ? '<div>Against: ' + h(inv.refDoc.no) + ' dt ' + C.dmy(inv.refDoc.date) + '</div>' : '') +
@@ -1775,7 +1784,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var payload = kind === 'irn' ? C.buildEinvoice(d, c) : C.buildEwb(d, c);
     api.generate(d, payload, kind).then(function (r) {
       var extra = { irn: r.irn, ackNo: r.ackNo, ackDt: r.ackDt, signedQr: r.signedQr, signedQrImg: r.signedQrImg, test: !!r.test };
-      if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); }
+      if (r.ewbNo) { extra.ewbNo = r.ewbNo; extra.ewbValidTill = r.ewbValidTill || ''; extra.ewbAt = new Date().toISOString(); if (r.distanceKm) d.transport.portalKm = Number(r.distanceKm); }
       if (r.credits !== undefined && r.credits !== null) { S.settings.credits = Number(r.credits); S.settings.creditsSet = true; }
       commitInvoice(extra, andNew);
       if (kind === 'irn' && d.transport && d.transport.withEwb && !r.ewbNo) {
@@ -2113,8 +2122,8 @@ if (typeof module !== 'undefined') module.exports = Core;
         S.draft = JSON.parse(JSON.stringify(inv)); S.draft.transport.withEwb = true;
         var tr = S.draft.transport;
         sheet('Make e-way bill', '<div class="grid2">' + field('Mode', '<select class="in" id="t_mode"><option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option></select>') +
-          field('Distance km', '<input class="in" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = auto">') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
-          field('Transporter GSTIN / ID', '<input class="in" id="t_tid" value="' + h(tr.transId) + '">') + '</div>' + field('Transporter name', '<input class="in" id="t_tname" value="' + h(tr.transName) + '">') +
+          field('Distance km', '<div class="row g6"><input class="in f1" id="t_dist" value="' + h(tr.distance) + '" inputmode="numeric" placeholder="0 = portal works it out"><button class="btn line sm" type="button" id="distEst">Estimate</button></div><small class="mut" id="distMsg">' + (tr.portalKm ? 'Portal used ' + h(tr.portalKm) + ' km' : 'Leave 0: the portal calculates PIN-to-PIN') + '</small>') + field('Vehicle no.', '<input class="in" id="t_veh" value="' + h(tr.vehicle) + '">') +
+          '</div>' + transporterFields(tr) +
           '<div class="grid2">' + field('Transporter Doc. No. (LR / CN / RR / AWB)', '<input class="in" id="t_docno" value="' + h(tr.docNo) + '" maxlength="15" placeholder="Transporter\'s LR / GR / RR / AWB no.">') +
           field('Transporter Doc. Date', '<input class="in" type="date" id="t_docdt" value="' + h(tr.docDate || '') + '">') + '</div>' +
           ((co(S.draft.companyId).locations || []).length ? field('Dispatch from', '<select class="in" id="mk_disp"><option value="">Main address · ' + h(co(S.draft.companyId).city) + '</option>' + co(S.draft.companyId).locations.map(function (l) { return '<option value="' + h(l.id) + '"' + (S.draft.dispatchFrom === l.id ? ' selected' : '') + '>' + h(l.name) + ' · ' + h(l.city) + ' ' + h(l.pin) + '</option>'; }).join('') + '</select>') : '') +
@@ -2129,6 +2138,7 @@ if (typeof module !== 'undefined') module.exports = Core;
             if ($('#s_stcd', el)) { S.draft.ship.city = $('#s_city', el).value; S.draft.ship.pin = $('#s_pin', el).value.trim(); S.draft.ship.stcd = $('#s_stcd', el).value; }
             closeSheet(); var dd = S.draft, kind = 'ewb';
             api.generate(dd, C.buildEwb(dd, co(dd.companyId)), kind).then(function (r) {
+              if (r.distanceKm) tr.portalKm = Number(r.distanceKm);
               Object.assign(inv, { transport: tr, ship: dd.ship, dispatchFrom: dd.dispatchFrom, ewbNo: r.ewbNo, ewbValidTill: r.ewbValidTill || '', ewbAt: new Date().toISOString() }); logIt(inv, 'E-way bill ' + r.ewbNo + ' made');
               S.draft = null; api.saveInvoice(inv); save(); render(); toast('E-way bill made');
             }).catch(function (e) { S.draft = null; sheet('The GST portal said no', '<div class="bad">' + h(e.message) + '</div>'); });
@@ -2441,6 +2451,49 @@ if (typeof module !== 'undefined') module.exports = Core;
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'placesGo') { if (typeof readEdit === 'function') try { readEdit(); } catch (x) {} save(); settingsTab = 'companies'; viewArg = { co: S.draft && S.draft.companyId }; go('settings'); toast('Add the place under "Other places of business", Save, then come back to the draft'); }
   });
+  document.addEventListener('input', function (e) {   // picking a transporter used before fills the name
+    if (!e.target || e.target.id !== 't_tid') return;
+    var id = e.target.value.trim().toUpperCase(), root = e.target.closest('.sheet') || document, nm = root.querySelector('#t_tname');
+    if (id.length !== 15 || !nm || nm.value) return;
+    var hit = S.invoices.map(function (i) { return i.transport || {}; }).filter(function (x) { return x.transId === id && x.transName; }).pop();
+    if (hit) nm.value = hit.transName;
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest && e.target.closest('#tFetch, #distEst'); if (!t) return;
+    var root = t.closest('.sheet') || document;
+    if (t.id === 'distEst') { estimateKm(root); return; }
+    var idIn = root.querySelector('#t_tid'), nm = root.querySelector('#t_tname'), msg = root.querySelector('#tMsg');
+    var id = idIn.value.trim().toUpperCase(); idIn.value = id;
+    var hit = S.invoices.map(function (i) { return i.transport || {}; }).filter(function (x) { return x.transId === id && x.transName; }).pop();
+    if (id.length !== 15) { msg.textContent = 'Transporter ID has 15 characters'; return; }
+    if (/^88/.test(id)) { if (hit) { nm.value = hit.transName; msg.textContent = 'Filled from an earlier bill'; } else msg.textContent = 'TRANSIN (88…) is an enrolled transporter without GSTIN — type the name once, Billing remembers it'; return; }
+    if (!C.validGstin(id)) { msg.textContent = 'This GSTIN does not look right'; return; }
+    if (!api.live()) { if (hit) nm.value = hit.transName; msg.textContent = 'Look-up works once the server is connected'; return; }
+    msg.textContent = 'Looking up…';
+    api.gstin(id).then(function (r) {
+      nm.value = r.trade || r.name || nm.value;
+      msg.innerHTML = '<span class="ok">✓ ' + h(r.name || '') + (r.city ? ' · ' + h(r.city) : '') + (r.status ? ' · ' + h(String(r.status).split(' · ')[0]) : '') + '</span>';
+    }).catch(function (er) { if (hit) nm.value = hit.transName; msg.textContent = er.message; });
+  });
+  /* Road distance estimate between the two PINs (OpenStreetMap). With 0 the portal works it out itself. */
+  function estimateKm(root) {
+    try { if (S.draft && view === 'edit') readEdit(); } catch (x) {}
+    var d = S.draft || S.invoices.find(function (i) { return i.id === viewArg; }); if (!d) return;
+    var c = co(d.companyId), from = (C.dispLoc(d, c) || c).pin, to = d.ship && !d.ship.same ? d.ship.pin : d.buyer && d.buyer.pin;
+    var msg = root.querySelector('#distMsg'), inp = root.querySelector('#t_dist');
+    if (!/^\d{6}$/.test(String(from)) || !/^\d{6}$/.test(String(to || ''))) { msg.textContent = 'Need both PIN codes (ours and the buyer / ship-to)'; return; }
+    if (String(from) === String(to)) { msg.textContent = 'Same PIN — type the actual distance (at least 1 km)'; return; }
+    msg.textContent = 'Estimating ' + from + ' → ' + to + '…';
+    var geo = function (pin) { return fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&postalcode=' + pin).then(function (r) { return r.json(); }).then(function (a) { if (!a[0]) throw new Error('PIN ' + pin + ' not on the map'); return a[0]; }); };
+    geo(from).then(function (a) { return new Promise(function (ok) { setTimeout(ok, 1100); }).then(function () { return geo(to); }).then(function (b) { return [a, b]; }); })
+      .then(function (ab) { return fetch('https://router.project-osrm.org/route/v1/driving/' + ab[0].lon + ',' + ab[0].lat + ';' + ab[1].lon + ',' + ab[1].lat + '?overview=false').then(function (r) { return r.json(); }); })
+      .then(function (r) {
+        if (!r.routes || !r.routes[0]) throw new Error('no road route');
+        var km = Math.round(r.routes[0].distance / 1000), safe = Math.max(1, Math.floor(km * 0.95));
+        msg.innerHTML = '≈ <b>' + km + ' km</b> by road (estimate). <button class="lnk" type="button" id="distUse">Use ' + safe + ' km</button> — or leave 0 and the portal calculates it. The portal refuses more than 10% above its own PIN-to-PIN figure.';
+        var u = root.querySelector('#distUse'); if (u) u.onclick = function () { inp.value = safe; };
+      }).catch(function (er) { msg.textContent = 'Could not estimate (' + er.message + '). Leave 0 — the portal calculates it.'; });
+  }
   /* typing a 6-digit PIN fills the State next to it */
   document.addEventListener('input', function (e) {
     var map = { s_pin: 's_stcd', pa_pin: 'pa_stcd' }, t = e.target, sel = t && map[t.id] && document.getElementById(map[t.id]);
