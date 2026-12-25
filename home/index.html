@@ -132,7 +132,8 @@ const IC = {
   gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.5 4 5.5 4 9s-1.2 6.5-4 9c-2.8-2.5-4-5.5-4-9s1.2-6.5 4-9z"/>'
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.link}</svg>`;
 const COLORS = ['#0369A1', '#15803D', '#A16207', '#BE123C', '#475569', '#6D28D9', '#C2410C', '#0F766E'];
@@ -141,7 +142,8 @@ const BUILTIN = [
   { id: 'stock', name: 'Stock', desc: 'Every showroom, live', url: '../stock/', color: '#0F766E', icon: 'box', parts: ['stock'] },
   { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '../leadhub/', color: '#C2410C', icon: 'funnel', adminOnly: true },
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] },
-  { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] }
+  { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] },
+  { id: 'website', name: 'Website', desc: 'Product websites and SEO', url: '../website/', color: '#12408F', icon: 'globe', adminOnly: true }
 ];
 function defaultHome() {
   return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [

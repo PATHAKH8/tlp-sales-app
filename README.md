@@ -32,3 +32,10 @@
 The script removes any catalog column whose header contains: cost, purchase, standard_price, buy price,
 buying, dealer price, landed. Change `COST_HEADER` at the top of `Code.gs` if your headers differ.
 Admins and users with `can_view_cost` receive those columns.
+
+## Website app (`website/`)
+Admin-only tile on the app home. It makes a product website for one machine type from the shared catalogue,
+scores every page for Google, and publishes it as a static site to its own GitHub repository (or as a ZIP).
+- `website/index.html` – the builder. `website/gen.js` – makes the pages, SEO tags, sitemap and enquiry cart. `website/publish.js` – photos, ZIP and GitHub publishing.
+- The GitHub key is typed by the admin on the Publish tab and stays in that browser only. It is never stored in this repo.
+- Prices and buying rates are filtered out of every published page.

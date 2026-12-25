@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TL Pathak Group — Website</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../stock/icon-180.png">
+<link rel="apple-touch-icon" href="../stock/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1B8ACE;--blue-d:#136FA8;--blue-dd:#0E5683;--red:#D21502;--ink:#1F2937;--mute:#5B6472;--line:#D8DFE9;--line2:#C5CEDB;--bg:#EEF2F7;--band:#E3E9F1;--green:#16794A;--amber:#8A5A0B}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+#app{flex:1;display:flex;flex-direction:column}
+a{color:var(--blue-d)}a:hover{color:var(--blue-dd)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1{font-size:24px;font-weight:700}h2{font-size:17px;font-weight:700}h3{font-size:15px;font-weight:700}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top .logo img{height:46px;width:auto;display:block}
+.top .ttl{font-size:19px;font-weight:700;margin-right:auto}
+.top .ttl small{display:block;font-size:12.5px;font-weight:500;color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-weight:600;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--blue-d);color:var(--ink)}
+.btn.pri{background:var(--blue-d);border-color:var(--blue-d);color:#fff}.btn.pri:hover{background:var(--blue-dd);color:#fff}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}.btn.red:hover{background:#A81002;color:#fff}
+.btn.sm{min-height:40px;padding:0 12px;font-size:13.5px}.btn.xs{min-height:34px;min-width:34px;padding:0 8px;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:default}
+.tabs{background:#fff;border-bottom:1px solid var(--line);padding:0 24px;display:flex;flex-wrap:wrap;gap:2px}
+.tabs a{padding:13px 14px;font-weight:600;font-size:14.5px;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink)}.tabs a.on{color:var(--blue-dd);border-bottom-color:var(--blue-d)}
+.tabs a.pub{margin-left:auto;color:var(--red)}
+main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:28px 24px 40px;display:flex;flex-direction:column;gap:20px}
+.sub{color:var(--mute)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.panel.tight{padding:14px}
+.step{display:flex;align-items:center;gap:10px}.step i{width:28px;height:28px;border-radius:50%;background:var(--blue-d);color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 16px}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;min-width:0}
+.fld small,.hint{font-weight:400;font-size:13px;color:var(--mute)}
+.in{min-height:44px;padding:9px 12px;border:1px solid var(--line2);border-radius:8px;background:#fff;min-width:0;width:100%}
+textarea.in{resize:vertical;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:42px;padding:0 14px;border-radius:8px;border:2px solid var(--line2);background:#fff;font-weight:500;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip.on{background:var(--blue-d);border-color:var(--blue-d);color:#fff;font-weight:600}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue-d);flex:none;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.site{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.site b{font-size:17px}.site .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.designs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.design{text-align:left;padding:12px;border-radius:10px;border:3px solid var(--line);background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.design.on{border-color:var(--red)}.design b{font-size:15px}.design span{font-size:13px;color:var(--mute)}
+.design i{height:92px;border-radius:6px;display:block;background:#0B2C4D linear-gradient(#fff,#fff) 14px 18px/52% 9px no-repeat,linear-gradient(#C8170A,#C8170A) 14px 62px/30% 16px no-repeat,#0B2C4D;background-repeat:no-repeat}
+.design i.showroom{background:linear-gradient(90deg,#C9D4E3 0 48%,#F1F5FB 48%)}.design i.finder{background:linear-gradient(#fff 0 22%,#E3EEF9 22% 30%,#C9D4E3 30%)}
+.err{padding:10px 12px;border-radius:8px;background:#FDECEA;color:#8C1407;font-size:14px}
+.note{padding:10px 12px;border-radius:8px;background:#EAF4FB;color:#0E4B73;font-size:14px}
+.warn{padding:10px 12px;border-radius:8px;background:#FFF4E0;color:#5C3B05;font-size:14px}
+.okb{padding:10px 12px;border-radius:8px;background:#E6F5EC;color:#0F5132;font-size:14px}
+.list{border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;background:#fff}
+.list label{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--band);font-size:14px;cursor:pointer}.list label:last-child{border-bottom:0}.list small{color:var(--mute)}
+/* editor: three columns */
+.ed{flex:1;display:flex;flex-wrap:wrap;align-items:stretch}
+.ed .left{flex:1 1 230px;max-width:280px;background:#fff;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:6px}
+.ed .mid{flex:999 1 420px;min-width:0;padding:18px;display:flex;flex-direction:column;gap:14px}
+.ed .right{flex:1 1 300px;max-width:350px;background:#fff;border-left:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+.lbl{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:2px 4px 4px}
+.it{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 6px 0 10px;min-height:44px;background:#fff}
+.it.on{border:2px solid var(--blue-d);background:#EAF4FB}
+.it button.nm{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 0;font-size:14.5px;font-weight:500;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:42px}
+.it.on button.nm{font-weight:700;color:var(--blue-dd)}.it.off button.nm{color:var(--mute);text-decoration:line-through}
+.it .mv{background:none;border:0;cursor:pointer;min-width:30px;min-height:38px;color:var(--mute);font-size:13px}.it .mv:hover{color:var(--ink)}
+.sc{font-size:12px;font-weight:700;padding:2px 7px;border-radius:10px;flex:none}.sc.g{background:#E6F5EC;color:#0F5132}.sc.a{background:#FFF4E0;color:#5C3B05}.sc.r{background:#FDECEA;color:#8C1407}
+.scroll{overflow:auto;max-height:62vh;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.pvbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pv{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;height:520px;position:relative}
+.pv iframe{border:0;display:block;width:1200px;height:100%;transform-origin:0 0;background:#fff}
+.pv.phone{display:flex;justify-content:center;background:#DDE3EC}.pv.phone iframe{width:390px}
+.ring{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.ring span{width:60px;height:60px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px}
+.goog{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.goog small{font-size:12px;color:var(--mute)}.goog b{font-size:16px;font-weight:500;color:#1A0DAB;line-height:1.3}.goog i{font-style:normal;font-size:12.5px;color:#16794A}.goog span{font-size:13px;color:#4D5156}
+.cks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:1.4}
+.cks li{display:flex;gap:8px}.cks b{flex:none;width:58px;font-weight:700}.cks .ok b{color:var(--green)}.cks .improve b{color:var(--amber)}.cks .fix b{color:#B01C26}
+.rowl{display:flex;gap:8px;align-items:flex-start}.rowl .in{flex:1}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px}.thumb{width:110px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}.thumb img{width:110px;height:82px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#F6F8FB}
+.x{overflow-x:auto}
+table.t{width:100%;min-width:640px;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:clip;font-size:14px}
+table.t th,table.t td{padding:10px 12px;border-bottom:1px solid var(--band);text-align:left;vertical-align:top}table.t thead th{background:var(--band);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+table.t tbody tr:last-child th,table.t tbody tr:last-child td{border-bottom:0}
+.auto{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:14px}.auto li{display:flex;gap:10px}.auto b{color:var(--green);flex:none;width:24px}
+.log{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#0F172A;color:#E2E8F0;border-radius:8px;padding:12px 14px;max-height:200px;overflow:auto;white-space:pre-wrap}
+ol.how{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1F2937;color:#fff;padding:11px 18px;border-radius:10px;font-size:14.5px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+#toast.on{opacity:1}
+.spin{margin:16vh auto;color:var(--mute);text-align:center}
+.auth{max-width:440px;width:100%;margin:8vh auto 0;padding:28px;background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:14px}
+.auth img{height:86px;width:auto;align-self:center}
+@media(max-width:760px){.top,.tabs{padding-left:14px;padding-right:14px}main{padding:20px 14px 32px}.ed .left,.ed .right{max-width:none;border:0;border-bottom:1px solid var(--line)}.scroll{max-height:220px}.tabs a.pub{margin-left:0}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"><p class="spin">Loading…</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="gen.js?v=1"></script>
+<script src="publish.js?v=1"></script>
+<script>
+'use strict';
+/* TL Pathak Group — Website. Makes a product website for one machine type from the sales
+   app's catalogue, scores each page for Google, and publishes it as a fast static site.
+   Admin only. Websites being worked on are kept in this browser; a published website also
+   carries its own saved copy, so it can be opened again on any computer. */
+const G = TLPGen, P = TLPPub;
+const TOKEN_KEY = 'tlp_session_token', SITES_KEY = 'tlp_web_sites';
+const esc = G.esc;
+const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); return true; } catch (e) { return false; } } };
+const $ = s => document.querySelector(s);
+const S = { api: '', stockApi: '', me: null, view: 'load', err: '', sites: [], cur: null, tab: 'home', sec: 'banner', prodKey: '', cityId: '', phone: false, q: '',
+  cat: null, catErr: '', catBusy: false, wiz: null, imgUrls: {}, gh: { login: '', busy: false, log: [], result: null, err: '', needRepo: false }, busy: '', askDel: '', open: { owner: '', repo: '' } };
+
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
+
+/* ---------- servers: the same sign-in as the app home ---------- */
+async function cfg(path) { try { const r = await fetch(path + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) return String((await r.json()).apiUrl || '').trim(); } catch (e) {} return ''; }
+async function api(body) {
+  try {
+    const r = await fetch(S.api, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, body, { token: ls.get(TOKEN_KEY) })) });
+    const out = await r.json(); return { data: out.data === undefined ? null : out.data, error: out.error || null };
+  } catch (e) { return { data: null, error: { message: 'Could not reach the server. Check the internet connection.' } }; }
+}
+const isAdmin = u => !!u && String(u.role || '').toLowerCase() === 'admin' && u.approved === true;
+async function loadCatalogue(force) {
+  if (S.catBusy || (S.cat && !force)) return;
+  S.catBusy = true; S.catErr = ''; paint();
+  try {
+    if (!S.stockApi) S.stockApi = await cfg('../stock/config.json');
+    if (!S.stockApi) throw new Error('The stock server address was not found.');
+    const session = ls.get('tlp_sess') || ls.get(TOKEN_KEY);
+    const r = await fetch(S.stockApi + '?' + new URLSearchParams({ action: 'catalogue', session }), { redirect: 'follow' });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'The product list did not open');
+    S.cat = ((j.data && j.data.catalog) || []).filter(c => c && c.key && c.name);
+    if (!S.cat.length) S.catErr = 'The product list is empty. Open the Sales app once so it sends the list, then press Try again.';
+  } catch (e) { S.catErr = String(e.message || e); }
+  S.catBusy = false; paint();
+}
+
+/* ---------- websites kept in this browser ---------- */
+function readSites() { try { const l = JSON.parse(ls.get(SITES_KEY) || '[]'); S.sites = Array.isArray(l) ? l.filter(s => s && s.id && s.type && Array.isArray(s.products)) : []; } catch (e) { S.sites = []; } }
+let saveT = 0;
+function save(now) {
+  clearTimeout(saveT);
+  const go = () => { const ok = ls.set(SITES_KEY, JSON.stringify(S.sites, (k, v) => k.charAt(0) === '_' ? undefined : v)); if (!ok) toast('This browser is full. The last change was not saved.'); };
+  if (now) go(); else saveT = setTimeout(go, 500);
+}
+function touch() { if (S.cur) S.cur.updatedAt = new Date().toISOString(); save(); sideSoon(); }
+async function loadImgs(site) {
+  const all = [site.home.hero].concat(...site.products.map(p => p.images)).filter(im => im && im.file && !S.imgUrls[im.id]);
+  for (const im of all) { const b = await P.imgGet(im.id); if (b) S.imgUrls[im.id] = URL.createObjectURL(b); }
+}
+const resolveImg = img => S.imgUrls[img.id] || (img.file ? (S.cur && S.cur.publishedAt ? G.baseUrl(S.cur) + '/' + img.file : '') : '') || '';
+const pvOpts = () => ({ resolve: resolveImg, logoUrl: new URL('../home/logo.png', location.href).href });
+
+/* ---------- start ---------- */
+async function boot() {
+  readSites();
+  S.api = await cfg('../config.json');
+  if (!S.api) { S.view = 'fail'; S.err = 'Could not find the server address (config.json). Check the internet connection and reload.'; return render(); }
+  if (!ls.get(TOKEN_KEY)) { S.view = 'login'; return render(); }
+  const r = await api({ action: 'batch', calls: [{ action: 'me' }, { action: 'db', table: 'profiles', op: 'select' }] });
+  const list = Array.isArray(r.data) ? r.data : [];
+  if (r.error || !list[0] || list[0].error || !list[0].data || !list[0].data.user) {
+    if (r.error && !/sign in/i.test(r.error.message || '')) { S.view = 'fail'; S.err = r.error.message; return render(); }
+    S.view = 'login'; return render();
+  }
+  const users = Array.isArray(list[1] && list[1].data) ? list[1].data : [];
+  S.me = users.find(u => String(u.id) === String(list[0].data.user.id)) || null;
+  if (!isAdmin(S.me)) { S.view = 'noadmin'; return render(); }
+  const t = P.token.get(); if (t) P.whoAmI(t).then(l => { S.gh.login = l; paint(); }).catch(() => {});
+  await route();
+}
+async function route() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  S.askDel = '';
+  if (h[0] === 'new') { S.view = 'new'; if (!S.wiz) S.wiz = { category: '', subs: {}, contains: '', picked: null, plural: '', singular: '', short: '', design: 'blueprint', domain: '', whatsapp: '+91 9681929247', touched: false }; loadCatalogue(); }
+  else if (h[0] === 's' && h[1]) {
+    const s = S.sites.find(x => x.id === h[1]);
+    if (!s) { location.hash = '#/'; return; }
+    if (S.cur !== s) { S.cur = s; S.gh.result = null; S.gh.err = ''; S.gh.log = []; await loadImgs(s); }
+    S.view = 'site'; S.tab = ['home', 'machines', 'cities', 'seo', 'settings', 'publish'].indexOf(h[2]) >= 0 ? h[2] : 'home';
+    G.uniqueSlugs(s);
+    if (S.tab === 'machines') { if (!s.products.find(p => p.key === S.prodKey)) S.prodKey = (s.products[0] || {}).key || ''; }
+    if (S.tab === 'cities') { if (!s.cities.find(c => c.id === S.cityId)) S.cityId = ((s.cities.find(c => c.on) || s.cities[0]) || {}).id || ''; }
+  } else { S.view = 'list'; S.cur = null; }
+  render();
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- small pieces ---------- */
+const fld = (label, path, val, o) => { o = o || {}; return `<label class="fld"><span>${esc(label)}${o.note ? ` <small>${esc(o.note)}</small>` : ''}</span>${o.rows ? `<textarea class="in" rows="${o.rows}" data-f="${esc(path)}" placeholder="${esc(o.ph || '')}">${esc(val)}</textarea>` : `<input class="in" data-f="${esc(path)}" value="${esc(val)}" placeholder="${esc(o.ph || '')}"${o.type ? ` type="${o.type}"` : ''}>`}</label>`; };
+const scoreCls = n => n >= 80 ? 'g' : n >= 55 ? 'a' : 'r';
+const curProd = () => S.cur && S.cur.products.find(p => p.key === S.prodKey) || null;
+const curCity = () => S.cur && S.cur.cities.find(c => c.id === S.cityId) || null;
+const curPageId = () => S.tab === 'machines' ? (curProd() ? 'p:' + curProd().key : '') : S.tab === 'cities' ? (curCity() ? 'c:' + curCity().id : '') : 'home';
+function target(path) { const k = path.split('.'); let o = S.cur; if (k[0] === 'P') { o = curProd(); k.shift(); } else if (k[0] === 'C') { o = curCity(); k.shift(); } else if (k[0] === 'W') { o = S.wiz; k.shift(); } return { o, k }; }
+function setPath(path, v) { const t = target(path); let o = t.o; if (!o) return; for (let i = 0; i < t.k.length - 1; i++) { if (o[t.k[i]] === undefined || o[t.k[i]] === null) o[t.k[i]] = {}; o = o[t.k[i]]; } o[t.k[t.k.length - 1]] = v; }
+function getPath(path) { const t = target(path); let o = t.o; for (const k of t.k) { if (o === undefined || o === null) return undefined; o = o[k]; } return o; }
+function niceType(label) {
+  let b = String(label || '').trim().replace(/\s+/g, ' ').split(' ').map(w => /^[A-Z0-9]{2,}$/.test(w) ? w : w.toLowerCase()).join(' ');
+  b = b.replace(/\s*machines?$/i, '').replace(/([^s])s$/i, '$1');
+  return { plural: b + ' machines', singular: b + ' machine', short: b.split(' ').map(G.cap).join(' ') + 's' };
+}
+
+/* ---------- screens ---------- */
+function header(title, sub, right) {
+  return `<header class="top"><a class="logo" href="../home/" aria-label="App home"><img src="../home/logo.png" alt="TL Pathak Group"></a><div class="ttl">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>${right || ''}<a class="btn sm" href="../home/">Home</a></header>`;
+}
+function simple(msg, extra) { return `${header('Website')}<div class="auth"><img src="../home/logo.png" alt=""><p>${esc(msg)}</p>${extra || ''}</div>`; }
+
+function listView() {
+  const cards = S.sites.map(s => {
+    const n = G.liveProducts(s).length;
+    return `<div class="site"><b>${esc(s.name)}</b><span class="sub">${n} machine page${n === 1 ? '' : 's'} · ${G.liveCities(s).length} city page${G.liveCities(s).length === 1 ? '' : 's'}</span>
+      <span class="sub">${s.publishedAt ? 'Published ' + esc(new Date(s.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })) + ' · <a href="' + esc(G.baseUrl(s)) + '/" target="_blank" rel="noopener">open website</a>' : 'Not published yet'}</span>
+      <div class="acts"><a class="btn pri sm" href="#/s/${esc(s.id)}/home">Open</a><button class="btn sm" data-act="${S.askDel === s.id ? 'del-site-yes' : 'del-site'}:${esc(s.id)}">${S.askDel === s.id ? 'Press again to delete' : 'Delete'}</button></div></div>`;
+  }).join('');
+  return `${header('Website', 'Product websites and SEO')}<main>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><h1>My websites</h1><p class="sub">One website for one machine type. Each has its own address.</p></div><a class="btn red" href="#/new">+ New product website</a></div>
+    ${cards ? `<div class="cards">${cards}</div>` : `<div class="panel"><p>No website yet. Press <b>New product website</b> to make the first one.</p></div>`}
+    <details class="panel"><summary style="cursor:pointer;font-weight:600">Open a website that was published from another computer</summary>
+      <div class="grid"><label class="fld"><span>GitHub name</span><input class="in" id="op-owner" value="${esc(S.open.owner || S.gh.login)}" placeholder="PATHAKH8"></label><label class="fld"><span>Website storage name</span><input class="in" id="op-repo" value="${esc(S.open.repo)}" placeholder="cnc-router-machines-site"></label></div>
+      <div><button class="btn" data-act="open-pub"${S.busy === 'open' ? ' disabled' : ''}>${S.busy === 'open' ? 'Opening…' : 'Open it here'}</button></div></details>
+  </main>`;
+}
+
+function wizMatches() {
+  const w = S.wiz; if (!S.cat || !w.category) return [];
+  const subs = Object.keys(w.subs).filter(k => w.subs[k]), q = w.contains.toLowerCase().trim();
+  return S.cat.filter(c => c.category === w.category && (!subs.length || subs.indexOf(c.subcategory || '') >= 0) && (!q || c.name.toLowerCase().indexOf(q) >= 0));
+}
+function newView() {
+  const w = S.wiz; let s1 = '';
+  if (S.catBusy && !S.cat) s1 = '<p class="sub">Opening the sales app product list…</p>';
+  else if (S.catErr) s1 = `<p class="err">${esc(S.catErr)}</p><div><button class="btn" data-act="cat-retry">Try again</button></div><p class="hint">If you sign in to the Stock app once on this computer, the product list opens here too.</p>`;
+  else if (S.cat) {
+    const cats = {}; S.cat.forEach(c => { cats[c.category || 'Other'] = (cats[c.category || 'Other'] || 0) + 1; });
+    const names = Object.keys(cats).sort((a, b) => a.localeCompare(b));
+    const subs = {}; S.cat.filter(c => c.category === w.category).forEach(c => { const k = c.subcategory || ''; subs[k] = (subs[k] || 0) + 1; });
+    const m = wizMatches(), picked = w.picked || {};
+    s1 = `<label class="fld" style="max-width:460px"><span>Machine type (category in the sales app)</span><select class="in" data-w="category"><option value="">Choose…</option>${names.map(n => `<option value="${esc(n)}"${n === w.category ? ' selected' : ''}>${esc(n)} (${cats[n]})</option>`).join('')}</select></label>
+      ${w.category && Object.keys(subs).filter(Boolean).length > 1 ? `<div><p class="hint" style="margin-bottom:6px">Only some kinds? Tick them. Leave all unticked to take everything.</p><div class="chips">${Object.keys(subs).filter(Boolean).sort().map(k => `<button type="button" class="chip${w.subs[k] ? ' on' : ''}" data-act="wiz-sub:${esc(k)}">${esc(k)} (${subs[k]})</button>`).join('')}</div></div>` : ''}
+      ${w.category ? `<label class="fld" style="max-width:460px"><span>Only machines whose name has this word <small>(optional)</small></span><input class="in" data-w="contains" value="${esc(w.contains)}" placeholder="router"></label>
+      <p class="note" id="wiz-count">${m.length} machine${m.length === 1 ? '' : 's'} found. Each one becomes its own page. Untick any you do not want.</p>
+      <div class="list" id="wiz-list">${m.slice(0, 200).map(c => `<label><input type="checkbox" data-pick="${esc(c.key)}"${picked[c.key] === false ? '' : ' checked'}><span>${esc(c.name)} ${c.subcategory ? `<small>· ${esc(c.subcategory)}</small>` : ''}</span></label>`).join('')}</div>
+      <div class="grid"><label class="fld"><span>Customers search for <small>(many)</small></span><input class="in" data-w="plural" value="${esc(w.plural)}"></label><label class="fld"><span>One machine is called</span><input class="in" data-w="singular" value="${esc(w.singular)}"></label><label class="fld"><span>Short name beside the logo</span><input class="in" data-w="short" value="${esc(w.short)}"></label></div>` : ''}`;
+  }
+  const ready = S.cat && w.category && wizMatches().some(c => (w.picked || {})[c.key] !== false) && w.plural.trim() && w.singular.trim();
+  return `${header('Website', 'New product website')}<main>
+    <div><h1>New product website</h1><p class="sub">Three choices. The builder then makes the whole site from your sales app product list.</p></div>
+    <section class="panel"><div class="step"><i>1</i><h2>Which machine type is this website for?</h2></div>${s1}</section>
+    <section class="panel"><div class="step"><i>2</i><h2>Pick a design</h2></div><div class="designs">${G.DESIGNS.map(d => `<button type="button" class="design${w.design === d.id ? ' on' : ''}" data-act="wiz-design:${d.id}" aria-pressed="${w.design === d.id}"><i class="${d.id}" aria-hidden="true"></i><b>${esc(d.name)}</b><span>${esc(d.note)}</span></button>`).join('')}</div><p class="hint">You can change the design later.</p></section>
+    <section class="panel"><div class="step"><i>3</i><h2>Address and WhatsApp</h2></div><div class="grid">
+      <label class="fld"><span>Your own website address <small>(optional, can be added later)</small></span><input class="in" data-w="domain" value="${esc(w.domain)}" placeholder="cncrouterindia.in"></label>
+      <label class="fld"><span>WhatsApp for enquiries</span><input class="in" data-w="whatsapp" value="${esc(w.whatsapp)}" inputmode="tel"></label></div>
+      <p class="hint">Without your own address the site still goes live on a free GitHub address. Your own address can be connected any time.</p></section>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button class="btn red" data-act="wiz-make"${ready ? '' : ' disabled'}>Make my website</button><a class="btn" href="#/">Cancel</a><span class="sub">Nothing goes live until you press Publish.</span></div>
+  </main>`;
+}
+
+function tabs() {
+  const s = S.cur, t = (id, name, cls) => `<a href="#/s/${esc(s.id)}/${id}" class="${S.tab === id ? 'on' : ''}${cls ? ' ' + cls : ''}">${name}</a>`;
+  return `${header(s.name, s.publishedAt ? G.baseUrl(s).replace(/^https:\/\//, '') : 'Not published yet', `<a class="btn sm" href="#/">My websites</a>`)}
+    <nav class="tabs" aria-label="Website parts">${t('home', 'Home page')}${t('machines', 'Machines (' + G.liveProducts(s).length + ')')}${t('cities', 'City pages')}${t('seo', 'SEO centre')}${t('settings', 'Settings')}${t('publish', 'Publish', 'pub')}</nav>`;
+}
+function seoPanel(prefix, slug) {
+  const p = prefix ? prefix + '.' : 'home.', v = k => getPath(p + k) || '';
+  return `<aside class="right" aria-label="SEO for this page"><div id="seo-live"></div>
+    ${fld('Google title', p + 'seoTitle', v('seoTitle'), { rows: 2, note: '(leave empty to use the ready one)' })}
+    ${fld('Google description', p + 'seoDesc', v('seoDesc'), { rows: 4, note: '(leave empty to use the ready one)' })}
+    ${slug ? fld('Page address ending', p + 'slug', v('slug'), { ph: getPath(p + '_slug') || '', note: '(small letters and dashes)' }) : ''}
+    <div><h3 style="margin-bottom:8px">Checks</h3><ul class="cks" id="seo-checks"></ul></div></aside>`;
+}
+function previewBox() {
+  return `<div class="pvbar"><h2>Preview</h2><div class="chips"><button type="button" class="chip${S.phone ? '' : ' on'}" data-act="pv:pc">Computer</button><button type="button" class="chip${S.phone ? ' on' : ''}" data-act="pv:phone">Phone</button></div></div>
+    <div class="pv${S.phone ? ' phone' : ''}" id="pv"><iframe id="pvf" title="Preview of the page" sandbox="allow-same-origin"></iframe></div>`;
+}
+function rows(path, arr, kind) {
+  /* kind: 'one' = single line each; 'pair' = two inputs (index 0 and 1); 'qa' = question and answer; 'use' = title and text */
+  return (arr || []).map((x, i) => `<div class="rowl">${kind === 'one' ? `<input class="in" data-f="${path}.${i}" value="${esc(x)}">`
+    : kind === 'pair' ? `<input class="in" data-f="${path}.${i}.0" value="${esc(x[0])}" aria-label="Name"><input class="in" data-f="${path}.${i}.1" value="${esc(x[1])}" aria-label="Value">`
+    : kind === 'qa' ? `<div style="flex:1;display:grid;gap:6px"><input class="in" data-f="${path}.${i}.q" value="${esc(x.q)}" placeholder="Question" aria-label="Question"><textarea class="in" rows="2" data-f="${path}.${i}.a" placeholder="Your answer" aria-label="Answer">${esc(x.a)}</textarea></div>`
+    : `<div style="flex:1;display:grid;gap:6px"><input class="in" data-f="${path}.${i}.title" value="${esc(x.title)}" placeholder="Job, for example: Door carving" aria-label="Job"><input class="in" data-f="${path}.${i}.text" value="${esc(x.text)}" placeholder="One line about it" aria-label="About"></div>`}
+    <button type="button" class="btn xs" data-act="row-del:${path}:${i}" aria-label="Remove">✕</button></div>`).join('') +
+    `<div><button type="button" class="btn sm" data-act="row-add:${path}:${kind}">+ Add</button></div>`;
+}
+function photoBox(imgs, where, many) {
+  const list = (imgs || []).filter(Boolean);
+  return `<div class="thumbs">${list.map((im, i) => `<div class="thumb"><img src="${esc(S.imgUrls[im.id] || im.src || resolveImg(im))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>${im.file ? 'Stored on site' : 'Catalogue link'}</span><button type="button" class="btn xs" data-act="img-del:${where}:${i}">Remove</button></div>`).join('')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="btn sm" style="cursor:pointer">Upload photo${many ? 's' : ''}<input type="file" accept="image/*"${many ? ' multiple' : ''} data-up="${where}" hidden></label>
+    ${list.some(im => !im.file && im.src) ? `<button type="button" class="btn sm" data-act="img-store:${where}"${S.busy === 'store' ? ' disabled' : ''}>${S.busy === 'store' ? 'Storing…' : 'Store photos on the site'}</button>` : ''}</div>`;
+}
+
+function homeTab() {
+  const s = S.cur, h = s.home, names = {}; G.SECTIONS.forEach(x => { names[x[0]] = x[1]; });
+  const left = h.sections.map((x, i) => `<div class="it${S.sec === x.id ? ' on' : ''}${x.on === false ? ' off' : ''}"><input type="checkbox" data-secon="${i}"${x.on === false ? '' : ' checked'} aria-label="Show ${esc(names[x.id])}">
+    <button type="button" class="nm" data-act="sec:${x.id}">${esc(names[x.id] || x.id)}</button><button type="button" class="mv" data-act="sec-up:${i}" aria-label="Move up"${i ? '' : ' disabled'}>▲</button><button type="button" class="mv" data-act="sec-down:${i}" aria-label="Move down"${i < h.sections.length - 1 ? '' : ' disabled'}>▼</button></div>`).join('');
+  const form = {
+    banner: () => fld('Banner heading', 'home.heading', h.heading) + fld('Line under the heading', 'home.sub', h.sub, { rows: 2, ph: 'One or two lines in your own words: what these machines do best and who they suit.' }) +
+      `<div class="fld"><span>Banner photo <small>(if empty, the first machine's photo is used)</small></span>${photoBox(h.hero ? [h.hero] : [], 'hero', false)}</div>`,
+    trust: () => `<p class="hint">Four short facts under the banner. Big words first, small words second.</p>` + rows('home.trust', h.trust, 'pair'),
+    range: () => `<p class="note">This part shows every machine ticked in the <a href="#/s/${esc(s.id)}/machines">Machines</a> tab, with an "Add to enquiry" button. No prices are shown.</p>`,
+    why: () => fld('Why buy from TL Pathak Group', 'home.whyText', h.whyText, { rows: 4, ph: 'Write 3 or 4 lines in your own words. This text should be different on every website you make.' }) + `<div class="fld"><span>Points</span>${rows('home.whyPoints', h.whyPoints, 'one')}</div>`,
+    uses: () => `<p class="hint">Jobs this machine does. Buyers search by job, so this helps Google too. The part stays hidden until you add one.</p>` + rows('home.uses', h.uses, 'use'),
+    cities: () => `<p class="note">This part lists the city pages you switch on in the <a href="#/s/${esc(s.id)}/cities">City pages</a> tab. It stays hidden until one city page is complete.</p>`,
+    videos: () => `<p class="hint">Paste YouTube links. Videos saved against machines in the sales app are added by themselves.</p>` + rows('home.videos', h.videos, 'one'),
+    faq: () => `<p class="hint">Only questions with an answer go on the website. Three or more answered questions raise the SEO score.</p>` + rows('home.faqs', h.faqs, 'qa'),
+    enquiry: () => `<p class="note">A band that sends the customer to the enquiry list. The enquiry goes to WhatsApp ${esc(s.brand.whatsapp)}.</p>`
+  };
+  return `<div class="ed"><aside class="left" aria-label="Sections on this page"><p class="lbl">Sections on this page</p>${left}<p class="hint" style="margin:8px 4px 0">Untick to hide a part. Arrows change the order. Click a name to edit it.</p></aside>
+    <div class="mid">${previewBox()}<section class="panel"><h2>${esc(names[S.sec] || '')}</h2>${(form[S.sec] || form.banner)()}</section></div>${seoPanel('', false)}</div>`;
+}
+
+function machinesTab() {
+  const s = S.cur, p = curProd(), q = S.q.toLowerCase();
+  const left = s.products.filter(x => !q || x.name.toLowerCase().indexOf(q) >= 0).map(x => { const sc = x.on === false ? null : G.audit(s, 'p:' + x.key).score;
+    return `<div class="it${p === x ? ' on' : ''}${x.on === false ? ' off' : ''}"><input type="checkbox" data-prodon="${esc(x.key)}"${x.on === false ? '' : ' checked'} aria-label="Show ${esc(x.name)}"><button type="button" class="nm" data-act="prod:${esc(x.key)}" title="${esc(x.name)}">${esc(x.name)}</button>${sc === null ? '' : `<span class="sc ${scoreCls(sc)}">${sc}</span>`}</div>`; }).join('');
+  const mid = !p ? `<section class="panel"><p>No machine on this website yet. Add machines from the sales app list.</p></section>` :
+    `${previewBox()}<section class="panel"><h2>${esc(p.name)}</h2>
+      <div class="grid">${fld('Machine name', 'P.name', p.name)}${fld('Series or kind', 'P.series', p.series, { ph: 'Indie-Route' })}</div>
+      ${fld('Write-up in your own words', 'P.intro', p.intro, { rows: 5, ph: G.autoIntro(p, s) + '  (This ready line is used until you write your own. Your own 2 or 3 lines rank much better.)' })}
+      <div class="fld"><span>Key points</span>${rows('P.points', p.points, 'one')}</div>
+      <div class="fld"><span>Photos <small>(first photo is the main one)</small></span>${photoBox(p.images, 'prod', true)}</div>
+      <div class="fld"><span>Specifications <small>(from the sales app; prices and buying rates are never shown)</small></span>${rows('P.specs', p.specs, 'pair')}</div>
+      ${fld('YouTube video of this machine', 'P.video', p.video, { ph: 'https://youtu.be/…' })}</section>`;
+  return `<div class="ed"><aside class="left" aria-label="Machines"><p class="lbl">Machines on this website</p><input class="in" id="mq" type="search" placeholder="Search" value="${esc(S.q)}" aria-label="Search machines">
+    <div class="scroll" id="mlist">${left || '<p class="hint">Nothing here.</p>'}</div>
+    <button type="button" class="btn sm" data-act="prod-more">+ Add from sales app list</button><button type="button" class="btn sm" data-act="prod-hand">+ Add a machine by hand</button>
+    <button type="button" class="btn sm" data-act="store-all"${S.busy === 'store' ? ' disabled' : ''}>${S.busy === 'store' ? 'Storing photos…' : 'Store all photos on the site'}</button>
+    ${p ? `<button type="button" class="btn sm" data-act="${S.askDel === 'prod' ? 'prod-del-yes' : 'prod-del'}">${S.askDel === 'prod' ? 'Press again to remove' : 'Remove this machine'}</button>` : ''}
+    <p class="hint" style="margin:4px">Untick a machine to keep it off the website. The number is its SEO score.</p></aside>
+    <div class="mid">${S.addMore ? addMoreBox() : ''}${mid}</div>${p ? seoPanel('P', true) : '<aside class="right"></aside>'}</div>`;
+}
+function addMoreBox() {
+  const s = S.cur, have = {}; s.products.forEach(p => { have[p.key] = 1; });
+  if (!S.cat) return `<section class="panel">${S.catErr ? `<p class="err">${esc(S.catErr)}</p><div><button class="btn" data-act="cat-retry">Try again</button></div>` : '<p class="sub">Opening the sales app product list…</p>'}<div><button class="btn sm" data-act="prod-more-close">Close</button></div></section>`;
+  const q = (S.moreQ || '').toLowerCase().trim();
+  const list = S.cat.filter(c => !have[c.key] && (q ? (c.name + ' ' + c.category + ' ' + c.subcategory).toLowerCase().indexOf(q) >= 0 : c.category === s.type.category)).slice(0, 80);
+  return `<section class="panel"><h2>Add machines from the sales app list</h2><input class="in" id="moreq" type="search" placeholder="Type a name to search all ${S.cat.length} machines" value="${esc(S.moreQ || '')}">
+    <div class="list" id="more-list">${list.map(c => `<label><input type="checkbox" data-more="${esc(c.key)}"><span>${esc(c.name)} <small>· ${esc(c.category)}${c.subcategory ? ' · ' + esc(c.subcategory) : ''}</small></span></label>`).join('') || '<label><span class="sub">No more machines match.</span></label>'}</div>
+    <div style="display:flex;gap:8px"><button class="btn pri sm" data-act="prod-more-add">Add ticked machines</button><button class="btn sm" data-act="prod-more-close">Close</button></div></section>`;
+}
+
+function citiesTab() {
+  const s = S.cur, c = curCity();
+  const left = s.cities.map(x => `<div class="it${c === x ? ' on' : ''}${x.on ? '' : ' off'}"><input type="checkbox" data-cityon="${esc(x.id)}"${x.on ? ' checked' : ''} aria-label="Make a page for ${esc(x.name)}"><button type="button" class="nm" data-act="city:${esc(x.id)}">${esc(x.name)}</button>${x.on ? (G.cityReady(x) ? `<span class="sc g">Ready</span>` : `<span class="sc a">Draft</span>`) : ''}</div>`).join('');
+  const mid = !c ? '' : `${c.on ? previewBox() : ''}<section class="panel"><h2>${esc(G.cap(s.type.singular))} in ${esc(c.name)}</h2>
+      ${c.on ? (G.cityReady(c) ? `<p class="okb">This page is complete and will be published.</p>` : `<p class="warn">Draft. This page is published only after all three questions below are answered (at least one full sentence each). That keeps every city page different, so Google does not treat them as copies.</p>`) : `<p class="note">Tick ${esc(c.name)} on the left to make a page for it.</p>`}
+      ${G.CITY_QUESTIONS.map(q => fld(q[1].replace('{city}', c.name), 'C.' + q[0], c[q[0]], { rows: 3 })).join('')}
+      <div class="grid">${fld('City name', 'C.name', c.name)}${fld('Branch phone in this city', 'C.phone', c.phone, { ph: 'optional' })}</div>
+      ${fld('Branch address in this city', 'C.address', c.address, { rows: 2, ph: 'Leave empty if there is no branch. The page then says the city is served from Howrah.' })}
+      ${fld('Google Business page link for this branch', 'C.gbp', c.gbp, { ph: 'https://maps.app.goo.gl/… (optional)' })}</section>`;
+  return `<div class="ed"><aside class="left" aria-label="Cities"><p class="lbl">City page maker</p>${left}
+    <div class="rowl" style="margin-top:6px"><input class="in" id="newcity" placeholder="Add a city" aria-label="New city name"><button type="button" class="btn sm" data-act="city-add">Add</button></div>
+    ${c ? `<button type="button" class="btn sm" data-act="${S.askDel === 'city' ? 'city-del-yes' : 'city-del'}">${S.askDel === 'city' ? 'Press again to remove' : 'Remove this city'}</button>` : ''}
+    <p class="hint" style="margin:4px">Tick a city to make a page such as "${esc(G.cap(s.type.singular))} in Bhubaneswar".</p></aside>
+    <div class="mid">${mid}</div>${c && c.on ? seoPanel('C', true) : '<aside class="right"></aside>'}</div>`;
+}
+
+function seoTab() {
+  const s = S.cur, base = G.baseUrl(s);
+  const rowsH = G.pageList(s).map(pg => { const a = G.audit(s, pg.id), bad = a.checks.find(c => c.level === 'fix') || a.checks.find(c => !c.ok);
+    const go = pg.kind === 'home' ? 'home' : pg.kind === 'product' ? 'machines' : pg.kind === 'city' ? 'cities' : 'settings';
+    return `<tr><th scope="row">${esc(pg.label)}</th><td><span class="sc ${scoreCls(a.score)}">${a.score}</span></td><td>${esc(pg.draft ? 'Answer the three city questions' : bad ? bad.text : 'Nothing. Ready.')}</td><td>${pg.draft ? 'Draft, not published' : a.score >= 80 ? 'Ready' : 'Can go live, can be better'}</td>
+      <td><button class="btn xs" data-act="goto:${go}:${esc(pg.id)}">Open</button></td></tr>`; }).join('');
+  return `<main>
+    <section class="panel"><h2>Done for you on every Publish</h2><ul class="auto">
+      ${['Real, fixed pages that Google reads at once (no waiting for a sheet to load)', 'Sitemap and robots file for Google', 'Product, company, branch address and question tags that Google reads', 'One correct address per page, so copies are not counted twice',
+        'Photos compressed, sized and described', 'Share picture and title for WhatsApp and Facebook', 'A forwarding page when you change a page address after publishing', 'Link back to TL Pathak Group as the parent brand',
+        'Buying rates and prices are never put on a page'].map(x => `<li><b>On</b><span>${x}</span></li>`).join('')}</ul></section>
+    <section class="panel"><h2>Connect once</h2><div class="grid">
+      ${fld('Google Search Console code', 'seo.gsc', s.seo.gsc, { ph: 'Paste the HTML tag or its code', note: '(shows which searches bring people)' })}
+      ${fld('Google Analytics ID', 'seo.ga', s.seo.ga, { ph: 'G-XXXXXXXXXX', note: '(counts visitors)' })}</div>
+      <ol class="how"><li>In Google Search Console choose <b>Add property → URL prefix</b> and type <b>${esc(base)}/</b></li><li>Choose the <b>HTML tag</b> method, copy the tag, paste it above and press Publish.</li><li>Press Verify in Search Console, then under <b>Sitemaps</b> submit <b>sitemap.xml</b></li></ol></section>
+    <section class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2>Page by page check</h2><span class="sub">80 or more is good</span></div>
+      <div class="x"><table class="t"><thead><tr><th scope="col" style="width:30%">Page</th><th scope="col" style="width:9%">Score</th><th scope="col" style="width:34%">What to do</th><th scope="col" style="width:19%">Status</th><th scope="col" style="width:8%"><span style="position:absolute;left:-999px">Open</span></th></tr></thead><tbody>${rowsH}</tbody></table></div></section>
+  </main>`;
+}
+
+function settingsTab() {
+  const s = S.cur, b = s.brand;
+  return `<main>
+    <section class="panel"><h2>This website</h2><div class="grid">${fld('Name in this app', 'name', s.name)}${fld('Customers search for (many)', 'type.plural', s.type.plural)}${fld('One machine is called', 'type.singular', s.type.singular)}${fld('Short name beside the logo', 'type.short', s.type.short)}</div></section>
+    <section class="panel"><h2>Design</h2><div class="designs">${G.DESIGNS.map(d => `<button type="button" class="design${s.design === d.id ? ' on' : ''}" data-act="design:${d.id}" aria-pressed="${s.design === d.id}"><i class="${d.id}" aria-hidden="true"></i><b>${esc(d.name)}</b><span>${esc(d.note)}</span></button>`).join('')}</div></section>
+    <section class="panel"><h2>Company details shown on the website</h2><div class="grid">${fld('WhatsApp for enquiries', 'brand.whatsapp', b.whatsapp, { note: '(with 91 in front)' })}${fld('Email', 'brand.email', b.email)}${fld('Main website', 'brand.parentUrl', b.parentUrl)}${fld('Slogan', 'brand.slogan', b.slogan)}</div>
+      ${fld('Head office address', 'brand.address', b.address, { rows: 2 })}<div class="grid">${fld('City', 'brand.locality', b.locality)}${fld('State', 'brand.region', b.region)}${fld('PIN code', 'brand.postcode', b.postcode)}</div></section>
+  </main>`;
+}
+
+function publishTab() {
+  const s = S.cur, g = S.gh, base = G.baseUrl(s), list = G.pageList(s), drafts = list.filter(p => p.draft).length, live = list.length - drafts;
+  const avg = Math.round(list.filter(p => !p.draft).reduce((n, p) => n + G.audit(s, p.id).score, 0) / Math.max(1, live));
+  const loose = G.liveProducts(s).reduce((n, p) => n + p.images.filter(im => !im.file && im.src).length, 0), none = G.liveProducts(s).filter(p => !p.images.length).length;
+  const dom = String(s.host.domain || '').trim();
+  const connect = g.login ? `<p class="okb">Connected to GitHub as <b>${esc(g.login)}</b>. <button class="btn xs" data-act="gh-out" style="margin-left:8px">Disconnect</button></p>` :
+    `<p>Publishing needs a one-time key from your GitHub account. You type it here yourself. It stays in this browser only and is never put into a website or sent to any other server.</p>
+     <ol class="how"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+       <li>Name it <b>Website app</b>. Repository access: <b>All repositories</b>.</li><li>Repository permissions: set <b>Administration</b>, <b>Contents</b> and <b>Pages</b> to <b>Read and write</b>.</li><li>Generate, copy the key and paste it below.</li></ol>
+     <div class="grid"><label class="fld"><span>GitHub key</span><input class="in" id="gh-token" type="password" autocomplete="off" placeholder="github_pat_…"></label></div>
+     <label class="chk"><input type="checkbox" id="gh-keep">Keep the key on this computer (otherwise you paste it again next time, which is safer)</label>
+     ${g.err ? `<p class="err">${esc(g.err)}</p>` : ''}<div><button class="btn pri" data-act="gh-connect"${g.busy ? ' disabled' : ''}>${g.busy ? 'Checking…' : 'Connect GitHub'}</button></div>`;
+  const res = g.result ? `<div class="okb"><b>${g.result.same ? 'The website is already up to date.' : 'Published.'}</b> ${g.result.sent} of ${g.result.total} files sent. Website: <a href="${esc(g.result.url)}" target="_blank" rel="noopener">${esc(g.result.url)}</a><br>A new website takes 2 to 10 minutes to open the first time. Changes after that show in about a minute.</div>
+    ${g.result.pages === 'manual' ? `<div class="warn">One step is left for you: open <a href="${esc(g.result.settingsUrl)}" target="_blank" rel="noopener">this website's GitHub Pages setting</a>, choose <b>Deploy from a branch → main → / (root)</b> and Save.</div>` : ''}
+    ${dom ? `<div class="note">For <b>${esc(dom)}</b>: ask your website manager to add a <b>CNAME</b> record for <b>${esc(dom)}</b> pointing to <b>${esc((g.result.owner || '').toLowerCase())}.github.io</b> (for an address without www, four A records to GitHub Pages instead). Then tick "Enforce HTTPS" in the GitHub Pages setting.</div>` : ''}` : '';
+  return `<main>
+    <section class="panel"><h2>What will go live</h2>
+      <p><b>${live}</b> pages: home, ${G.liveProducts(s).length} machine pages, ${G.liveCities(s).length} city page${G.liveCities(s).length === 1 ? '' : 's'} and the contact page. Average SEO score <span class="sc ${scoreCls(avg)}">${avg}</span></p>
+      ${drafts ? `<p class="warn">${drafts} city page${drafts === 1 ? ' is' : 's are'} still a draft and will not be published. Finish ${drafts === 1 ? 'it' : 'them'} in the City pages tab.</p>` : ''}
+      ${none ? `<p class="warn">${none} machine${none === 1 ? ' has' : 's have'} no photo. The page shows "Photo coming soon".</p>` : ''}
+      ${loose ? `<p class="warn">${loose} photo${loose === 1 ? ' is' : 's are'} still loaded from the catalogue link. Publishing stores them on the website first, where it can.</p>` : ''}
+      ${G.liveProducts(s).length < 1 ? `<p class="err">Tick at least one machine in the Machines tab before publishing.</p>` : ''}</section>
+    <section class="panel"><h2>Website address</h2><div class="grid">${fld('Your own address', 'host.domain', s.host.domain, { ph: 'cncrouterindia.in', note: '(optional)' })}${fld('Storage name on GitHub', 'host.repo', s.host.repo, { note: '(small letters and dashes)' })}</div>
+      <p class="note" id="pub-addr">The website will open at <b>${esc(base)}/</b></p></section>
+    <section class="panel"><h2>Connect GitHub</h2>${connect}</section>
+    <section class="panel"><h2>Publish</h2>
+      ${g.needRepo ? `<div class="warn">Your key is not allowed to make new storage. Either add <b>Administration: Read and write</b> to the key, or make the storage yourself: <a href="https://github.com/new?name=${encodeURIComponent(s.host.repo)}&visibility=public" target="_blank" rel="noopener">open GitHub → New repository</a>, keep the name <b>${esc(s.host.repo)}</b>, choose <b>Public</b>, press Create, then press Publish again.</div>` : ''}
+      ${g.err && g.login ? `<p class="err">${esc(g.err)}</p>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn red" data-act="publish"${g.login && !g.busy && G.liveProducts(s).length ? '' : ' disabled'}>${g.busy ? 'Publishing…' : s.publishedAt ? 'Publish changes' : 'Publish website'}</button>
+      <button class="btn" data-act="zip"${S.busy === 'zip' ? ' disabled' : ''}>${S.busy === 'zip' ? 'Preparing…' : 'Download as ZIP'}</button></div>
+      <p class="hint">The ZIP holds the whole website, ready to upload to any web hosting. It needs no GitHub key.</p>
+      ${g.log.length ? `<div class="log" id="pub-log">${esc(g.log.join('\n'))}</div>` : ''}${res}</section>
+  </main>`;
+}
+
+function render() {
+  const a = $('#app'); let h = '';
+  if (S.view === 'load') h = '<p class="spin">Loading…</p>';
+  else if (S.view === 'fail') h = simple(S.err, '<button class="btn pri" data-act="reload">Try again</button>');
+  else if (S.view === 'login') h = simple('Please sign in on the app home first. Then open Website again.', '<a class="btn pri" href="../home/">Go to app home</a>');
+  else if (S.view === 'noadmin') h = simple('The Website app is for the administrator only.', '<a class="btn pri" href="../home/">Back to app home</a>');
+  else if (S.view === 'list') h = listView();
+  else if (S.view === 'new') h = newView();
+  else if (S.view === 'site') h = tabs() + (S.tab === 'machines' ? machinesTab() : S.tab === 'cities' ? citiesTab() : S.tab === 'seo' ? seoTab() : S.tab === 'settings' ? settingsTab() : S.tab === 'publish' ? publishTab() : homeTab());
+  a.innerHTML = h;
+  side(); fitPv();
+  const lg = $('#pub-log'); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+/* Re-draw only when nothing is being typed (a server answer arrived). */
+function paint() { const f = document.activeElement; if (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName) && f.type !== 'checkbox') return; render(); }
+
+/* The preview and the SEO score follow the typing without touching the form. */
+let sideT = 0;
+function sideSoon() { clearTimeout(sideT); sideT = setTimeout(side, 350); }
+function side() {
+  if (S.view !== 'site' || !S.cur) return;
+  const s = S.cur, id = curPageId(); G.uniqueSlugs(s);
+  const f = $('#pvf');
+  if (f && id) {
+    let y = 0; try { y = f.contentWindow.scrollY || 0; } catch (e) {}
+    f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (e) {} };
+    f.srcdoc = G.preview(s, id, pvOpts());
+  }
+  const live = $('#seo-live'), cks = $('#seo-checks');
+  if (live && id) {
+    const a = G.audit(s, id), col = a.score >= 80 ? '#16794A' : a.score >= 55 ? '#B7791F' : '#B01C26';
+    live.innerHTML = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div class="ring" role="img" aria-label="SEO score ${a.score} out of 100" style="background:conic-gradient(${col} 0 ${a.score}%,#D8DFE9 ${a.score}% 100%)"><span>${a.score}</span></div><div><h2>SEO score</h2><p class="hint">Fix the red and amber lines to raise it.</p></div></div>
+      <div class="goog"><small>How it will look on Google</small><b>${esc(a.title)}</b><i>${esc(G.baseUrl(s).replace(/^https:\/\//, '') + '/' + a.path)}</i><span>${esc(a.desc)}</span></div><p class="hint" style="margin-top:6px">Title ${a.title.length} of 65 letters · description ${a.desc.length} of 160</p>`;
+    cks.innerHTML = a.checks.map(c => `<li class="${c.level}"><b>${c.level === 'ok' ? 'OK' : c.level === 'fix' ? 'Fix' : 'Improve'}</b><span>${esc(c.text)}</span></li>`).join('');
+  }
+  const pa = $('#pub-addr'); if (pa) pa.innerHTML = 'The website will open at <b>' + esc(G.baseUrl(s)) + '/</b>';
+}
+function fitPv() { const b = $('#pv'), f = $('#pvf'); if (!b || !f) return; if (S.phone) { f.style.transform = ''; f.style.height = '100%'; return; } const k = Math.min(1, b.clientWidth / 1200); f.style.transform = 'scale(' + k + ')'; f.style.height = (100 / k) + '%'; }
+window.addEventListener('resize', fitPv);
+
+/* ---------- pictures ---------- */
+async function storeBlob(blob, slug) {
+  const c = await P.compress(blob), id = G.uid();
+  await P.imgPut(id, c.blob); S.imgUrls[id] = URL.createObjectURL(c.blob);
+  return { id, file: 'img/' + G.slugify(slug).slice(0, 50) + '-' + id.slice(-5) + '.' + c.ext, w: c.w, h: c.h };
+}
+async function storeRemote(im, slug) {
+  if (!im || im.file || !im.src) return false;
+  const b = await P.fetchRemote(im.src); if (!b) return false;
+  try { const n = await storeBlob(b, slug); Object.assign(im, n); return true; } catch (e) { return false; }
+}
+async function storeAll(site, only) {
+  let ok = 0, no = 0;
+  for (const p of (only ? [only] : G.liveProducts(site))) for (const im of p.images) { if (im.file || !im.src) continue; (await storeRemote(im, p.name)) ? ok++ : no++; }
+  save(true); return { ok, no };
+}
+function imgsOf(where) { const s = S.cur; if (where === 'hero') return null; const p = curProd(); return p ? p.images : []; }
+
+/* ---------- publishing ---------- */
+async function extras() {
+  const out = [];
+  for (const f of [['../home/logo.png', 'assets/logo.png'], ['../stock/icon-180.png', 'assets/icon-180.png']]) { try { const r = await fetch(f[0]); if (r.ok) out.push({ path: f[1], bytes: new Uint8Array(await r.arrayBuffer()) }); } catch (e) {} }
+  return out;
+}
+function buildNow(site) {
+  let b = G.build(site); const map = site.publishedMap || {};
+  b.pages.forEach(pg => { const old = map[pg.id]; if (old !== undefined && old !== pg.path && old) { site.redirects = (site.redirects || []).filter(r => r.from !== old && r.from !== pg.path); site.redirects.push({ from: old, to: pg.path }); } });
+  site.redirects = (site.redirects || []).map(r => { const again = site.redirects.find(x => x.from === r.to); return again ? { from: r.from, to: again.to } : r; });
+  return G.build(site);
+}
+async function doPublish() {
+  const s = S.cur, g = S.gh, tok = P.token.get(); if (!tok || !g.login) return;
+  g.busy = true; g.err = ''; g.result = null; g.needRepo = false; g.log = [];
+  const say = t => { g.log.push(t); render(); };
+  try {
+    s.host.owner = g.login; s.host.repo = G.slugify(s.host.repo || s.type.plural + ' site');
+    say('Storing catalogue photos on the website…');
+    const st = await storeAll(s); if (st.no) say(st.no + ' photo' + (st.no === 1 ? '' : 's') + ' could not be copied and will load from the catalogue link. Upload those photos by hand for a faster page.');
+    const built = buildNow(s); built.extra = await extras();
+    const r = await P.publish({ token: tok, owner: g.login, repo: s.host.repo, base: built.base, built, about: s.name + ' — ' + s.brand.name, log: say });
+    s.publishedAt = new Date().toISOString(); s.publishedMap = {}; built.pages.forEach(pg => { s.publishedMap[pg.id] = pg.path; });
+    save(true); g.result = r; say('Done.');
+  } catch (e) { if (e.code === 'need-repo') g.needRepo = true; else g.err = e.status === 401 ? 'GitHub did not accept the key. It may have expired. Disconnect and paste a new key.' : String(e.message || e); if (e.status === 401) { g.login = ''; } }
+  g.busy = false; render();
+}
+async function doZip() {
+  const s = S.cur; S.busy = 'zip'; render();
+  try {
+    if (!s.host.owner && S.gh.login) s.host.owner = S.gh.login;
+    await storeAll(s);
+    const built = buildNow(s); built.extra = await extras();
+    const fb = await P.fileBytes(built), blob = P.zip(fb.list), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = G.slugify(s.name) + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('ZIP downloaded: ' + fb.list.length + ' files');
+  } catch (e) { toast('Could not make the ZIP: ' + (e.message || e)); }
+  S.busy = ''; render();
+}
+
+/* ---------- actions ---------- */
+function makeSite() {
+  const w = S.wiz, m = wizMatches().filter(c => (w.picked || {})[c.key] !== false); if (!m.length) return;
+  const s = G.newSite({ plural: w.plural, singular: w.singular, short: w.short, category: w.category, contains: w.contains, design: w.design, domain: w.domain, whatsapp: w.whatsapp, repo: w.plural + ' site' });
+  if (S.gh.login) s.host.owner = S.gh.login;
+  s.products = m.map(c => G.productFromCatalogue(c, s));
+  S.sites.unshift(s); save(true); S.wiz = null; S.prodKey = ''; S.sec = 'banner';
+  location.hash = '#/s/' + s.id + '/home'; toast('Website made with ' + m.length + ' machine pages. Nothing is live yet.');
+}
+async function act(name, a, b, el) {
+  const s = S.cur;
+  switch (name) {
+    case 'reload': location.reload(); return;
+    case 'cat-retry': S.cat = null; loadCatalogue(true); return;
+    case 'del-site': S.askDel = a; return render();
+    case 'del-site-yes': S.sites = S.sites.filter(x => x.id !== a); save(true); S.askDel = ''; return render();
+    case 'open-pub': {
+      const o = ($('#op-owner').value || '').trim(), r = ($('#op-repo').value || '').trim(); if (!o || !r) return toast('Type both names');
+      S.open = { owner: o, repo: r }; S.busy = 'open'; render();
+      try { const site = await P.loadPublished(o, r); S.sites = S.sites.filter(x => x.id !== site.id); S.sites.unshift(site); save(true); S.busy = ''; location.hash = '#/s/' + site.id + '/home'; }
+      catch (e) { S.busy = ''; render(); toast(e.message || 'Could not open it'); }
+      return;
+    }
+    case 'wiz-sub': S.wiz.subs[a] = !S.wiz.subs[a]; S.wiz.picked = null; return render();
+    case 'wiz-design': S.wiz.design = a; return render();
+    case 'wiz-make': return makeSite();
+    case 'pv': S.phone = a === 'phone'; return render();
+    case 'sec': S.sec = a; return render();
+    case 'sec-up': case 'sec-down': { const l = s.home.sections, i = +a, j = name === 'sec-up' ? i - 1 : i + 1; if (j < 0 || j >= l.length) return; const t = l[i]; l[i] = l[j]; l[j] = t; touch(); return render(); }
+    case 'row-add': { let arr = getPath(a); if (!Array.isArray(arr)) { arr = []; setPath(a, arr); } arr.push(b === 'one' ? '' : b === 'pair' ? ['', ''] : b === 'qa' ? { q: '', a: '' } : { title: '', text: '' }); touch(); return render(); }
+    case 'row-del': { const arr = getPath(a); if (Array.isArray(arr)) arr.splice(+b, 1); touch(); return render(); }
+    case 'prod': S.prodKey = a; S.askDel = ''; return render();
+    case 'prod-more': S.addMore = true; S.moreQ = ''; loadCatalogue(); return render();
+    case 'prod-more-close': S.addMore = false; return render();
+    case 'prod-more-add': { const keys = [].map.call(document.querySelectorAll('[data-more]:checked'), x => x.getAttribute('data-more')); if (!keys.length) return toast('Tick a machine first');
+      keys.forEach(k => { const c = S.cat.find(x => x.key === k); if (c && !s.products.find(p => p.key === k)) s.products.push(G.productFromCatalogue(c, s)); }); S.prodKey = keys[0]; S.addMore = false; touch(); return render(); }
+    case 'prod-hand': { const p = { key: 'hand|' + G.uid(), on: true, name: 'New machine', slug: '', series: '', intro: '', points: [], specs: [['', '']], images: [], video: '', seoTitle: '', seoDesc: '', sub: '' }; s.products.push(p); S.prodKey = p.key; touch(); return render(); }
+    case 'prod-del': S.askDel = 'prod'; return render();
+    case 'prod-del-yes': { const p = curProd(); if (p) { p.images.forEach(im => { if (im.file) P.imgDel(im.id); }); s.products = s.products.filter(x => x !== p); } S.prodKey = ''; S.askDel = ''; touch(); return route(); }
+    case 'store-all': case 'img-store': { S.busy = 'store'; render(); const r = name === 'store-all' ? await storeAll(s) : (a === 'prod' ? await storeAll(s, curProd()) : { ok: 0, no: 0 }); S.busy = ''; touch(); render();
+      return toast(r.ok + ' photo' + (r.ok === 1 ? '' : 's') + ' stored' + (r.no ? '. ' + r.no + ' could not be copied: upload ' + (r.no === 1 ? 'it' : 'them') + ' by hand.' : '.')); }
+    case 'img-del': { if (a === 'hero') { if (s.home.hero && s.home.hero.file) P.imgDel(s.home.hero.id); s.home.hero = null; } else { const p = curProd(), im = p && p.images[+b]; if (im) { if (im.file) P.imgDel(im.id); p.images.splice(+b, 1); } } touch(); return render(); }
+    case 'city': S.cityId = a; S.askDel = ''; return render();
+    case 'city-add': { const n = ($('#newcity').value || '').trim(); if (!n) return; if (s.cities.some(c => c.name.toLowerCase() === n.toLowerCase())) return toast('That city is already in the list');
+      const c = { id: G.uid(), name: n, slug: '', on: true, address: '', phone: '', gbp: '', customers: '', delivery: '', service: '', seoTitle: '', seoDesc: '' }; s.cities.push(c); S.cityId = c.id; touch(); return render(); }
+    case 'city-del': S.askDel = 'city'; return render();
+    case 'city-del-yes': s.cities = s.cities.filter(c => c.id !== S.cityId); S.cityId = ''; S.askDel = ''; touch(); return route();
+    case 'goto': if (a === 'machines') S.prodKey = b.slice(2); if (a === 'cities') S.cityId = b.slice(2); location.hash = '#/s/' + s.id + '/' + a; return;
+    case 'design': s.design = a; touch(); return render();
+    case 'gh-connect': { const t = ($('#gh-token').value || '').trim(), keep = $('#gh-keep').checked; if (!t) return toast('Paste the key first'); S.gh.busy = true; S.gh.err = ''; render();
+      try { S.gh.login = await P.whoAmI(t); P.token.set(t, keep); if (s && !s.host.owner) { s.host.owner = S.gh.login; save(true); } } catch (e) { S.gh.err = e.status === 401 ? 'GitHub did not accept this key. Copy it again and paste the whole key.' : String(e.message || e); }
+      S.gh.busy = false; return render(); }
+    case 'gh-out': P.token.set(''); S.gh.login = ''; S.gh.result = null; return render();
+    case 'publish': return doPublish();
+    case 'zip': return doZip();
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const parts = t.getAttribute('data-act').split(':'); act(parts[0], parts[1], parts.slice(2).join(':'), t);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.f !== undefined && t.type !== 'checkbox') {
+    let v = t.value;
+    if (/\.slug$/.test(t.dataset.f)) v = v ? G.slugify(v) : '';
+    if (t.dataset.f === 'host.repo') v = v.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (t.dataset.f === 'brand.whatsapp') v = v.replace(/[^\d+ ]/g, '');
+    setPath(t.dataset.f, v);
+    if (t.dataset.f === 'P.name') { const b = document.querySelector('.it.on .nm'); if (b) b.textContent = v; }
+    return touch();
+  }
+  if (t.dataset.w !== undefined) {
+    const w = S.wiz; w[t.dataset.w] = t.value;
+    if (t.dataset.w === 'contains') { w.picked = null; const m = wizMatches(), c = $('#wiz-count'), l = $('#wiz-list');
+      if (c) c.textContent = m.length + ' machine' + (m.length === 1 ? '' : 's') + ' found. Each one becomes its own page. Untick any you do not want.';
+      if (l) l.innerHTML = m.slice(0, 200).map(x => `<label><input type="checkbox" data-pick="${esc(x.key)}" checked><span>${esc(x.name)} ${x.subcategory ? `<small>· ${esc(x.subcategory)}</small>` : ''}</span></label>`).join(''); }
+    if (/plural|singular|short/.test(t.dataset.w)) w.touched = true;
+    const btn = document.querySelector('[data-act="wiz-make"]'); if (btn) btn.disabled = !(S.cat && w.category && wizMatches().some(c => (w.picked || {})[c.key] !== false) && w.plural.trim() && w.singular.trim());
+    return;
+  }
+  if (t.id === 'mq') { S.q = t.value; const p = curProd(), s = S.cur, q = S.q.toLowerCase();
+    $('#mlist').innerHTML = s.products.filter(x => !q || x.name.toLowerCase().indexOf(q) >= 0).map(x => `<div class="it${p === x ? ' on' : ''}${x.on === false ? ' off' : ''}"><input type="checkbox" data-prodon="${esc(x.key)}"${x.on === false ? '' : ' checked'} aria-label="Show ${esc(x.name)}"><button type="button" class="nm" data-act="prod:${esc(x.key)}">${esc(x.name)}</button></div>`).join('') || '<p class="hint">Nothing here.</p>'; return; }
+  if (t.id === 'moreq') { S.moreQ = t.value; const box = document.createElement('div'); box.innerHTML = addMoreBox(); const l = $('#more-list'), n = box.querySelector('#more-list'); if (l && n) l.innerHTML = n.innerHTML; }
+});
+document.addEventListener('change', e => {
+  const t = e.target, s = S.cur;
+  if (t.dataset.w === 'category') { const w = S.wiz; w.category = t.value; w.subs = {}; w.picked = null; if (!w.touched && w.category) Object.assign(w, niceType(w.category)); return render(); }
+  if (t.dataset.pick !== undefined) { const w = S.wiz; w.picked = w.picked || {}; w.picked[t.dataset.pick] = t.checked; const btn = document.querySelector('[data-act="wiz-make"]'); if (btn) btn.disabled = !wizMatches().some(c => w.picked[c.key] !== false); return; }
+  if (t.dataset.secon !== undefined) { s.home.sections[+t.dataset.secon].on = t.checked; touch(); return render(); }
+  if (t.dataset.prodon !== undefined) { const p = s.products.find(x => x.key === t.dataset.prodon); if (p) p.on = t.checked; touch(); return render(); }
+  if (t.dataset.cityon !== undefined) { const c = s.cities.find(x => x.id === t.dataset.cityon); if (c) { c.on = t.checked; S.cityId = c.id; } touch(); return render(); }
+  if (t.dataset.up !== undefined && t.files && t.files.length) {
+    const where = t.dataset.up, files = [].slice.call(t.files, 0, 8);
+    (async () => {
+      let n = 0;
+      for (const f of files) { try { const p = curProd(), im = await storeBlob(f, where === 'hero' ? s.type.singular + ' banner' : (p && p.name) || 'photo'); if (where === 'hero') { if (s.home.hero && s.home.hero.file) P.imgDel(s.home.hero.id); s.home.hero = im; } else if (p) p.images.push(im); n++; } catch (x) { toast(x.message || 'That photo could not be read'); } }
+      if (n) { touch(); render(); toast(n + ' photo' + (n === 1 ? '' : 's') + ' added and compressed'); }
+    })();
+    return;
+  }
+});
+boot();
+</script>
+</body>
+</html>
