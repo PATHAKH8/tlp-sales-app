@@ -85,6 +85,29 @@
         #sidebar nav button{border:1px solid transparent;border-radius:14px;position:relative;overflow:hidden}
         #sidebar nav button:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.08);transform:translateX(2px)}
         #sidebar nav button.bg-blue-600,#sidebar nav button[class*="bg-blue"]{background:linear-gradient(135deg,#2563eb,#1d4ed8)!important;box-shadow:0 12px 26px rgba(37,99,235,.28)}
+        /* sidebar section labels */
+        .tlp-nav-group{font-size:9px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#64748b;padding:14px 16px 4px;margin:0}
+        .tlp-nav-group:first-child{padding-top:4px}
+        /* global search (Ctrl/Cmd-K) */
+        #tlp-gs-btn{display:none}
+        @media (min-width:768px){#tlp-gs-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;color:#64748b;font-size:12.5px;font-weight:500;cursor:pointer;max-width:260px}}
+        #tlp-gs-btn:hover{background:#f1f5f9}
+        #tlp-gs-btn kbd{font-family:inherit;font-size:10px;font-weight:700;background:#fff;border:1px solid #e2e8f0;border-radius:5px;padding:2px 5px;color:#94a3b8}
+        #tlp-gs-scrim{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:70;display:none;align-items:flex-start;justify-content:center;padding:76px 14px}
+        #tlp-gs-scrim.open{display:flex}
+        #tlp-gs-box{width:100%;max-width:580px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+        #tlp-gs-q{width:100%;border:0;outline:0;padding:16px 18px;font-size:15px;font-family:inherit;border-bottom:1px solid #e2e8f0;color:#1e293b}
+        #tlp-gs-res{max-height:60vh;overflow-y:auto}
+        .tlp-gs-grp{font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8;padding:11px 18px 5px}
+        .tlp-gs-row{display:flex;align-items:center;gap:11px;padding:10px 18px;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
+        .tlp-gs-row:hover,.tlp-gs-row.sel{background:#eff6ff}
+        .tlp-gs-row .ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex:none}
+        .tlp-gs-row .tx{flex:1;min-width:0}
+        .tlp-gs-row .n{font-size:13px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tlp-gs-row .d{font-size:11px;color:#64748b;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tlp-gs-row .tg{font-size:10px;color:#94a3b8;flex:none}
+        #tlp-gs-foot{padding:9px 18px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#64748b;display:flex;gap:14px;background:#f8fafc}
+        .tlp-gs-empty{padding:26px 18px;text-align:center;font-size:12.5px;color:#64748b}
         header{height:74px!important;background:rgba(255,255,255,.88)!important;backdrop-filter:blur(18px);border-color:rgba(203,213,225,.7)!important;box-shadow:0 8px 26px rgba(15,23,42,.045)}
         main{max-width:1680px;width:100%;margin:0 auto}
         section>div.bg-white,.bg-white.rounded-2xl{border-color:var(--tlp-border)!important;box-shadow:0 14px 34px rgba(15,23,42,.055)!important}
@@ -291,6 +314,8 @@
                     <a id="tlp-all-apps" href="home/" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="layout-grid" class="mr-3 h-5 w-5"></i> All apps
                     </a>
+
+                    <p class="tlp-nav-group">Sell</p>
                     <button id="nav-dashboard" onclick="showTab('dashboard')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="layout-dashboard" class="mr-3 h-5 w-5"></i> Dashboard
                     </button>
@@ -300,17 +325,19 @@
                     <button id="nav-leads" onclick="showTab('leads')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="inbox" class="mr-3 h-5 w-5"></i> Leads <span id="leads-badge" class="ml-auto hidden bg-rose-600 text-white text-[10px] font-bold rounded-full px-2 py-0.5"></span>
                     </button>
-                    <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
-                        <i data-lucide="tag" class="mr-3 h-5 w-5"></i> Price list
-                    </button>
-                    <button id="nav-plants" onclick="showTab('plants')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
-                        <i data-lucide="factory" class="mr-3 h-5 w-5"></i> Turnkey Plants
-                    </button>
                     <button id="nav-clients" onclick="showTab('clients')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="users" class="mr-3 h-5 w-5"></i> Clients
                     </button>
                     <button id="nav-oldproducts" onclick="showTab('oldproducts')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="archive" class="mr-3 h-5 w-5"></i> Old Products
+                    </button>
+
+                    <p class="tlp-nav-group">Set up</p>
+                    <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="tag" class="mr-3 h-5 w-5"></i> Price list
+                    </button>
+                    <button id="nav-plants" onclick="showTab('plants')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="factory" class="mr-3 h-5 w-5"></i> Turnkey Plants
                     </button>
                     <button id="nav-admin" onclick="showTab('admin')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 hidden min-h-[44px]">
                         <i data-lucide="settings-2" class="mr-3 h-5 w-5"></i> Admin
@@ -988,6 +1015,8 @@
 
         // Core variables
         let products = JSON.parse(localStorage.getItem('tlp_cached_catalog')) || [];
+        // read-only accessor so the global search (Ctrl/Cmd-K) can reach the catalogue from its own script block
+        window.tlpGetProducts = function () { return Array.isArray(products) ? products : []; };
         let showrooms = (JSON.parse(localStorage.getItem('tlp_cached_showrooms')) || defaultShowrooms).map((sr, i) => ({ dealerCode:'DLR-'+String(i+1).padStart(2,'0'), type:'Authorized Dealer', city:'', state:'', address:'', contactPerson:'', phone:'', email:'', gstin:'', taxType:'interstate', taxRate:18, transportOffset:0, priceMarkup:0, logo:'', active:true, notes:'', ...sr }));
         let uploadedFiles = JSON.parse(localStorage.getItem('tlp_uploaded_files_registry')) || [];
         let syncedSheets = JSON.parse(localStorage.getItem('tlp_synced_sheets')) || []; // Registry array of active sheets
@@ -5451,6 +5480,9 @@ async function clickSyncButton() {
     // Clients, GSTIN check, quote menu and Excel export, visiting-card / notes scanner
     // =====================================================================================================
     let tlpClients = [], tlpLeads = [];
+    // read-only accessors for the global search (Ctrl/Cmd-K), which lives in a later script block
+    window.tlpGetClients = function () { return Array.isArray(tlpClients) ? tlpClients : []; };
+    window.tlpGetLeads = function () { return Array.isArray(tlpLeads) ? tlpLeads : []; };
     const TLP_GST_STATES = { '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra & Nagar Haveli and Daman & Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh' };
 
     // ---------- GSTIN: checked on the device (format + check digit); state and PAN are read from the number ----------
@@ -15554,6 +15586,204 @@ function tlpOpAdd(i) {
     tlpRenderClients = function () { renderBase(); try { tlpOcTab(); } catch (e) {} };
     var tabBase = showTab;
     showTab = function (tabId) { tabBase(tabId); if (tabId === 'oldproducts') tlpOpRender(true); };
+})();
+</script>
+<script>
+/* ---------------------------------------------------------------
+   Global search — Ctrl/Cmd-K. Searches the catalogue, clients and
+   leads from one box. Reads data through the read-only accessors
+   defined in the earlier script blocks; changes nothing it reads.
+   --------------------------------------------------------------- */
+(function tlpGlobalSearch () {
+    var sel = 0, hits = [];
+
+    function esc (s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+    }
+    function val (o, keys) {
+        for (var i = 0; i < keys.length; i++) {
+            var v = o && o[keys[i]];
+            if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+        }
+        return '';
+    }
+    function can (tab) {
+        try { return typeof tlpCan === 'function' ? !!tlpCan(tab) : true; } catch (e) { return true; }
+    }
+    function go (tab) {
+        try { if (typeof showTab === 'function') showTab(tab); } catch (e) {}
+    }
+
+    function build (q) {
+        q = String(q || '').trim().toLowerCase();
+        var out = [];
+
+        if (!q) {
+            var jump = [];
+            if (can('finder')) jump.push({ ic: '◎', bg: '#0f766e', n: 'Smart Product Finder', d: 'Search the catalogue and build a quotation', run: function () { go('finder'); } });
+            if (can('leads'))  jump.push({ ic: '✦', bg: '#7c3aed', n: 'Leads', d: 'Enquiries waiting', run: function () { go('leads'); } });
+            if (can('clients')) jump.push({ ic: '◍', bg: '#b45309', n: 'Clients', d: 'Client records', run: function () { go('clients'); } });
+            jump.push({ ic: '▦', bg: '#2563eb', n: 'Dashboard', d: 'Today at a glance', run: function () { go('dashboard'); } });
+            if (jump.length) out.push({ grp: 'Jump to', items: jump });
+            return out;
+        }
+
+        var prods = [], clis = [], lds = [];
+        try { prods = (window.tlpGetProducts && window.tlpGetProducts()) || []; } catch (e) {}
+        try { clis  = (window.tlpGetClients  && window.tlpGetClients())  || []; } catch (e) {}
+        try { lds   = (window.tlpGetLeads    && window.tlpGetLeads())    || []; } catch (e) {}
+
+        if (can('finder')) {
+            var p = [];
+            for (var i = 0; i < prods.length && p.length < 8; i++) {
+                var o = prods[i] || {};
+                var name = val(o, ['name', 'title', 'product', 'productName']);
+                var blurb = val(o, ['subcategory', 'category', 'description', 'blurb']);
+                var specs = val(o, ['specs', 'specifications']);
+                var price = val(o, ['price', 'rate', 'sellingPrice', 'mrp']);
+                var hay = (name + ' ' + blurb + ' ' + specs).toLowerCase();
+                if (!hay.indexOf) continue;
+                if (hay.indexOf(q) === -1) continue;
+                p.push({ ic: '◎', bg: '#0f766e', n: name || 'Machine',
+                         d: blurb || specs.slice(0, 80), tg: price ? ('₹' + price) : '',
+                         run: function () { go('finder'); } });
+            }
+            if (p.length) out.push({ grp: 'Machines', items: p });
+        }
+
+        if (can('clients')) {
+            var c = [];
+            for (var j = 0; j < clis.length && c.length < 6; j++) {
+                var k = clis[j] || {};
+                var cn = val(k, ['name', 'client', 'company', 'clientName']);
+                var cd = [val(k, ['city', 'location', 'address']), val(k, ['phone', 'mobile', 'contact'])]
+                         .filter(Boolean).join(' · ');
+                if ((cn + ' ' + cd).toLowerCase().indexOf(q) === -1) continue;
+                c.push({ ic: '◍', bg: '#b45309', n: cn || 'Client', d: cd,
+                         run: function () { go('clients'); } });
+            }
+            if (c.length) out.push({ grp: 'Clients', items: c });
+        }
+
+        if (can('leads')) {
+            var l = [];
+            for (var m = 0; m < lds.length && l.length < 6; m++) {
+                var e2 = lds[m] || {};
+                var ln = val(e2, ['name', 'client', 'company', 'buyer']);
+                var ld = val(e2, ['requirement', 'product', 'message', 'subject', 'city']);
+                if ((ln + ' ' + ld).toLowerCase().indexOf(q) === -1) continue;
+                l.push({ ic: '✦', bg: '#7c3aed', n: ln || 'Lead', d: ld,
+                         run: function () { go('leads'); } });
+            }
+            if (l.length) out.push({ grp: 'Leads', items: l });
+        }
+
+        return out;
+    }
+
+    function draw () {
+        var box = document.getElementById('tlp-gs-res');
+        if (!box) return;
+        var q = document.getElementById('tlp-gs-q');
+        var groups = build(q ? q.value : '');
+        hits = [];
+        if (!groups.length) {
+            box.innerHTML = '<div class="tlp-gs-empty">Nothing matches that.</div>';
+            return;
+        }
+        var html = '', i = 0, g, it, a, b;
+        for (a = 0; a < groups.length; a++) {
+            g = groups[a];
+            html += '<div class="tlp-gs-grp">' + esc(g.grp) + '</div>';
+            for (b = 0; b < g.items.length; b++) {
+                it = g.items[b];
+                html += '<button type="button" class="tlp-gs-row' + (i === sel ? ' sel' : '') + '" data-i="' + i + '">'
+                      + '<span class="ic" style="background:' + it.bg + '">' + it.ic + '</span>'
+                      + '<span class="tx"><span class="n">' + esc(it.n) + '</span>'
+                      + '<span class="d">' + esc(it.d || '') + '</span></span>'
+                      + (it.tg ? '<span class="tg">' + esc(it.tg) + '</span>' : '')
+                      + '</button>';
+                hits.push(it);
+                i++;
+            }
+        }
+        box.innerHTML = html;
+        var rows = box.querySelectorAll('.tlp-gs-row');
+        for (a = 0; a < rows.length; a++) {
+            rows[a].onclick = function () {
+                var h = hits[parseInt(this.getAttribute('data-i'), 10)];
+                close();
+                if (h && h.run) h.run();
+            };
+        }
+    }
+
+    function open () {
+        var s = document.getElementById('tlp-gs-scrim');
+        if (!s) return;
+        s.classList.add('open');
+        var q = document.getElementById('tlp-gs-q');
+        if (q) { q.value = ''; setTimeout(function () { q.focus(); }, 30); }
+        sel = 0;
+        draw();
+    }
+    function close () {
+        var s = document.getElementById('tlp-gs-scrim');
+        if (s) s.classList.remove('open');
+    }
+    function isOpen () {
+        var s = document.getElementById('tlp-gs-scrim');
+        return !!(s && s.classList.contains('open'));
+    }
+
+    function mount () {
+        if (document.getElementById('tlp-gs-scrim')) return;
+        var app = document.getElementById('app-container');
+        if (!app) return;
+
+        var scrim = document.createElement('div');
+        scrim.id = 'tlp-gs-scrim';
+        scrim.innerHTML = '<div id="tlp-gs-box" role="dialog" aria-label="Search">'
+            + '<input id="tlp-gs-q" type="search" autocomplete="off" placeholder="Search machines, clients, leads\u2026">'
+            + '<div id="tlp-gs-res"></div>'
+            + '<div id="tlp-gs-foot"><span>\u2191\u2193 move</span><span>\u21b5 open</span><span>esc close</span></div>'
+            + '</div>';
+        document.body.appendChild(scrim);
+        scrim.addEventListener('click', function (ev) { if (ev.target === scrim) close(); });
+
+        var qi = document.getElementById('tlp-gs-q');
+        if (qi) qi.addEventListener('input', function () { sel = 0; draw(); });
+
+        var picker = document.getElementById('header-showroom-picker');
+        var host = picker ? picker.parentNode : null;
+        if (host && host.parentNode) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'tlp-gs-btn';
+            btn.setAttribute('aria-label', 'Search everything');
+            btn.innerHTML = '<i data-lucide="search" style="width:15px;height:15px"></i>'
+                + '<span style="white-space:nowrap">Search everything</span><kbd>Ctrl K</kbd>';
+            btn.onclick = open;
+            host.parentNode.insertBefore(btn, host.nextSibling);
+            if (window.lucide && lucide.createIcons) { try { lucide.createIcons(); } catch (e) {} }
+        }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        var k = (e.key || '').toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && k === 'k') { e.preventDefault(); if (isOpen()) { close(); } else { mount(); open(); } return; }
+        if (!isOpen()) return;
+        if (k === 'escape') { close(); return; }
+        if (k === 'arrowdown') { e.preventDefault(); sel = Math.min(sel + 1, Math.max(hits.length - 1, 0)); draw(); return; }
+        if (k === 'arrowup') { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); return; }
+        if (k === 'enter' && hits[sel]) { e.preventDefault(); var h = hits[sel]; close(); if (h.run) h.run(); }
+    });
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
+    else setTimeout(mount, 400);
+    setTimeout(mount, 2500);
 })();
 </script>
 </body>
