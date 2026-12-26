@@ -328,6 +328,9 @@
                     <button id="nav-clients" onclick="showTab('clients')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
                         <i data-lucide="users" class="mr-3 h-5 w-5"></i> Clients
                     </button>
+                    <button id="nav-oldproducts" onclick="showTab('oldproducts')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
+                        <i data-lucide="archive" class="mr-3 h-5 w-5"></i> Old Products
+                    </button>
 
                     <p class="tlp-nav-group">Set up</p>
                     <button id="nav-prices" onclick="showTab('prices')" class="w-full flex items-center px-4 py-3.5 text-sm font-medium rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition duration-150 min-h-[44px]">
@@ -571,6 +574,21 @@
                     </div>
                     <div id="client-form"></div>
                     <div id="clients-list"></div>
+                    <div id="clients-old"></div>
+                </section>
+
+                <!-- Old Products (from the old CRM) -->
+                <section id="tab-oldproducts" class="hidden space-y-4 max-w-6xl mx-auto">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+                        <div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Old Products</h2><p class="text-xs text-slate-500 mt-1">Products and prices as they were in the old CRM. <span id="op-count" class="font-semibold text-slate-700"></span></p></div>
+                        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+                            <input id="op-search" type="search" placeholder="Search old products: name, code, HSN…" oninput="tlpOpRender(true)" class="col-span-2 lg:col-span-3 border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                            <select id="op-cat" onchange="tlpOpRender(true)" class="border border-slate-300 rounded-lg px-2 py-2 bg-white"><option value="">All categories</option></select>
+                            <select id="op-sort" onchange="tlpOpRender(true)" class="border border-slate-300 rounded-lg px-2 py-2 bg-white"><option value="">Sort: name</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select>
+                            <label class="flex items-center gap-2 border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700"><input type="checkbox" id="op-pic" onchange="tlpOpRender(true)"> With picture only</label>
+                        </div>
+                    </div>
+                    <div id="op-list"></div>
                 </section>
 
                 <!-- Tab: Turnkey Plants -->
@@ -1162,7 +1180,7 @@
             activeTab = tabId;
             if (tabId === 'admin' && typeof tlpCrmAdminFill === 'function') setTimeout(tlpCrmAdminFill, 60);
             
-            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'plants', 'admin'].forEach(tab => {
+            ['dashboard', 'finder', 'prices', 'leads', 'clients', 'oldproducts', 'plants', 'admin'].forEach(tab => {
                 const element = document.getElementById(`tab-${tab}`);
                 const navBtn = document.getElementById(`nav-${tab}`);
                 if (element) element.classList.add('hidden');
@@ -1182,7 +1200,7 @@
 
             const titleEl = document.getElementById('current-tab-title');
             if (titleEl) {
-                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : tabId === 'plants' ? 'Turnkey Plants' : 'Admin';
+                titleEl.innerText = tabId === 'dashboard' ? 'Products' : tabId === 'finder' ? 'Smart Product Finder' : tabId === 'prices' ? 'Price list' : tabId === 'leads' ? 'Leads' : tabId === 'clients' ? 'Clients' : tabId === 'plants' ? 'Turnkey Plants' : tabId === 'oldproducts' ? 'Old Products' : 'Admin';
             }
             document.getElementById('top-search-bar').classList.toggle('hidden', tabId !== 'dashboard');
 
@@ -9493,8 +9511,10 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                 <p class="qp-h">2. Customer</p>
                 <div class="qp-grid">
                     <div class="qp-span"><label class="qp-l" for="qp-client-search">Find an existing client (name, phone or GSTIN)</label>
-                        <input id="qp-client-search" class="qp-in" type="search" list="qp-client-list" placeholder="Start typing to search your client list…" oninput="qpPickClient(this.value)" autocomplete="off"><datalist id="qp-client-list"></datalist>
-                        <p class="qp-hint" id="qp-client-hint">New customers are added to the client list automatically when the quotation is made.</p></div>
+                        <input id="qp-client-search" class="qp-in" type="search" list="qp-client-list" placeholder="Start typing: name, phone, email or city…" oninput="qpPickClient(this.value)" autocomplete="off"><datalist id="qp-client-list"></datalist>
+                        <p class="qp-hint" id="qp-client-hint">New customers are added to the client list automatically when the quotation is made.</p>
+                        <div id="qp-oc-results" class="hidden" style="border:1px solid #e2e8f0;border-radius:9px;margin-top:6px;overflow:hidden;max-height:260px;overflow-y:auto"></div>
+                        <p class="qp-hint hidden" id="qp-oc-hint"></p></div>
                     <div><label class="qp-l" for="qp-customer">Customer / company name *</label><input id="qp-customer" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-attn">Contact person</label><input id="qp-attn" class="qp-in" type="text" placeholder="Mr. ..."></div>
                     <div><label class="qp-l" for="qp-phone">Phone / WhatsApp</label><input id="qp-phone" class="qp-in" type="tel"></div>
@@ -9531,7 +9551,7 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
         <input id="qp-crm-search" class="qp-in" type="search" placeholder="Search the old CRM spreadsheet…" autocomplete="off"
             oninput="qpCrmSearch(this.value)" onfocus="qpCrmSearch(this.value)">
         <div id="qp-crm-results" class="hidden" style="border:1px solid #e2e8f0;border-radius:9px;margin-top:6px;overflow:hidden;max-height:240px;overflow-y:auto"></div>
-        <p class="qp-hint" id="qp-crm-hint">Products from the spreadsheet your old CRM exported. Name, price, description, specifications, HSN and tax come across with it.</p>
+        <p class="qp-hint" id="qp-crm-hint">Products from the old CRM. Name, price, description, picture, HSN and tax come across with it.</p>
       </div>
       <div id="qp-crm-promote" class="hidden" style="margin-bottom:10px"></div>
       <div id="qp-pics" class="hidden" style="margin-top:10px"></div>
@@ -14495,6 +14515,8 @@ function tlpCrmSheetId(link) {
 // Which column is which. Checked longest-first so "unit price" does not match
 // before "price", and so a "description" column never gets taken for a name.
 var TLP_CRM_COLS = [
+    ['image', [/^image(\s*(file|url|name))?$/i, /^(photo|picture)/i]],
+    ['category', [/^(product\s*)?(category|group)$/i]],
     ['code',  [/^(item|product|material|part)\s*(code|no|number|id)$/i, /^sku$/i, /^code$/i, /^id$/i]],
     ['hsn',   [/hsn/i, /^sac$/i]],
     ['gst',   [/^(gst|tax|vat)\s*(%|rate|percent)?$/i]],
@@ -14539,6 +14561,17 @@ async function tlpCrmFetch(link) {
     var wb = XLSX.read(buf, { type: 'array' });
     var sheet = wb.Sheets[wb.SheetNames[0]];
     var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false, defval: '' });
+    return tlpCrmParse(grid);
+}
+// A picture is either a full address, or the name of a file in the app's crm-images folder.
+function tlpCrmImgUrl(v) {
+    v = String(v === null || v === undefined ? '' : v).trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v)) return v;
+    if (!/^[\w.\- ]+\.(jpe?g|png|webp|gif)$/i.test(v)) return '';
+    try { return new URL('crm-images/' + encodeURIComponent(v), document.baseURI).href; } catch (e) { return ''; }
+}
+function tlpCrmParse(grid) {
     if (!grid.length) throw new Error('That sheet is empty.');
     // the heading row is the first with two or more non-empty cells
     var h = 0;
@@ -14559,7 +14592,9 @@ async function tlpCrmFetch(link) {
             desc: map.desc !== undefined ? String(row[map.desc] || '').trim() : '',
             specs: map.specs !== undefined ? String(row[map.specs] || '').trim() : '',
             hsn: map.hsn !== undefined ? String(row[map.hsn] || '').trim() : '',
-            gst: map.gst !== undefined ? tlpCrmNum(row[map.gst]) : 0
+            gst: map.gst !== undefined ? tlpCrmNum(row[map.gst]) : 0,
+            image: map.image !== undefined ? tlpCrmImgUrl(row[map.image]) : '',
+            category: map.category !== undefined ? String(row[map.category] || '').trim() : ''
         });
     }
     return { rows: out, headers: headers, map: map, count: out.length };
@@ -14571,6 +14606,18 @@ function tlpCrmLoad(force) {
     if (!force && TLP_CRM.loadedAt && (Date.now() - TLP_CRM.loadedAt) < TLP_CRM_KEEP) return Promise.resolve(TLP_CRM);
     if (TLP_CRM_INFLIGHT) return TLP_CRM_INFLIGHT;
     TLP_CRM_INFLIGHT = (async function () {
+        // The old CRM sheet kept privately in Drive is read through the login. If the
+        // backend does not offer that yet, the linked file is read as before.
+        try {
+            var viaLogin = await tlpApi({ action: 'oldcrm_products' });
+            if (viaLogin && !viaLogin.error && viaLogin.data && viaLogin.data.rows && viaLogin.data.rows.length > 1) {
+                var parsed = tlpCrmParse(viaLogin.data.rows);
+                if (parsed.count) {
+                    TLP_CRM = { rows: parsed.rows, loadedAt: Date.now(), source: 'login', error: '', loading: false, headers: parsed.headers, map: parsed.map };
+                    return TLP_CRM;
+                }
+            }
+        } catch (e) {}
         var link = await tlpCrmLink();
         if (!link) { TLP_CRM.error = ''; TLP_CRM.rows = []; return TLP_CRM; }
         try {
@@ -14722,7 +14769,9 @@ async function qpCrmSearch(q) {
         var sub = [p.code ? 'code ' + p.code : '', p.hsn ? 'HSN ' + p.hsn : '', p.price ? qpCurLabel() + qpMoney(p.price) : 'no price'].filter(Boolean).join(' \u00b7 ');
         return '<button type="button" data-qp-crm="' + i + '" '
             + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
-            + '<span style="width:30px;height:24px;border-radius:5px;background:#ede9fe;color:#6d28d9;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">CRM</span>'
+            + (p.image
+                ? '<img src="' + qpPickEsc(p.image) + '" alt="" loading="lazy" style="width:44px;height:44px;border-radius:7px;border:1px solid #e2e8f0;object-fit:contain;background:#fff;flex:none">'
+                : '<span style="width:30px;height:24px;border-radius:5px;background:#ede9fe;color:#6d28d9;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">CRM</span>')
             + '<span style="flex:1;min-width:0">'
             + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + qpPickEsc(p.name)
             + (hit.near ? ' <span style="font-size:9.5px;font-weight:700;color:#b45309;background:#fef3c7;padding:1px 5px;border-radius:5px">close match</span>' : '')
@@ -14747,6 +14796,9 @@ function qpCrmPick(i) {
         if (p.gst) set('qp-gst-rate', p.gst);
         if (p.desc) set('qp-desc', p.desc);
         if (p.specs) set('qp-specs', p.specs.split(/\s*[;|\n]\s*/).filter(Boolean).join('\n'));
+        var picField = document.getElementById('qp-image-urls');
+        if (picField) picField.value = p.image || '';
+        try { qpPicState = p.image ? { id: 'crm:' + p.name, shots: [{ url: p.image }], chosen: 0 } : null; qpPicRender(); } catch (e) {}
         if (p.code) {
             var ref = document.getElementById('qp-ref');
             if (ref && !String(ref.value || '').trim()) ref.value = 'Old CRM code ' + p.code;
@@ -14755,7 +14807,7 @@ function qpCrmPick(i) {
         window.qpExtraProducts = window.qpExtraProducts || [];
         window.qpExtraProducts.push({
             name: p.name, qty: 1, rate: p.price || 0, hsn: p.hsn || '',
-            desc: [p.desc, p.specs].filter(Boolean).join('\n'), links: [], imageUrls: []
+            desc: [p.desc, p.specs].filter(Boolean).join('\n'), links: [], imageUrls: p.image ? [p.image] : []
         });
         if (typeof qpRenderProducts === 'function') qpRenderProducts();
     }
@@ -15119,6 +15171,422 @@ function qpLiveShell(inner, onPhone) {
         + '</div>';
 }
 
+</script>
+<script>
+// =====================================================================================================
+// Old CRM clients (searched on the server, never downloaded) and the Old Products tab
+// =====================================================================================================
+// The old CRM held about 2,30,000 clients. That is far too many to load into the app, and
+// a list that size should not sit on every phone. So the app sends what was typed to the
+// backend, the backend searches, and only the matching clients come back.
+var TLP_OC = { cache: {}, timers: {}, last: {}, rows: {}, data: {}, total: 230693, open: null };
+
+function tlpOcNum(n) { try { return Number(n).toLocaleString('en-IN'); } catch (e) { return String(n); } }
+function tlpOcList(s) { return String(s || '').split(/;\s*/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function tlpOcWa(phone) {
+    var d = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.length < 8) return '';
+    return 'https://wa.me/' + (d.length === 10 ? '91' + d : d);
+}
+async function tlpOcFetch(q, limit) {
+    var key = String(q).trim().toLowerCase() + '|' + (limit || 30);
+    if (TLP_OC.cache[key]) return TLP_OC.cache[key];
+    var r = await tlpApi({ action: 'clientdb_search', q: String(q).trim(), limit: limit || 30 });
+    if (r.error) {
+        var m = String(r.error.message || '');
+        return { rows: [], error: /unknown action/i.test(m) ? 'The old CRM client list is not switched on yet.' : m };
+    }
+    var d = r.data || {};
+    d.rows = d.rows || [];
+    if (d.total) TLP_OC.total = d.total;
+    TLP_OC.cache[key] = d;
+    return d;
+}
+// One waiting search per box. A newer keystroke replaces the older one, and an answer
+// that arrives after the box has changed is dropped.
+function tlpOcLater(slot, q, limit, done) {
+    clearTimeout(TLP_OC.timers[slot]);
+    TLP_OC.last[slot] = q;
+    var key = String(q).trim().toLowerCase() + '|' + (limit || 30);
+    if (TLP_OC.cache[key]) { done(TLP_OC.cache[key]); return; }
+    TLP_OC.timers[slot] = setTimeout(async function () {
+        var d = await tlpOcFetch(q, limit);
+        if (TLP_OC.last[slot] !== q) return;
+        done(d);
+    }, 650);
+}
+function tlpOcStop(slot) { clearTimeout(TLP_OC.timers[slot]); TLP_OC.last[slot] = ''; }
+
+// "Name (Role) | phones | emails", one person per line
+function tlpOcPersons(r) {
+    // a "person" who is only the company's own name again is not a person
+    var same = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    return String(r.contact_persons || '').split('\n').map(function (line) {
+        var parts = line.split(' | '), head = String(parts[0] || '').trim(), m = head.match(/^(.*\S)\s*\(([^()]*)\)$/);
+        var p = { name: m ? m[1] : head, role: m ? m[2] : '', phones: [], emails: [] };
+        parts.slice(1).forEach(function (x) {
+            x.split(/,\s*/).forEach(function (v) { v = v.trim(); if (!v) return; if (v.indexOf('@') > 0) p.emails.push(v); else p.phones.push(v); });
+        });
+        return p;
+    }).filter(function (p) { return p.name && !(r.type === 'Company' && same(p.name) === same(r.name)); });
+}
+function tlpOcStateCode(r) {
+    var c = String(r.country || '').trim().toLowerCase();
+    if (c && c !== 'india') return 'EX';
+    var s = String(r.state || '').trim().toLowerCase();
+    if (!s) return '';
+    var alias = { orissa: 'odisha', pondicherry: 'puducherry', uttaranchal: 'uttarakhand', 'nct of delhi': 'delhi', 'new delhi': 'delhi' };
+    var norm = function (x) { return String(x).toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, ''); };
+    s = norm(alias[s] || s);
+    var keys = Object.keys(TLP_GST_STATES);
+    for (var i = 0; i < keys.length; i++) if (norm(TLP_GST_STATES[keys[i]]) === s) return keys[i];
+    return '';
+}
+// An old CRM client in the shape the rest of the app uses for a client
+function tlpOcToClient(r, personIndex) {
+    var ps = tlpOcPersons(r), p = ps[personIndex || 0] || null, phones = tlpOcList(r.phones), emails = tlpOcList(r.emails);
+    var isCompany = r.type === 'Company';
+    var addr = String(r.address || '');
+    if (r.pin && addr.indexOf(r.pin) === -1) addr = addr ? addr + ' - ' + r.pin : '';
+    var others = [];
+    var mainPhone = (isCompany && p && p.phones[0]) || phones[0] || '';
+    var restPhones = phones.filter(function (x) { return x !== mainPhone; });
+    if (restPhones.length) others.push('Other phones: ' + restPhones.slice(0, 6).join(', '));
+    var restPeople = ps.filter(function (x) { return x !== p; }).map(function (x) { return x.name + (x.phones[0] ? ' ' + x.phones[0] : ''); });
+    if (isCompany && restPeople.length) others.push('Other persons: ' + restPeople.slice(0, 6).join(', '));
+    return {
+        name: r.name, contact: isCompany && p ? p.name : '', phone: mainPhone,
+        email: (isCompany && p && p.emails[0]) || emails[0] || '', address: addr, city: r.city || '',
+        state_code: tlpOcStateCode(r), gstin: r.gstin || '', notes: others.join(' | ').slice(0, 480), source: 'Mera CRM'
+    };
+}
+function tlpOcPlace(r) { return [r.city, r.state && r.state !== r.city ? r.state : '', r.country && r.country !== 'India' ? r.country : ''].filter(Boolean).join(', '); }
+function tlpOcHistory(r) {
+    var out = [];
+    if (r.proformas > 0) out.push(r.proformas + (r.proformas === 1 ? ' proforma' : ' proformas'));
+    if (r.tax_invoices > 0) out.push(r.tax_invoices + (r.tax_invoices === 1 ? ' invoice' : ' invoices'));
+    return out.join(' \u00b7 ');
+}
+
+// ---------- in the quotation: the same "Find an existing client" box ----------
+function qpOcType() {
+    var inp = document.getElementById('qp-client-search'), box = document.getElementById('qp-oc-results'), hint = document.getElementById('qp-oc-hint');
+    if (!inp || !box) return;
+    var q = String(inp.value || '').trim();
+    if (q.length < 3) {
+        tlpOcStop('qp'); box.classList.add('hidden'); box.innerHTML = '';
+        if (hint) hint.classList.add('hidden');
+        return;
+    }
+    if (hint) { hint.classList.remove('hidden'); hint.style.color = ''; hint.textContent = 'Searching all ' + tlpOcNum(TLP_OC.total) + ' clients from the old CRM\u2026'; }
+    tlpOcLater('qp', q, 30, qpOcDraw);
+}
+function qpOcDraw(d) {
+    var box = document.getElementById('qp-oc-results'), hint = document.getElementById('qp-oc-hint');
+    if (!box) return;
+    TLP_OC.rows.qp = d.rows || [];
+    if (d.error || !TLP_OC.rows.qp.length) {
+        box.classList.add('hidden'); box.innerHTML = '';
+        if (hint) {
+            hint.classList.remove('hidden');
+            hint.style.color = d.error ? '#b45309' : '';
+            hint.textContent = d.error ? d.error : 'No client in the old CRM matches that.';
+        }
+        return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = TLP_OC.rows.qp.map(function (r, i) {
+        var ps = tlpOcPersons(r), ph = tlpOcList(r.phones)[0] || '';
+        var sub = [tlpOcPlace(r), ph, ps.length ? ps.length + (ps.length === 1 ? ' contact person' : ' contact persons') : ''].filter(Boolean).join(' \u00b7 ');
+        return '<div style="display:flex;align-items:stretch;border-bottom:1px solid #f1f5f9;background:#fff">'
+            + '<button type="button" onclick="qpOcUse(' + i + ')" style="flex:1;min-width:0;text-align:left;padding:8px 10px">'
+            + '<span style="display:block;font-size:12.5px;font-weight:700;color:#0f172a">' + tlpE(r.name) + '</span>'
+            + (sub ? '<span style="display:block;font-size:10.5px;color:#64748b">' + tlpE(sub) + '</span>' : '')
+            + '</button>'
+            + '<button type="button" onclick="tlpOcOpen(\'qp\',' + i + ')" style="flex:none;font-size:10.5px;font-weight:700;color:#2563eb;padding:8px 10px;white-space:nowrap">Details \u203a</button>'
+            + '</div>';
+    }).join('');
+    if (hint) {
+        hint.classList.remove('hidden'); hint.style.color = '';
+        hint.textContent = TLP_OC.rows.qp.length + ' found in ' + tlpOcNum(TLP_OC.total) + ' clients from the old CRM. Tap one to fill the form.'
+            + (d.more ? ' These are the closest: type more to narrow it down.' : '');
+    }
+}
+function qpOcFill(r, personIndex) {
+    var c = tlpOcToClient(r, personIndex);
+    // a client's details are replaced as a whole, so nothing of the previous client is left behind
+    ['qp-customer', 'qp-attn', 'qp-phone', 'qp-email', 'qp-address', 'qp-gstin'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+    tlpFillClient(c);
+    var g = tlpGstin(c.gstin), msg = document.getElementById('qp-gstin-msg');
+    if (msg) { msg.style.color = g.ok ? '#047857' : ''; msg.textContent = g.ok ? 'Valid GSTIN. State: ' + g.state + ' \u00b7 PAN: ' + g.pan : ''; }
+    return c;
+}
+function qpOcUse(i, personIndex) {
+    var r = (TLP_OC.rows.qp || [])[i];
+    if (!r) return;
+    var c = qpOcFill(r, personIndex);
+    var inp = document.getElementById('qp-client-search'); if (inp) inp.value = '';
+    qpOcType();
+    showNotification('Client details filled: ' + c.name, 'success');
+}
+
+// ---------- full details of one old CRM client ----------
+function tlpOcClose() { var m = document.getElementById('tlp-oc-modal'); if (m) m.remove(); TLP_OC.open = null; }
+function tlpOcOpen(slot, i, personIndex) {
+    var r = (TLP_OC.rows[slot] || [])[i];
+    if (!r) return;
+    TLP_OC.open = { slot: slot, i: i, person: personIndex || 0 };
+    var ps = tlpOcPersons(r), phones = tlpOcList(r.phones), emails = tlpOcList(r.emails), isCompany = r.type === 'Company';
+    var k = function (t) { return '<p style="font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;margin:0 0 2px">' + t + '</p>'; };
+    var v = function (t) { return '<p style="font-size:12.5px;line-height:1.45;color:#0f172a;margin:0;word-break:break-word">' + t + '</p>'; };
+    var sub = [];
+    if (r.also_known_as) sub.push('Also written as: ' + tlpE(r.also_known_as));
+    if (r.merged_from > 1) sub.push(r.merged_from + ' old CRM entries merged');
+    var h = '<div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe;display:flex;gap:10px;align-items:flex-start">'
+        + '<div style="flex:1;min-width:0"><span style="font-size:9px;font-weight:800;border-radius:5px;padding:2px 6px;' + (isCompany ? 'background:#dbeafe;color:#1d4ed8' : 'background:#fef3c7;color:#92400e') + '">' + (isCompany ? 'COMPANY' : 'PERSON') + '</span>'
+        + '<div style="font-size:16px;font-weight:800;color:#0f172a;margin-top:5px;word-break:break-word">' + tlpE(r.name) + '</div>'
+        + (sub.length ? '<div style="font-size:11px;color:#64748b;margin-top:2px">' + sub.join(' \u00b7 ') + '</div>' : '') + '</div>'
+        + '<button type="button" onclick="tlpOcClose()" style="flex:none;font-size:12px;font-weight:700;color:#475569;padding:4px 6px">\u2715 Close</button></div>';
+    h += '<div style="padding:12px 14px;display:grid;gap:10px">';
+    if (ps.length) {
+        h += '<div>' + k(isCompany ? 'Contact persons' + (slot === 'qp' && ps.length > 1 ? ' \u2014 tap the one this quotation is for' : '') : 'Also on this number');
+        ps.forEach(function (p, n) {
+            var on = isCompany && slot === 'qp' && n === TLP_OC.open.person;
+            var line = [p.phones.join(', '), p.emails.join(', ')].filter(Boolean).join(' \u00b7 ');
+            h += '<button type="button" ' + (isCompany && slot === 'qp' ? 'onclick="tlpOcOpen(\'qp\',' + i + ',' + n + ')" ' : 'disabled ')
+                + 'style="display:block;width:100%;text-align:left;border:1px solid ' + (on ? '#2563eb' : '#e2e8f0') + ';background:' + (on ? '#eff6ff' : '#fff') + ';border-radius:9px;padding:7px 9px;margin-top:4px;font-size:12px;color:#0f172a">'
+                + '<b>' + tlpE(p.name) + '</b>' + (p.role ? ' (' + tlpE(p.role) + ')' : '')
+                + (line ? '<span style="display:block;font-size:10.5px;color:#64748b;margin-top:1px;word-break:break-word">' + tlpE(line) + '</span>' : '') + '</button>';
+        });
+        h += '</div>';
+    }
+    if (phones.length) h += '<div>' + k('All phones') + v(phones.map(function (x) { return '<a href="tel:' + tlpE(x.replace(/[^\d+]/g, '')) + '" style="color:#0f172a">' + tlpE(x) + '</a>'; }).join(' \u00b7 ')) + '</div>';
+    if (emails.length) h += '<div>' + k('Emails') + v(emails.map(function (x) { return '<a href="mailto:' + tlpE(x) + '" style="color:#0f172a">' + tlpE(x) + '</a>'; }).join(' \u00b7 ')) + '</div>';
+    var hist = tlpOcHistory(r);
+    if (r.gstin || hist) h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><div>' + k('GSTIN') + v(tlpE(r.gstin || '\u2014')) + '</div><div>' + k('Old CRM history') + v(tlpE(hist || '\u2014')) + '</div></div>';
+    var place = [r.city, r.state, r.pin, r.country].filter(Boolean).join(', ');
+    if (r.address || place) h += '<div>' + k('Address') + v(tlpE(r.address || place)) + (r.address && place ? '<p style="font-size:11px;color:#64748b;margin:2px 0 0">' + tlpE(place) + '</p>' : '') + '</div>';
+    if (r.other_addresses) h += '<div>' + k('Other addresses') + r.other_addresses.split(' | ').map(function (a) { return v(tlpE(a)); }).join('<div style="height:4px"></div>') + '</div>';
+    var wa = tlpOcWa((isCompany && ps[TLP_OC.open.person] && ps[TLP_OC.open.person].phones[0]) || phones[0]);
+    var btn = 'font-size:12px;font-weight:700;border-radius:10px;padding:10px 12px;text-align:center;display:block;';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px">';
+    if (slot === 'qp') h += '<button type="button" onclick="tlpOcUseOpen()" style="' + btn + 'grid-column:1/-1;background:#2563eb;color:#fff;padding:12px">Use this client in the quotation</button>';
+    else if (tlpCan('quotes')) h += '<button type="button" onclick="tlpOcQuote(\'' + slot + '\',' + i + ')" style="' + btn + 'grid-column:1/-1;background:#2563eb;color:#fff;padding:12px">Make a quotation for this client</button>';
+    if (slot !== 'qp' && tlpCan('clients')) h += '<button type="button" onclick="tlpOcSave(\'' + slot + '\',' + i + ',this)" style="' + btn + 'background:#fff;border:1px solid #cbd5e1;color:#334155">Save to my client list</button>';
+    if (wa) h += '<a href="' + wa + '" target="_blank" rel="noopener" style="' + btn + 'background:#16a34a;color:#fff">WhatsApp</a>';
+    h += '</div></div>';
+    var m = document.getElementById('tlp-oc-modal');
+    if (!m) {
+        m = document.createElement('div');
+        m.id = 'tlp-oc-modal';
+        m.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;justify-content:center;padding:0';
+        m.addEventListener('click', function (e) { if (e.target === m) tlpOcClose(); });
+        document.body.appendChild(m);
+    }
+    m.innerHTML = '<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)">' + h + '</div>';
+    if (window.innerWidth >= 640) { m.style.alignItems = 'center'; m.style.padding = '16px'; m.firstChild.style.borderRadius = '18px'; }
+}
+function tlpOcUseOpen() {
+    var o = TLP_OC.open;
+    if (!o) return;
+    tlpOcClose();
+    qpOcUse(o.i, o.person);
+}
+function tlpOcQuote(slot, i) {
+    var r = (TLP_OC.rows[slot] || [])[i];
+    if (!r) return;
+    tlpOcClose();
+    qpNewQuote();
+    var c = qpOcFill(r, 0);
+    var mode = document.getElementById('qp-mode');
+    if (mode) mode.textContent = 'New quote for ' + c.name + ': add the products.';
+}
+async function tlpOcSave(slot, i, btn) {
+    var r = (TLP_OC.rows[slot] || [])[i];
+    if (!r) return;
+    var c = tlpOcToClient(r, 0), key = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var had = tlpClients.find(function (x) { return key(x.name) === key(c.name) && (key(x.phone) === key(c.phone) || !c.phone || !x.phone); });
+    if (had) { showNotification(c.name + ' is already in your client list.', 'info'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving\u2026'; }
+    var res = await dataClient.from('clients').insert(c);
+    if (res.error) { if (btn) { btn.disabled = false; btn.textContent = 'Save to my client list'; } showNotification('Could not save: ' + res.error.message, 'error'); return; }
+    await tlpLoadClients();
+    tlpOcClose();
+    tlpRenderClients();
+    showNotification(c.name + ' saved to your client list.', 'success');
+}
+
+// ---------- on the Clients tab: old CRM clients below the app's own ----------
+function tlpOcTabNote(text) { return '<p class="text-[11px] text-slate-500 px-1">' + text + '</p>'; }
+function tlpOcTab() {
+    var box = document.getElementById('clients-old');
+    if (!box) return;
+    var g = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var q = g('cl-search');
+    if (g('cl-source') || g('cl-by')) { tlpOcStop('cl'); box.innerHTML = tlpOcTabNote('Clients from the old CRM are not shown while a source or \u201cadded by\u201d is chosen above.'); return; }
+    if (q.length < 3) {
+        tlpOcStop('cl');
+        box.innerHTML = tlpOcTabNote('Type 3 or more letters in the search box to also search the <b>' + tlpOcNum(TLP_OC.total) + '</b> clients from the old CRM: name, person, phone, email or city.');
+        return;
+    }
+    if (TLP_OC.data.clq !== q) {
+        var wait = document.getElementById('clients-old-wait');
+        if (wait) wait.textContent = 'Searching the old CRM clients\u2026';
+        else box.insertAdjacentHTML('afterbegin', '<p id="clients-old-wait" class="text-[11px] text-slate-500 px-1 mb-2">Searching the old CRM clients\u2026</p>');
+    }
+    tlpOcLater('cl', q, 50, function (d) { TLP_OC.data.cl = d; TLP_OC.data.clq = q; tlpOcTabDraw(); });
+}
+function tlpOcTabDraw() {
+    var box = document.getElementById('clients-old'), d = TLP_OC.data.cl;
+    if (!box || !d) return;
+    if (d.error) { box.innerHTML = '<p class="text-[11px] px-1" style="color:#b45309">Old CRM clients: ' + tlpE(d.error) + '</p>'; return; }
+    var g = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var st = g('cl-state'), city = g('cl-city').toLowerCase(), has = g('cl-has');
+    var rows = (d.rows || []).filter(function (r) {
+        if (st && tlpOcStateCode(r) !== st) return false;
+        if (city && String(r.city + ' ' + r.address).toLowerCase().indexOf(city) === -1) return false;
+        if (has === 'gstin' && !r.gstin) return false;
+        if (has === 'nogstin' && r.gstin) return false;
+        if (has === 'phone' && !r.phones) return false;
+        if (has === 'email' && !r.emails) return false;
+        return true;
+    });
+    TLP_OC.rows.cl = rows;
+    var head = '<p class="text-xs font-bold text-slate-800 px-1 mb-2">From the old CRM: ' + rows.length + ' found <span class="font-normal text-slate-500">in ' + tlpOcNum(TLP_OC.total) + ' clients'
+        + (d.more ? '. These are the closest: type more to narrow it down' : '') + '.</span></p>';
+    if (!rows.length) { box.innerHTML = head; return; }
+    box.innerHTML = head + '<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="w-full text-xs text-left"><thead><tr class="text-slate-500 border-b border-slate-200"><th class="p-2.5">Client</th><th class="p-2.5">Contact</th><th class="p-2.5">Phone / email</th><th class="p-2.5">Place</th><th class="p-2.5">GSTIN</th><th class="p-2.5">Source</th><th class="p-2.5"></th></tr></thead><tbody>'
+        + rows.map(function (r, i) {
+            var ps = tlpOcPersons(r), phones = tlpOcList(r.phones), emails = tlpOcList(r.emails), wa = tlpOcWa(phones[0]), hist = tlpOcHistory(r);
+            var more = function (n) { return n > 0 ? ' <span class="text-slate-400">+' + n + '</span>' : ''; };
+            return '<tr class="border-b border-slate-100 align-top">'
+                + '<td class="p-2.5 font-semibold text-slate-900"><button type="button" class="text-left font-semibold" onclick="tlpOcOpen(\'cl\',' + i + ')">' + tlpE(r.name) + '</button></td>'
+                + '<td class="p-2.5">' + (r.type === 'Company' && ps[0] ? tlpE(ps[0].name) + more(ps.length - 1) : '') + '</td>'
+                + '<td class="p-2.5">' + tlpE(phones[0] || '') + more(phones.length - 1) + (emails[0] ? (phones[0] ? '<br>' : '') + '<span class="text-slate-500">' + tlpE(emails[0]) + '</span>' : '') + '</td>'
+                + '<td class="p-2.5">' + tlpE(tlpOcPlace(r)) + '</td><td class="p-2.5">' + tlpE(r.gstin || '') + '</td>'
+                + '<td class="p-2.5 text-slate-500">Mera CRM' + (hist ? '<br>' + tlpE(hist) : '') + '</td>'
+                + '<td class="p-2.5 whitespace-nowrap text-right font-bold">'
+                + (tlpCan('quotes') ? '<button type="button" class="text-blue-700 mr-3" onclick="tlpOcQuote(\'cl\',' + i + ')">Quote</button>' : '')
+                + (wa ? '<a class="text-emerald-700 mr-3" target="_blank" rel="noopener" href="' + wa + '">WhatsApp</a>' : '')
+                + '<button type="button" class="text-slate-700" onclick="tlpOcOpen(\'cl\',' + i + ')">Details</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+}
+
+// ---------- the Old Products tab ----------
+var TLP_OP = { page: 60, shown: 60, view: [], cats: '' };
+function tlpOpMoney(p) { return p.price ? '\u20b9' + tlpOcNum(Math.round(p.price)) : 'No price'; }
+async function tlpOpRender(reset) {
+    var box = document.getElementById('op-list'), cnt = document.getElementById('op-count');
+    if (!box) return;
+    if (reset) TLP_OP.shown = TLP_OP.page;
+    if (!TLP_CRM.loadedAt) box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">Reading the old products\u2026</p>';
+    var store = await tlpCrmLoad(false);
+    if (store.error || !store.rows.length) {
+        if (cnt) cnt.textContent = '';
+        box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">' + tlpE(store.error || 'No old CRM products are linked yet. An administrator can add them in Admin \u203a Old CRM.') + '</p>';
+        return;
+    }
+    var all = store.rows, g = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    var catSel = document.getElementById('op-cat');
+    if (catSel && TLP_OP.cats !== String(store.loadedAt)) {
+        var count = {};
+        all.forEach(function (p) { var c = p.category || ''; if (c) count[c] = (count[c] || 0) + 1; });
+        var keep = catSel.value;
+        catSel.innerHTML = '<option value="">All categories</option>' + Object.keys(count).sort(function (a, b) { return count[b] - count[a] || a.localeCompare(b); })
+            .map(function (c) { return '<option value="' + tlpE(c) + '">' + tlpE(c) + ' (' + count[c] + ')</option>'; }).join('');
+        catSel.value = keep;
+        TLP_OP.cats = String(store.loadedAt);
+    }
+    var words = qpProdNorm(g('op-search')).split(' ').filter(Boolean), cat = g('op-cat'), sort = g('op-sort');
+    var picOnly = !!(document.getElementById('op-pic') || {}).checked;
+    var view = all.filter(function (p) {
+        if (cat && p.category !== cat) return false;
+        if (picOnly && !p.image) return false;
+        if (!words.length) return true;
+        // a word must start a word of the name, code or category; a number may also start the HSN
+        if (!p._tok) p._tok = qpProdNorm([p.name, p.code, p.category].filter(Boolean).join(' ')).split(' ');
+        for (var i = 0; i < words.length; i++) {
+            var w = words[i], ok = false;
+            for (var k = 0; k < p._tok.length && !ok; k++) ok = p._tok[k].indexOf(w) === 0 || (w.length >= 4 && p._tok[k].indexOf(w) > 0);
+            if (!ok && /^\d{4,}$/.test(w) && String(p.hsn || '').indexOf(w) === 0) ok = true;
+            if (!ok) return false;
+        }
+        return true;
+    });
+    if (sort === 'lo' || sort === 'hi') {
+        view = view.slice().sort(function (a, b) { return (!a.price) - (!b.price) || (sort === 'lo' ? a.price - b.price : b.price - a.price); });
+    } else if (words.length) {
+        var first = words[0], rank = function (p) { var n = qpProdNorm(p.name); return n.indexOf(first) === 0 ? 0 : (' ' + n).indexOf(' ' + first) !== -1 ? 1 : 2; };
+        view = view.slice().sort(function (a, b) { return rank(a) - rank(b); });
+    }
+    TLP_OP.view = view;
+    var withPic = all.filter(function (p) { return p.image; }).length;
+    if (cnt) cnt.textContent = (view.length === all.length ? tlpOcNum(all.length) + ' products from the old CRM' : tlpOcNum(view.length) + ' of ' + tlpOcNum(all.length) + ' products from the old CRM')
+        + ' \u00b7 ' + tlpOcNum(withPic) + ' with picture';
+    if (!view.length) { box.innerHTML = '<p class="text-xs text-slate-500 py-8 text-center">No old product matches that.</p>'; return; }
+    var canQuote = tlpCan('quotes');
+    box.innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">' + view.slice(0, TLP_OP.shown).map(function (p, i) {
+        var sub = [p.hsn ? 'HSN ' + p.hsn : (p.code ? 'code ' + p.code : ''), p.gst ? 'GST ' + p.gst + '%' : ''].filter(Boolean).join(' \u00b7 ');
+        return '<div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">'
+            + '<button type="button" onclick="tlpOpOpen(' + i + ')" class="block w-full text-left">'
+            + (p.image ? '<img src="' + tlpE(p.image) + '" alt="" loading="lazy" class="w-full h-28 sm:h-32 object-contain bg-white border-b border-slate-100">'
+                       : '<div class="w-full h-28 sm:h-32 flex items-center justify-center bg-slate-50 text-[11px] text-slate-400 border-b border-slate-100">No picture in old CRM</div>')
+            + '<div class="p-2.5"><p class="text-xs font-bold text-slate-900 leading-snug" style="min-height:2.5em;word-break:break-word">' + tlpE(p.name) + '</p>'
+            + '<p class="text-[10.5px] text-slate-500 mt-0.5">' + tlpE(sub || '\u00a0') + '</p>'
+            + '<p class="text-sm font-extrabold text-blue-700 mt-1">' + tlpOpMoney(p) + '</p></div></button>'
+            + (canQuote ? '<div class="px-2.5 pb-2.5 mt-auto"><button type="button" onclick="tlpOpAdd(' + i + ')" class="w-full rounded-lg px-2 py-2 text-[11px] font-bold bg-blue-600 text-white">Add to quotation</button></div>' : '')
+            + '</div>';
+    }).join('') + '</div>'
+        + (view.length > TLP_OP.shown ? '<div class="text-center mt-4"><button type="button" onclick="TLP_OP.shown+=TLP_OP.page;tlpOpRender()" class="rounded-lg px-4 py-2 text-xs font-bold bg-white border border-slate-300 text-slate-800">Show more (' + tlpOcNum(view.length - TLP_OP.shown) + ' left)</button></div>' : '');
+}
+function tlpOpClose() { var m = document.getElementById('tlp-op-modal'); if (m) m.remove(); }
+function tlpOpOpen(i) {
+    var p = TLP_OP.view[i];
+    if (!p) return;
+    var chips = [p.code ? 'Code ' + p.code : '', p.hsn ? 'HSN ' + p.hsn : '', p.gst ? 'GST ' + p.gst + '%' : '', p.category || ''].filter(Boolean)
+        .map(function (c) { return '<span style="font-size:10.5px;font-weight:700;border:1px solid #e2e8f0;border-radius:999px;padding:3px 9px;color:#475569;background:#f8fafc">' + tlpE(c) + '</span>'; }).join(' ');
+    var text = [p.desc, p.specs].filter(Boolean).join('\n\n');
+    var h = '<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid #e2e8f0">'
+        + '<div style="flex:1;min-width:0;font-size:15px;font-weight:800;color:#0f172a;word-break:break-word">' + tlpE(p.name) + '</div>'
+        + '<button type="button" onclick="tlpOpClose()" style="flex:none;font-size:12px;font-weight:700;color:#475569;padding:4px 6px">\u2715 Close</button></div>'
+        + '<div style="padding:12px 14px;display:grid;gap:10px">'
+        + (p.image ? '<img src="' + tlpE(p.image) + '" alt="" style="width:100%;max-height:300px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:10px">' : '')
+        + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:18px;font-weight:800;color:#1d4ed8;margin-right:6px">' + tlpOpMoney(p) + '</span>' + chips + '</div>'
+        + (text ? '<div style="font-size:12px;line-height:1.5;color:#334155;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;border:1px solid #f1f5f9;border-radius:10px;padding:9px 11px;background:#f8fafc">' + tlpE(text) + '</div>' : '')
+        + (tlpCan('quotes') ? '<button type="button" onclick="tlpOpAdd(' + i + ')" style="font-size:12px;font-weight:700;border-radius:10px;padding:12px;background:#2563eb;color:#fff">Add to quotation</button>' : '')
+        + '</div>';
+    var m = document.getElementById('tlp-op-modal');
+    if (!m) {
+        m = document.createElement('div');
+        m.id = 'tlp-op-modal';
+        m.style.cssText = 'position:fixed;inset:0;z-index:45;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;justify-content:center';
+        m.addEventListener('click', function (e) { if (e.target === m) tlpOpClose(); });
+        document.body.appendChild(m);
+    }
+    m.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)">' + h + '</div>';
+    if (window.innerWidth >= 640) { m.style.alignItems = 'center'; m.style.padding = '16px'; m.firstChild.style.borderRadius = '18px'; }
+}
+// The product goes onto the quotation the same way as from the search inside the quotation.
+function tlpOpAdd(i) {
+    var p = TLP_OP.view[i];
+    if (!p) return;
+    if (!tlpCan('quotes')) { showNotification('Your login does not have access to quotations. Ask the administrator.', 'error'); return; }
+    tlpOpClose();
+    var main = String((document.getElementById('qp-machine') || {}).value || '').trim();
+    if (main) openQuotePdf(); else qpNewQuote();
+    window.__crmHits = [p];
+    qpCrmPick(0);
+}
+
+// ---------- joining these to the screens that are already there ----------
+(function () {
+    var pickBase = qpPickClient;
+    qpPickClient = function (value) { pickBase(value); try { qpOcType(); } catch (e) {} };
+    var renderBase = tlpRenderClients;
+    tlpRenderClients = function () { renderBase(); try { tlpOcTab(); } catch (e) {} };
+    var tabBase = showTab;
+    showTab = function (tabId) { tabBase(tabId); if (tabId === 'oldproducts') tlpOpRender(true); };
+})();
 </script>
 <script>
 /* ---------------------------------------------------------------

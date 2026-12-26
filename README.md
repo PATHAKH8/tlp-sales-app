@@ -39,3 +39,14 @@ scores every page for Google, and publishes it as a static site to its own GitHu
 - `website/index.html` – the builder. `website/gen.js` – makes the pages, SEO tags, sitemap and enquiry cart. `website/publish.js` – photos, ZIP and GitHub publishing.
 - The GitHub key is typed by the admin on the Publish tab and stays in that browser only. It is never stored in this repo.
 - Prices and buying rates are filtered out of every published page.
+
+## Old CRM clients and old products
+- **Clients.** The old CRM's client list (about 2,30,000 clients after merging duplicates) is kept in private Google Sheets.
+  It is never loaded into the app. The quotation's "Find an existing client" box and the Clients tab send what was typed to
+  the backend, which searches and sends back only the matching clients. Any approved login can search; nobody can download the list.
+- **Old products.** The old CRM's product list is read from a private Google Sheet through the login. It is searched inside the
+  quotation ("Or find it in the old CRM") and browsed in the **Old Products** tab.
+- **Pictures.** `crm-images/` holds the old CRM's product pictures. The product sheet's "Image" column names the file.
+- The backend side is a separate file, `ClientDB.gs`, kept privately with `Code.gs`. It needs two lines in `route_()`:
+  `case 'clientdb_search': return clientDbSearch_(req);` and `case 'oldcrm_products': return oldCrmProducts_(req);`
+- Until the backend has that file, the app says the old list is "not switched on yet" and everything else works as before.
