@@ -133,6 +133,7 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  truck: '<path d="M2 6h12v10H2z"/><path d="M14 10h4l4 3v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.5 4 5.5 4 9s-1.2 6.5-4 9c-2.8-2.5-4-5.5-4-9s1.2-6.5 4-9z"/>'
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.link}</svg>`;
@@ -143,7 +144,8 @@ const BUILTIN = [
   { id: 'leadhub', name: 'Lead Hub', desc: 'All lead sources', url: '../leadhub/', color: '#C2410C', icon: 'funnel', adminOnly: true },
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] },
   { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] },
-  { id: 'website', name: 'Website', desc: 'Product websites and SEO', url: '../website/', color: '#12408F', icon: 'globe', adminOnly: true }
+  { id: 'website', name: 'Website', desc: 'Product websites and SEO', url: '../website/', color: '#12408F', icon: 'globe', adminOnly: true },
+  { id: 'despatch', name: 'Despatch', desc: 'Which truck fits the load', url: '../despatch/', color: '#1D4E9E', icon: 'truck', tile: true }   // tile: shown or hidden per person, like an added app
 ];
 function defaultHome() {
   return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [
@@ -166,7 +168,7 @@ function readHome(raw) {
     h.custom.push({ id: String(c.id || 'app' + n).replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'app' + n, name: String(c.name).trim().slice(0, 30), desc: String(c.desc || '').slice(0, 60),
       url: okUrl(c.url) ? String(c.url).trim() : '', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[n % COLORS.length], icon: IC[c.icon] ? c.icon : 'link', adminOnly: !!c.adminOnly });
   });
-  Object.keys(p.hidden || {}).forEach(k => { if (Array.isArray(p.hidden[k]) && h.custom.some(c => c.id === k)) { const l = p.hidden[k].map(String).slice(0, 500); if (l.length) h.hidden[k] = l; } });
+  Object.keys(p.hidden || {}).forEach(k => { if (Array.isArray(p.hidden[k]) && (h.custom.some(c => c.id === k) || BUILTIN.some(b => b.tile && b.id === k))) { const l = p.hidden[k].map(String).slice(0, 500); if (l.length) h.hidden[k] = l; } });
   Object.keys(p.lock || {}).forEach(k => {
     if (!LOCK_REMOVES[k] || !p.lock[k]) return; const had = {}, src = p.lock[k].had || {};
     Object.keys(src).slice(0, 500).forEach(id => { if (Array.isArray(src[id])) had[String(id)] = src[id].filter(x => PARTS.indexOf(x) !== -1); });
@@ -210,7 +212,7 @@ function allApps(home) {
 }
 function myApps() {
   const admin = isAdmin(S.me), hub = S.home.hubOpen && S.home.hubUsers.indexOf(String(S.me.id)) !== -1;
-  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly || (a.id === 'leadhub' && hub)) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)) && (admin || !a.custom || (S.home.hidden[a.id] || []).indexOf(String(S.me.id)) === -1));
+  return allApps(S.home).filter(a => !S.home.off[a.id] && (admin || !a.adminOnly || (a.id === 'leadhub' && hub)) && (!a.parts || hasAny(S.me, a.parts)) && (a.url || (admin && a.needsUrl)) && (admin || !(a.custom || a.tile) || (S.home.hidden[a.id] || []).indexOf(String(S.me.id)) === -1));
 }
 
 /* ---------- start ---------- */
@@ -360,7 +362,7 @@ const saveBar = dirty => `<div style="display:flex;flex-wrap:wrap;gap:12px;align
 function usersBody() {
   const cos = S.companies, list = S.users.slice().sort((a, b) => (a.approved === true) - (b.approved === true) || String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)));
   const box = (u, key, on, off, label) => `<td class="c"><input type="checkbox" data-u="${esc(u.id)}" data-k="${key}" aria-label="${esc(label)}, ${esc(u.full_name || u.email)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}></td>`;
-  const extra = S.home.custom.filter(c => c.url && !c.adminOnly && !S.home.off[c.id]);
+  const extra = BUILTIN.filter(b => b.tile && !S.home.off[b.id]).concat(S.home.custom.filter(c => c.url && !c.adminOnly && !S.home.off[c.id]));
   const hubCol = S.home.hubOpen && !S.home.off.leadhub;
   const L = S.home.lock, lk = { sales: !!L.sales, stock: !!L.stock, prices: !!(L.prices || L.stock) }, tag = on => on ? '<small>admin only</small>' : '';
   const rows = list.map(u => {
@@ -374,7 +376,7 @@ function usersBody() {
   }).join('');
   return `<div class="panel"><h2 class="sec">Users and access</h2><p class="hint">One team list for every app, and one column for each app on the home screen: tick who sees it. A tick saves straight away. Admins can open everything, so their ticks are locked.</p>
     <div class="x" style="margin-top:14px"><table><thead><tr><th scope="col">User</th><th scope="col" class="c">Active</th><th scope="col">Role</th><th scope="col">Quotes as</th><th scope="col" class="c">Sales${tag(lk.sales)}</th><th scope="col" class="c">Stock${tag(lk.stock)}</th><th scope="col" class="c">Price List${tag(lk.prices)}</th><th scope="col" class="c">Billing</th>${hubCol ? '<th scope="col" class="c">Lead Hub</th>' : ''}${extra.map(c => `<th scope="col" class="c">${esc(c.name)}</th>`).join('')}<th scope="col" class="c">Buying prices</th><th scope="col" class="c">All quotes</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint" style="padding-bottom:16px">${hubCol ? 'Lead Hub opens only for the people ticked here, and they get all of it, settings included.' : 'Lead Hub is admin-only; the team gets its leads inside Sales.'} Price List runs on the Stock login, so ticking it also turns Stock on. What each person may do in Billing (which companies, cancel, e-way bills) is set in Billing › Settings. Branch and stock permissions for each person are set in the Stock app. For an app you added yourself, the tick shows or hides its tile for that person.</p></div>
+    <p class="hint" style="padding-bottom:16px">${hubCol ? 'Lead Hub opens only for the people ticked here, and they get all of it, settings included.' : 'Lead Hub is admin-only; the team gets its leads inside Sales.'} Price List runs on the Stock login, so ticking it also turns Stock on. What each person may do in Billing (which companies, cancel, e-way bills) is set in Billing › Settings. Branch and stock permissions for each person are set in the Stock app. For Despatch, and for an app you added yourself, the tick shows or hides its tile for that person.</p></div>
     <div class="panel"><h2 class="sec">Add a new user</h2><div class="pad">${S.newUser ? `<form class="form" id="nuf" autocomplete="off">
       <label>Full name<input class="in" name="name" required maxlength="60"></label>
       <label>Email<input class="in" name="email" type="email" required></label>

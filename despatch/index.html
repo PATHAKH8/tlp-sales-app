@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Despatch Planner</title>
+<meta name="claude:search" content="Despatch Planner is a truck load planning tool for industrial machines. Pick a truck from mini trucks to 40 ft trailers, add machines such as lathes, CNC and laser machines or type any size and weight by hand, and see them on the truck deck in a 3D view you can turn and drag. It shows whether the load fits by weight, deck length, width and road height, and lists which trucks can carry it. Also known as a load planner, truck fit checker or vehicle loading calculator.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1D4E9E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF2F7;--card:#FFFFFF;--ink:#16202E;--mute:#46536A;--line:#C5CEDB;--soft:#E1E6EE;--blue:#1D4E9E;--blue-d:#163B78;--acc:#1D4E9E;--red:#C8202A;--ok:#1B7A3D;--warn:#A86400;--bad:#B3261E;--okt:#14602F;--okbg:#E3F2E8;--badt:#8E1B14;--badbg:#FBE4E2;--wbg:#FFF1D6;--wt:#7A4700;--tint:#E8EEF8;--tintt:#163B78;--ground:#DDE4EE;--deck:#B9C2D0}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1620;--card:#19222F;--ink:#E8EDF5;--mute:#A9B4C6;--line:#3A4860;--soft:#263245;--acc:#9CC0F5;--okt:#7BD99A;--okbg:#15301F;--badt:#FF9A92;--badbg:#3A1A18;--wbg:#3A2A10;--wt:#FFCB80;--tint:#22304A;--tintt:#C9DCFA;--ground:#1B2533;--deck:#5B6678}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:#fff;display:flex;align-items:center;gap:8px;padding:6px 12px;min-height:56px}
+.top .ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#fff;border-radius:8px}
+.top .ttl{flex:1;min-width:0}
+.top h1{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ttl span{font-size:11.5px;color:#D7E3F7}
+.top .jobno{font-size:12px;font-weight:600;background:var(--red);padding:6px 10px;border-radius:6px;white-space:nowrap}
+.tb{min-height:40px;padding:0 12px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+@media (max-width:430px){.top{gap:5px;padding:6px 8px}.top h1{font-size:14.5px}.top .ib{margin-right:-4px}.top .jobno{padding:6px 7px;font-size:11.5px}.tb{padding:0 9px;min-height:44px}}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+</style>
+<header class="top">
+  <a id="homeLink" class="ib" href="../home/" aria-label="All TL Pathak apps" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></a>
+  <div class="ttl"><h1>Despatch Planner</h1><span>TL Pathak Group</span></div>
+  <span class="jobno" id="jobNo"></span>
+  <button class="tb" data-act="jobs">Jobs</button>
+  <button class="tb" data-act="newjob">New</button>
+</header>
+
+<style>
+main{max-width:1280px;margin:0 auto;padding:12px 16px 28px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--soft);border-radius:10px;padding:3px}
+.seg button{min-height:40px;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:500;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600}
+.card{background:var(--card);border-radius:12px}
+.truck{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:56px}
+.truck svg{color:var(--acc);width:26px;height:26px}
+.truck .n{font-size:14px;font-weight:600}
+.truck .s{font-size:12px;color:var(--mute)}
+.lnk{border:0;background:transparent;color:var(--acc);font-weight:600;font-size:13px;min-height:44px;padding:0 6px;cursor:pointer}
+.stage{position:relative;height:300px;overflow:hidden;background:var(--ground)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.badge{position:absolute;left:12px;top:12px;font-size:13px;font-weight:700;padding:6px 10px;border-radius:6px;display:flex;align-items:center;gap:6px;color:#fff;background:#5B6678}
+.badge.ok{background:var(--ok)}.badge.bad{background:var(--bad)}.badge.warn{background:var(--warn)}
+.badge svg{width:14px;height:14px;stroke-width:3}
+.hint{position:absolute;right:12px;top:12px;max-width:150px;text-align:right;font-size:11px;line-height:1.35;color:var(--mute);pointer-events:none}
+.sbtns{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+.sbtns button{min-height:38px;padding:0 10px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer}
+.no3d{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--mute);font-size:13px}
+.meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.m{padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+.m .r{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mute)}
+.m .r b{color:var(--ink);font-weight:600;white-space:nowrap}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:6px;border-radius:3px;background:var(--ok)}
+.bar i.w{background:var(--warn)}.bar i.b{background:var(--bad)}
+.issues{background:var(--badbg);color:var(--badt);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:500;display:flex;flex-direction:column;gap:4px}
+.info{font-size:12px;color:var(--mute);padding:0 2px}
+.issues.warn{background:var(--wbg);color:var(--wt)}
+h2.h{font-size:13px;font-weight:600;color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:6px}
+.it{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;min-height:54px;border:2px solid transparent;cursor:pointer}
+.it.sel{border-color:var(--acc)}
+.it .no{width:24px;height:24px;border-radius:6px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.it .tx{flex:1;min-width:0}
+.it .n{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .s{font-size:12px;color:var(--mute)}
+.it .s.bad{color:var(--badt);font-weight:600}
+.ic{width:40px;height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ic svg{width:18px;height:18px}
+.ic.ask{width:auto;padding:0 10px;background:var(--bad);border-color:var(--bad);color:#fff;font-size:12.5px;font-weight:700}
+.empty{padding:18px 14px;text-align:center;color:var(--mute);font-size:13px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.btn{min-height:48px;border-radius:10px;border:1px solid var(--acc);background:var(--card);color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px;text-align:center}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.dash{border-style:dashed}
+details.card{padding:0 12px}
+details summary{min-height:48px;display:flex;align-items:center;font-size:14px;font-weight:600;cursor:pointer}
+.form{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f label,.f .lab{font-size:12px;font-weight:600;color:var(--mute)}
+.in{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 10px;font-size:15px}
+textarea.in{padding:8px 10px;min-height:64px;resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g31{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.err{color:var(--badt);font-size:13px;font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.chk input{width:20px;height:20px}
+.note{font-size:12px;color:var(--mute)}
+@media (min-width:960px){
+  main{grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);gap:16px;padding-top:16px}
+  .stage{height:calc(100vh - 330px);min-height:420px}
+  .hint{max-width:220px;font-size:12px}
+}
+</style>
+<main>
+  <div class="col">
+    <div class="seg" role="group" aria-label="Job type">
+      <button data-act="type" data-v="delivery" aria-pressed="true">Delivery</button>
+      <button data-act="type" data-v="pickup" aria-pressed="false">Pick-up</button>
+    </div>
+    <div class="card truck">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h11v9H2z"/><path d="M13 10h4l4 3v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+      <div style="flex:1;min-width:0"><div class="n" id="tName"></div><div class="s" id="tSub"></div></div>
+      <button class="lnk" data-act="trucks">Change</button>
+    </div>
+    <div class="card stage" id="stage">
+      <canvas id="cv" aria-label="3D view of the truck and the machines on it"></canvas>
+      <div class="no3d" id="no3d" hidden>The 3D view could not start on this device. The fit check below still works.</div>
+      <div class="badge" id="badge" role="status" aria-live="polite"></div>
+      <div class="hint" id="hint">Drag a machine to move it. Drag empty space to turn the view, pinch to zoom.</div>
+      <div class="sbtns">
+        <button data-act="arrange">Auto arrange</button>
+        <button data-act="topview" id="topBtn">Top view</button>
+      </div>
+    </div>
+    <div class="meters" id="meters"></div>
+    <div class="issues" id="issues" hidden></div>
+    <div class="issues warn" id="warns" hidden></div>
+    <p class="info" id="info"></p>
+  </div>
+  <div class="col">
+    <h2 class="h" id="listH">On this truck</h2>
+    <div class="list" id="list"></div>
+    <div class="row2">
+      <button class="btn pri" data-act="machines">+ Add machine</button>
+      <button class="btn" data-act="manual">Enter size yourself</button>
+    </div>
+    <button class="btn" data-act="finder">Which truck fits this load?</button>
+    <details class="card" id="jobBox">
+      <summary>Job details and sharing</summary>
+      <div class="form">
+        <div class="f"><label for="j_client">Client / party</label><input class="in" id="j_client" autocomplete="off"></div>
+        <div class="g2">
+          <div class="f"><label for="j_from">From</label><input class="in" id="j_from" autocomplete="off"></div>
+          <div class="f"><label for="j_to">To</label><input class="in" id="j_to" autocomplete="off"></div>
+        </div>
+        <div class="f"><label for="j_over">Overhang allowed at the back (m, up to 1)</label><input class="in" id="j_over" inputmode="decimal" autocomplete="off"></div>
+        <div class="f"><label for="j_note">Note for the transporter</label><textarea class="in" id="j_note"></textarea></div>
+        <div class="row2">
+          <button class="btn pri" data-act="savejob">Save job</button>
+          <a class="btn" id="waLink" href="https://wa.me/" target="_blank" rel="noopener">Send on WhatsApp</a>
+        </div>
+        <button class="btn" data-act="copy">Copy load plan</button>
+      </div>
+    </details>
+    <p class="note">Truck sizes and payloads are typical figures, and machine sizes are typical for the type. Bodies differ from one transporter to another, so confirm the real truck before despatch. Tap the pencil on any truck or loaded machine to put in the real figures.</p>
+  </div>
+</main>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(10,16,26,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sh{background:var(--bg);width:100%;max-width:560px;max-height:90vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.shh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;background:var(--card);border-bottom:1px solid var(--soft)}
+.shh h2{flex:1;font-size:16px;font-weight:700}
+.shh .ic{border:0}
+.shb{padding:12px 16px 20px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.shb>*{flex:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scroll-snap-type:x proximity}
+.chips button{min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;flex:none}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.rw{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:60px;border:2px solid transparent;width:100%;text-align:left;cursor:pointer}
+.rw.sel{border-color:var(--acc)}
+.rw .lb{width:52px;height:40px;border-radius:8px;background:var(--tint);color:var(--tintt);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.rw .tx{flex:1;min-width:0}
+.rw .n{font-size:14px;font-weight:600}
+.rw .s{font-size:12px;color:var(--mute)}
+.rw .p{font-size:15px;font-weight:700;white-space:nowrap}
+.tag{font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.tag.best{background:var(--ok);color:#fff}.tag.ok{background:var(--okbg);color:var(--okt)}.tag.warn{background:var(--wbg);color:var(--wt)}.tag.bad{background:var(--badbg);color:var(--badt)}
+.fr{padding:10px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent}
+.fr.best{border-color:var(--ok)}
+.fr .hd{display:flex;align-items:center;gap:8px}
+.fr .hd b{flex:1;font-size:15px}
+.fr .s{font-size:12px;color:var(--mute)}
+.fr .why{font-size:13px;font-weight:500}
+.fr .why.bad{color:var(--badt)}
+.sum{padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sum b{display:block;font-size:19px}
+.sum span{font-size:12px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16202E;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:30;text-align:center}
+#toast.on{opacity:1}
+.gate{max-width:420px;margin:12vh auto;padding:24px;text-align:center;display:flex;flex-direction:column;gap:14px}
+@media (min-width:700px){#sheet{align-items:center}.sh{border-radius:16px}}
+</style>
+<div id="sheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shh"><h2 id="shT" tabindex="-1"></h2><button class="ic" data-act="close" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="shb" id="shB"></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="three.min.js"></script>
+<script>
+'use strict';
+/* TL Pathak Group — Despatch Planner. One file, no server.
+   Trucks and machines below are typical figures; every one can be edited or added by hand.
+   Units inside the code: metres and kilograms. x runs along the deck from the cabin end, y across it. */
+
+/* ---------- data: trucks ---------- */
+const T = (id, name, make, cat, L, W, side, deck, payT, o) => Object.assign({ id, name, make, cat, L, W, side, deck, pay: payT * 1000, lim: (cat === 'mini' || cat === 'pickup') ? 3 : 4 }, o || {});
+const TRUCKS = [
+  T('ace', 'Tata Ace Gold', 'Tata', 'mini', 2.20, 1.49, 0.30, 0.60, 0.75),
+  T('acexl', 'Tata Ace Gold Plus XL', 'Tata', 'mini', 2.52, 1.49, 0.30, 0.62, 1.0),
+  T('intra', 'Tata Intra V30', 'Tata', 'pickup', 2.69, 1.61, 0.40, 0.75, 1.3),
+  T('bol13', 'Mahindra Bolero Pik-Up 1.3T', 'Mahindra', 'pickup', 2.54, 1.70, 0.65, 0.80, 1.3),
+  T('bol17', 'Mahindra Bolero Pik-Up ExtraLong 1.7T', 'Mahindra', 'pickup', 2.765, 1.70, 0.65, 0.80, 1.7),
+  T('bada', 'Ashok Leyland Bada Dost i4', 'Ashok Leyland', 'pickup', 2.95, 1.75, 0.49, 0.82, 1.86),
+  T('407s', 'Tata 407 Gold SFC 8.3 ft', 'Tata', 'truck', 2.53, 1.96, 0.45, 0.95, 2.25, { vis: 'lcv' }),
+  T('407l', 'Tata 407 Gold SFC 10 ft', 'Tata', 'truck', 3.07, 1.96, 0.45, 0.95, 2.25, { vis: 'lcv' }),
+  T('t14', '14 ft truck', 'Eicher / Tata', 'truck', 4.27, 1.83, 0.5, 1.05, 4, { vis: 'lcv' }),
+  T('t17', '17 ft truck', 'Eicher / Tata', 'truck', 5.18, 1.83, 0.5, 1.05, 5, { vis: 'lcv' }),
+  T('t19', '19 ft truck', 'Eicher / Tata', 'truck', 5.79, 2.13, 0.5, 1.10, 7.5, { vis: 'lcv' }),
+  T('t20', '20 ft open truck', 'Any make', 'truck', 6.10, 2.44, 0.5, 1.20, 7),
+  T('t22', '22 ft truck, 6 wheel', 'Tata / Ashok Leyland', 'truck', 6.70, 2.29, 0.5, 1.25, 10),
+  T('w10', '10-wheeler, 24 ft', 'Tata / Ashok Leyland', 'truck', 7.32, 2.38, 0.5, 1.35, 16, { rear: 2 }),
+  T('w12', '12-wheeler, 24 ft', 'Tata / Ashok Leyland', 'truck', 7.32, 2.38, 0.5, 1.35, 21, { rear: 2, front: 2 }),
+  T('w14', '14-wheeler, 28 ft', 'Tata / Ashok Leyland', 'truck', 8.53, 2.38, 0.5, 1.35, 25, { rear: 3, front: 2 }),
+  T('c20', '20 ft container truck', 'Any make', 'container', 6.10, 2.29, 0, 1.20, 6.5, { closed: true, inH: 2.29 }),
+  T('c22', '22 ft container truck', 'Any make', 'container', 6.70, 2.44, 0, 1.25, 8, { closed: true, inH: 2.44 }),
+  T('c32s', '32 ft container, single axle', 'Any make', 'container', 9.75, 2.44, 0, 1.30, 7, { closed: true, inH: 2.44 }),
+  T('c32m', '32 ft container, multi-axle', 'Any make', 'container', 9.75, 2.44, 0, 1.35, 15, { closed: true, inH: 2.44, rear: 2 }),
+  T('c32h', '32 ft container, multi-axle, high', 'Any make', 'container', 9.75, 2.44, 0, 1.35, 15, { closed: true, inH: 2.90, rear: 2 }),
+  T('f40', '40 ft flatbed trailer', 'Any make', 'trailer', 12.19, 2.59, 0, 1.50, 30, { rear: 2 }),
+  T('f40x', '40 ft flatbed trailer, 3-axle', 'Any make', 'trailer', 12.19, 2.59, 0, 1.50, 40, { rear: 3 }),
+  T('slb', '40 ft semi low bed trailer', 'Any make', 'trailer', 12.19, 2.59, 0, 0.90, 40, { rear: 3, low: true }),
+  T('lb', 'Low bed trailer, 24 ft well', 'Any make', 'trailer', 7.32, 2.59, 0, 0.80, 30, { rear: 3, low: true })
+];
+const CATS = [['all', 'All'], ['mini', 'Mini'], ['pickup', 'Pickup'], ['truck', 'Truck'], ['container', 'Container'], ['trailer', 'Trailer'], ['mine', 'My trucks']];
+
+/* ---------- data: machines (typical size and weight for the type) ---------- */
+const M = (name, cat, L, W, H, kg, shape) => ({ name, cat, L, W, H, kg, shape });
+const MACHINES = [
+  M('Light duty lathe 4.5 ft', 'Lathe', 1.5, 0.7, 1.2, 450, 'lathe'),
+  M('Medium duty lathe 6 ft', 'Lathe', 1.9, 0.8, 1.25, 800, 'lathe'),
+  M('All-geared lathe 6 ft', 'Lathe', 2.3, 1.0, 1.4, 1600, 'lathe'),
+  M('All-geared lathe 8 ft', 'Lathe', 2.9, 1.1, 1.5, 2200, 'lathe'),
+  M('All-geared lathe 10 ft', 'Lathe', 3.5, 1.1, 1.5, 2800, 'lathe'),
+  M('Heavy duty lathe 14 ft', 'Lathe', 4.8, 1.4, 1.7, 5500, 'lathe'),
+  M('Heavy duty lathe 20 ft', 'Lathe', 6.6, 1.6, 1.8, 9000, 'lathe'),
+  M('CNC lathe, flat bed', 'CNC', 2.3, 1.4, 1.7, 1900, 'cnc'),
+  M('CNC turning centre, slant bed', 'CNC', 2.6, 1.7, 1.9, 3500, 'cnc'),
+  M('VMC 850', 'CNC', 2.7, 2.3, 2.7, 5500, 'cnc'),
+  M('VMC 1060', 'CNC', 3.3, 2.6, 2.9, 7500, 'cnc'),
+  M('CNC router 1325', 'CNC', 3.1, 2.1, 1.9, 1200, 'bed'),
+  M('Fiber laser 3015, open bed', 'Laser', 4.6, 2.3, 1.9, 3500, 'bed'),
+  M('Fiber laser 3015, exchange table', 'Laser', 8.5, 3.0, 2.3, 9000, 'cnc'),
+  M('Laser welding machine', 'Laser', 1.1, 0.7, 1.2, 250, 'box'),
+  M('Hydraulic press brake 2500 mm', 'Sheet metal', 3.1, 1.6, 2.4, 4500, 'brake'),
+  M('CNC press brake 3200 mm', 'Sheet metal', 3.7, 1.8, 2.6, 8000, 'brake'),
+  M('Hydraulic shearing 2500 x 6', 'Sheet metal', 3.1, 1.7, 1.8, 5000, 'brake'),
+  M('Hydraulic shearing 3100 x 10', 'Sheet metal', 3.8, 2.0, 2.1, 9500, 'brake'),
+  M('Plate rolling 2500 x 10', 'Sheet metal', 4.3, 1.4, 1.5, 5500, 'lathe'),
+  M('Power press 20 ton', 'Press', 1.1, 0.9, 2.0, 1300, 'press'),
+  M('Power press 50 ton', 'Press', 1.5, 1.2, 2.5, 3200, 'press'),
+  M('Power press 100 ton', 'Press', 1.9, 1.5, 3.0, 7500, 'press'),
+  M('Hydraulic press 100 ton', 'Press', 1.6, 1.0, 2.5, 2500, 'press'),
+  M('Pillar drill 25 mm', 'Drill and mill', 0.9, 0.5, 1.7, 300, 'press'),
+  M('Radial drill 40 mm', 'Drill and mill', 1.6, 0.8, 2.2, 1400, 'drill'),
+  M('Radial drill 50 mm', 'Drill and mill', 2.1, 1.0, 2.6, 3200, 'drill'),
+  M('Turret milling machine', 'Drill and mill', 1.5, 1.5, 2.1, 1000, 'press'),
+  M('Universal milling machine', 'Drill and mill', 1.8, 1.7, 1.8, 2000, 'press'),
+  M('Surface grinder 300 x 600', 'Drill and mill', 2.0, 1.4, 1.8, 1500, 'cnc'),
+  M('Shaper 24 inch', 'Drill and mill', 2.4, 1.3, 1.6, 1800, 'lathe'),
+  M('Bandsaw 250 mm', 'Other', 1.9, 0.9, 1.2, 500, 'lathe'),
+  M('Air compressor 10 HP with tank', 'Other', 1.9, 0.7, 1.3, 450, 'box'),
+  M('Welding cobot cell', 'Other', 2.0, 1.5, 2.0, 800, 'bed'),
+  M('Forklift 3 ton', 'Other', 3.8, 1.25, 2.15, 4300, 'fork'),
+  M('Electric stacker', 'Other', 2.0, 0.9, 2.1, 700, 'fork'),
+  M('Hand pallet truck', 'Other', 1.55, 0.55, 1.2, 80, 'box'),
+  M('Concrete mixer with hopper', 'Other', 2.9, 1.9, 2.7, 1400, 'box'),
+  M('Bar bending machine', 'Other', 0.9, 0.8, 0.85, 350, 'box')
+];
+const MCATS = ['All', 'Lathe', 'CNC', 'Laser', 'Sheet metal', 'Press', 'Drill and mill', 'Other', 'My machines'];
+const SHAPES = [['box', 'Plain box'], ['lathe', 'Lathe'], ['cnc', 'Enclosed CNC'], ['bed', 'Flat bed with gantry'], ['brake', 'Press brake / shear'], ['press', 'Upright press'], ['drill', 'Radial drill'], ['fork', 'Forklift']];
+const COLORS = ['#2F64C4', '#DE8430', '#1F8A8A', '#7A4FBF', '#4C9A2A', '#C2477A', '#8A6A3B', '#5B6B82'];
+
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clone = o => JSON.parse(JSON.stringify(o));
+const fm = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+const ton = kg => kg < 1000 ? Math.round(kg) + ' kg' : fm(kg / 1000) + ' t';
+const feet = m => Math.round(m / 0.3048 * 10) / 10;
+const num = s => { const v = parseFloat(String(s).replace(/,/g, '').trim()); return isFinite(v) ? v : NaN; };
+const TO_M = { m: 1, mm: 0.001, ft: 0.3048, in: 0.0254 };
+const EPS = 0.005, GAP = 0.05;
+const fx = it => it.rot ? it.W : it.L;
+const fy = it => it.rot ? it.L : it.W;
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- saved things (this browser only) ---------- */
+const KEY = 'tlp_despatch_v1';
+let store = { edits: {}, myTrucks: [], myMachines: [], jobs: [], seq: 0, du: 'm', wu: 'kg', cur: null };
+function loadStore() { try { const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (r && typeof r === 'object') store = Object.assign(store, r); if (!store.edits || typeof store.edits !== 'object') store.edits = {}; } catch (e) {} }
+function saveStore() { try { store.cur = S.job; localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+/* store.edits holds the user's own figures for a listed truck, on top of the listed ones */
+const allTrucks = () => TRUCKS.map(t => store.edits[t.id] ? Object.assign({}, t, store.edits[t.id], { edited: true }) : t).concat(store.myTrucks);
+const truckById = id => allTrucks().find(t => t.id === id) || allTrucks().find(t => t.id === 't19');
+
+/* ---------- state ---------- */
+const S = { job: null, sel: null, top: false, tcat: 'all', mcat: 'All', q: '', sheet: null };
+function newJob() { store.seq = (store.seq || 0) + 1; return { id: uid(), no: store.seq, type: 'delivery', client: '', from: '', to: '', note: '', over: 0, truckId: 't19', items: [] }; }
+const truck = () => truckById(S.job.truckId);
+
+/* ---------- fit maths ---------- */
+function overlap(a, b, gap) {
+  return a.x < b.x + fx(b) + gap - EPS && b.x < a.x + fx(a) + gap - EPS && a.y < b.y + fy(b) + gap - EPS && b.y < a.y + fy(a) + gap - EPS;
+}
+/* Find a free spot for one machine among those already placed. Tries both ways round and keeps the spot that uses least deck length. */
+const LEGAL_W = 2.6, ODC_W = 3.6;          /* road width limit (CMVR rule 93), and the widest load this app will put on an open trailer */
+const canWide = t => t.cat === 'trailer' && !t.closed;
+function placeOne(Lmax, W, placed, it, wideOK) {
+  const pts = [[0, 0]];
+  const r2 = v => Math.round(v * 100) / 100;
+  placed.forEach(p => { pts.push([r2(p.x + fx(p) + GAP), Math.max(0, p.y)], [p.x, r2(p.y + fy(p) + GAP)], [r2(p.x + fx(p) + GAP), 0]); });
+  let best = null;
+  [false, true].forEach(rot => {
+    const c = { L: it.L, W: it.W, rot }, narrow = Math.min(it.L, it.W);
+    const wide = !!wideOK && narrow > W + EPS && narrow <= ODC_W + EPS && fy(c) <= narrow + EPS;   /* sits across the trailer, centred, sticking out both sides */
+    if (fy(c) > W + EPS && !wide) return;
+    pts.forEach(([x, y]) => {
+      if (wide) y = Math.round((W - fy(c)) / 2 * 1000) / 1000;
+      c.x = x; c.y = y;
+      if ((!wide && y + fy(c) > W + EPS) || x + fx(c) > Lmax + EPS) return;
+      if (placed.some(p => overlap(c, p, GAP))) return;
+      const end = x + fx(c);
+      if (!best || end < best.end - EPS || (Math.abs(end - best.end) <= EPS && (y < best.y - EPS || (Math.abs(y - best.y) <= EPS && !rot && best.rot)))) best = { x, y, rot, end };
+    });
+  });
+  return best;
+}
+/* Arrange every machine on a deck L x W. Returns positions, the deck length used and whether all of it is inside. */
+function pack(L, W, items, over, wideOK) {
+  const lim = L + (over || 0);
+  const order = items.map((it, i) => i).sort((a, b) => items[b].L * items[b].W - items[a].L * items[a].W);
+  const placed = [], pos = []; let ok = true, wide = 0;
+  order.forEach(i => {
+    const it = items[i];
+    let s = placeOne(lim, W, placed, it, wideOK);
+    if (!s) { ok = false; s = placeOne(Infinity, W, placed, it, wideOK); }
+    if (!s) { wide = Math.max(wide, Math.min(it.L, it.W) - W); const end = placed.reduce((m, p) => Math.max(m, p.x + fx(p) + GAP), 0); s = { x: end, y: 0, rot: it.L < it.W }; }
+    const p = { L: it.L, W: it.W, x: s.x, y: s.y, rot: s.rot }; placed.push(p); pos[i] = p;
+  });
+  const maxY = placed.reduce((m, p) => Math.max(m, p.y + fy(p)), 0);
+  const sh = maxY < W ? Math.round((W - maxY) / 2 * 100) / 100 : 0;
+  placed.forEach(p => { p.y += sh; });
+  return { ok, pos, usedL: placed.reduce((m, p) => Math.max(m, p.x + fx(p)), 0), wide };
+}
+/* Rule of thumb for axle load: a load over half the payload should have its weight centre near the middle of the body. */
+const heavy = (t, kg) => kg > t.pay * 0.5;
+function balance(t, kg, cgx) {
+  const f = cgx / t.L;
+  if (heavy(t, kg) && f > 0.62) return 'Too much weight at the back. The rear axle can be overloaded and steering goes light. Move the load towards the cabin.';
+  if (heavy(t, kg) && f < 0.35) return 'Too much weight at the front. The front axle can be overloaded. Move the load back.';
+  if (kg > t.pay * 0.25 && f > 0.75) return 'The weight sits at the tail. Move the load towards the cabin.';
+  return '';
+}
+/* Arrange a load on one truck: pack it, then slide or flip it so a heavy load is not all on one axle. */
+function packTruck(t, items, over) {
+  const p = pack(t.L, t.W, items, over, canWide(t)), kg = items.reduce((s, i) => s + i.kg, 0);
+  if (!p.ok || !kg) return p;
+  const cg = () => p.pos.reduce((s, q, i) => s + items[i].kg * (q.x + fx(q) / 2), 0) / kg;
+  if (heavy(t, kg)) {
+    if (cg() > 0.6 * t.L) { const a = cg(); if (p.usedL - a < a) p.pos.forEach(q => { q.x = p.usedL - q.x - fx(q); }); }
+    const sh = Math.floor(Math.max(0, Math.min(0.45 * t.L - cg(), t.L - p.usedL)) * 20) / 20; p.pos.forEach(q => { q.x += sh; });
+  }
+  p.pos.forEach(q => { q.x = Math.round(q.x * 100) / 100; });
+  return p;
+}
+/* Check the load as it sits now. */
+function evaluate(t, items, over, load) {
+  const r = { warn: [], odc: '', kg: 0, usedL: 0, usedW: 0, tall: 0, bad: {}, issues: [], cgx: 0, cgy: 0 };
+  let mx = 0, my = 0, minX = Infinity, minY = Infinity, maxY = 0, out = 0, side = 0, clash = false;
+  items.forEach(it => {
+    r.kg += it.kg; r.tall = Math.max(r.tall, it.H);
+    r.usedL = Math.max(r.usedL, it.x + fx(it)); minX = Math.min(minX, it.x); minY = Math.min(minY, it.y); maxY = Math.max(maxY, it.y + fy(it));
+    mx += it.kg * (it.x + fx(it) / 2); my += it.kg * (it.y + fy(it) / 2);
+    const o = Math.max(it.x + fx(it) - (t.L + over), -it.x), sd = Math.max(it.y + fy(it) - t.W, -it.y);
+    const okWide = canWide(t) && Math.min(it.L, it.W) > t.W + EPS && fy(it) <= ODC_W + EPS && sd <= (ODC_W - t.W) / 2 + 0.05;
+    if (o > EPS || (sd > EPS && !okWide)) { r.bad[it.id] = 'Outside the body'; out = Math.max(out, o); if (!okWide) side = Math.max(side, sd); }
+  });
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (overlap(items[i], items[j], 0)) { r.bad[items[i].id] = r.bad[items[j].id] = 'Overlaps another machine'; clash = true; }
+  r.usedW = items.length ? maxY - Math.min(minY, maxY) : 0;
+  if (r.kg) { r.cgx = mx / r.kg; r.cgy = my / r.kg; }
+  r.road = items.length ? t.deck + r.tall : t.deck;
+  if (r.kg > t.pay + 0.5) r.issues.push('Over weight by ' + ton(r.kg - t.pay) + '. This truck carries ' + ton(t.pay) + '.');
+  if (out > EPS) r.issues.push('Load is ' + fm(out) + ' m outside the body along the length.');
+  if (side > EPS) r.issues.push('Load is ' + fm(side) + ' m outside the body across the width.');
+  if (clash) r.issues.push('Two machines are in the same place. Move one or press Auto arrange.');
+  if (t.closed && r.tall > t.inH + EPS) r.issues.push('Too tall for this container by ' + fm(r.tall - t.inH) + ' m. Inside height is ' + fm(t.inH) + ' m.');
+  if (!t.closed && items.length && r.road > t.lim + EPS) r.issues.push('Height on road is ' + fm(r.road) + ' m, over the ' + fm(t.lim) + ' m limit for this class of truck.');
+  r.span = items.length ? r.usedL - Math.max(0, minX) : 0;
+  const roadW = items.length ? Math.max(t.W, maxY) - Math.min(0, minY) : t.W;
+  if (canWide(t) && !side && roadW > LEGAL_W + EPS) r.odc = 'Over-width: ' + fm(roadW) + ' m on the road, ' + fm(roadW - LEGAL_W) + ' m over the ' + fm(LEGAL_W) + ' m limit. Get ODC permission before it moves.';
+  if (r.odc) r.warn.push(r.odc);
+  const bal = items.length ? balance(t, r.kg, r.cgx) : ''; if (bal) r.warn.push(bal);
+  if (items.length && t.closed && load !== 'forklift') r.warn.push('A crane cannot load a closed container from the top. Use an open truck, or load from the back door by forklift.');
+  r.fits = items.length > 0 && r.issues.length === 0;
+  return r;
+}
+/* Would this load go on that truck at all? Used by the truck finder. */
+function tryTruck(t, items, over) {
+  const p = packTruck(t, items, over), why = [];
+  const kg = items.reduce((s, i) => s + i.kg, 0), tall = items.reduce((m, i) => Math.max(m, i.H), 0);
+  if (p.wide > EPS) why.push('Body narrow by ' + fm(p.wide) + ' m');
+  else if (!p.ok) why.push('Deck short by ' + fm(Math.max(0.01, p.usedL - t.L - over)) + ' m');
+  if (kg > t.pay + 0.5) why.push(ton(kg - t.pay) + ' over weight');
+  if (t.closed && tall > t.inH + EPS) why.push('too tall for the container by ' + fm(tall - t.inH) + ' m');
+  if (!t.closed && t.deck + tall > t.lim + EPS) why.push('over the ' + fm(t.lim) + ' m road height by ' + fm(t.deck + tall - t.lim) + ' m');
+  const wd = Math.max(...items.map(i => Math.min(i.L, i.W))), roadW = Math.max(t.W, wd);
+  const odc = why.length === 0 && canWide(t) && roadW > LEGAL_W + EPS ? 'Over-width: ' + fm(roadW) + ' m, ' + fm(roadW - LEGAL_W) + ' m over the ' + fm(LEGAL_W) + ' m limit. Needs ODC permission.' : '';
+  const cg = kg && why.length === 0 ? items.reduce((s, it, i) => s + it.kg * (p.pos[i].x + fx(p.pos[i]) / 2), 0) / kg : 0;
+  const bal = why.length === 0 ? balance(t, kg, cg) : '';
+  return { t, odc, bal, fits: why.length === 0, why, spareKg: t.pay - kg, spareL: t.L + over - p.usedL, pos: p.pos };
+}
+function arrange() {
+  const t = truck(), p = packTruck(t, S.job.items, S.job.over);
+  S.job.items.forEach((it, i) => { it.x = p.pos[i].x; it.y = p.pos[i].y; it.rot = p.pos[i].rot; });
+}
+function addItem(m) {
+  const t = truck(), it = { id: uid(), name: m.name, L: m.L, W: m.W, H: m.H, kg: m.kg, shape: m.shape || 'box', rot: false, x: 0, y: 0 };
+  const used = S.job.items.map(i => i.color); it.color = COLORS.find(c => !used.includes(c)) || COLORS[S.job.items.length % COLORS.length];
+  let s = placeOne(t.L + S.job.over, t.W, S.job.items, it, canWide(t)) || placeOne(Infinity, t.W, S.job.items, it, canWide(t));
+  if (!s) s = { x: S.job.items.reduce((mx, p) => Math.max(mx, p.x + fx(p) + GAP), 0), y: 0, rot: it.L < it.W };
+  it.x = s.x; it.y = s.y; it.rot = s.rot;
+  if (!S.job.items.length && fy(it) <= t.W) it.y = Math.max(0, Math.round((t.W - fy(it)) / 2 * 100) / 100);
+  S.job.items.push(it); S.sel = it.id;
+  const e = evaluate(t, S.job.items, S.job.over);
+  if ((it.x + fx(it) > t.L + S.job.over + EPS || balance(t, e.kg, e.cgx)) && packTruck(t, S.job.items, S.job.over).ok) arrange();
+}
+
+/* ---------- 3D view ---------- */
+const G = { ok: false, meshes: {}, V: { theta: 0.95, phi: 1.02, r: 14, tx: 0, ty: 0, tz: 0 } };
+function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function init3d() {
+  try {
+    if (!window.THREE) throw new Error('no three');
+    const cv = $('#cv');
+    G.rnd = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    G.rnd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    G.scene = new THREE.Scene();
+    G.cam = new THREE.PerspectiveCamera(35, 1.2, 0.1, 300);
+    G.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a6, 0.85));
+    const d = new THREE.DirectionalLight(0xffffff, 0.55); d.position.set(6, 12, 9); G.scene.add(d);
+    G.truckG = new THREE.Group(); G.itemsG = new THREE.Group(); G.scene.add(G.truckG, G.itemsG);
+    G.ray = new THREE.Raycaster(); G.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    G.ok = true;
+    new ResizeObserver(size3d).observe($('#stage')); size3d();
+    bindPointer(cv);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)'), onScheme = () => { buildTruck(); draw(); };
+    if (mq.addEventListener) mq.addEventListener('change', onScheme); else if (mq.addListener) mq.addListener(onScheme);
+  } catch (e) { G.ok = false; $('#cv').hidden = true; $('#no3d').hidden = false; $('#hint').hidden = true; document.querySelector('.sbtns').hidden = true; }
+}
+function size3d() { if (!G.ok) return; const s = $('#stage'), w = s.clientWidth, h = s.clientHeight; if (!w || !h) return; G.rnd.setSize(w, h, false); G.cam.aspect = w / h; G.cam.updateProjectionMatrix(); frame(false); }
+function draw() { if (!G.ok || G.q) return; G.q = true; requestAnimationFrame(() => { G.q = false; G.rnd.render(G.scene, G.cam); }); }
+function camSet() {
+  const V = G.V, sp = Math.sin(V.phi), cp = Math.cos(V.phi);
+  G.cam.position.set(V.tx + V.r * sp * Math.cos(V.theta), V.ty + V.r * cp, V.tz + V.r * sp * Math.sin(V.theta));
+  G.cam.lookAt(V.tx, V.ty, V.tz); draw();
+}
+/* Point the camera at the whole truck. keep = leave the user's angle alone. */
+function frame(reset) {
+  if (!G.ok) return;
+  const t = truck(), V = G.V, front = t.cat === 'trailer' ? (t.low ? 5.6 : 2.6) : 2.2;
+  const end = S.job.items.reduce((m, i) => Math.max(m, i.x + fx(i)), t.L), high = S.job.items.reduce((m, i) => Math.max(m, i.H), 1.6);
+  const len = end + front, tall = Math.max(t.deck + high + 0.4, 3);
+  V.tx = (end - front) / 2; V.ty = t.deck * 0.6 + 0.5; V.tz = t.W / 2;
+  const R = 0.5 * Math.sqrt(len * len + t.W * t.W + tall * tall);
+  const half = 17.5 * Math.PI / 180, hh = Math.atan(Math.tan(half) * Math.min(1, G.cam.aspect));
+  V.r = R / Math.sin(hh) * 0.8;
+  if (reset) { if (S.top) { V.phi = 0.02; V.theta = Math.PI / 2; } else { V.phi = 1.02; V.theta = 0.95; } }
+  camSet();
+}
+function clearG(g) { while (g.children.length) { const c = g.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } }
+function box(g, x0, x1, y0, y1, z0, z1, col, op) {
+  const mat = new THREE.MeshLambertMaterial({ color: col });
+  if (op !== undefined && op < 1) { mat.transparent = true; mat.opacity = op; mat.depthWrite = false; }
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(m); return m;
+}
+function wheel(g, x, z, r, w) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 20), new THREE.MeshLambertMaterial({ color: 0x1b1f27 }));
+  m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 14), new THREE.MeshLambertMaterial({ color: 0x9aa3b2 }));
+  h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h);
+}
+function axle(g, x, W, r, dual) { const w = dual ? 0.46 : 0.24; wheel(g, x, w / 2 + 0.02, r, w); wheel(g, x, W - w / 2 - 0.02, r, w); }
+function cabin(g, xr, len, top, zc, cw, bonnet) {
+  const BL = 0x1D4E9E, x0 = xr - len;
+  if (bonnet) { box(g, x0, xr - len * 0.55, 0.4, top * 0.62, zc - cw / 2, zc + cw / 2, BL); box(g, xr - len * 0.62, xr, 0.4, top, zc - cw / 2, zc + cw / 2, BL); }
+  else box(g, x0, xr, 0.4, top, zc - cw / 2, zc + cw / 2, BL);
+  const wx = bonnet ? xr - len * 0.62 : x0, GLS = 0xBFD6F5;
+  box(g, wx - 0.02, wx, top * 0.58, top * 0.93, zc - cw * 0.44, zc + cw * 0.44, GLS);
+  box(g, wx + 0.08, wx + Math.min(0.75, len * 0.4), top * 0.58, top * 0.9, zc - cw / 2 - 0.02, zc - cw / 2, GLS);
+  box(g, wx + 0.08, wx + Math.min(0.75, len * 0.4), top * 0.58, top * 0.9, zc + cw / 2, zc + cw / 2 + 0.02, GLS);
+}
+function buildTruck() {
+  if (!G.ok) return;
+  const t = truck(), g = G.truckG, d = t.deck, L = t.L, W = t.W; clearG(g);
+  G.scene.background = new THREE.Color(cssv('--ground') || '#DDE4EE');
+  const DECK = new THREE.Color(cssv('--deck') || '#B9C2D0'), CH = 0x4c566a;
+  const ground = new THREE.GridHelper(80, 80, 0x8c96a8, 0x8c96a8); ground.material.transparent = true; ground.material.opacity = 0.22; ground.position.set(L / 2, 0, W / 2); g.add(ground);
+  box(g, 0, L, d - 0.12, d, 0, W, DECK);
+  const zc = W / 2, vis = t.vis || t.cat;
+  const P = { mini: [1.15, 1.85, 0.28, false], pickup: [2.0, 1.9, 0.34, true], lcv: [1.6, 2.35, 0.4, false], truck: [2.0, 2.75, 0.5, false], container: [2.0, 2.75, 0.5, false], trailer: [2.2, 2.95, 0.52, false] }[vis] || [2, 2.7, 0.5, false];
+  const cw = Math.min(W, 2.45), wr = Math.min(P[2], (d - 0.13) / 2), rear = t.rear || 1, dual = vis !== 'mini' && vis !== 'pickup';
+  if (t.cat === 'trailer') {
+    const tr = 0.52, off = t.low ? -3.1 : 0;                       /* tractor sits ahead of a low bed, under the front of a flatbed */
+    if (t.low) { box(g, -3.2, 0.05, 1.3, 1.5, 0.15, W - 0.15, CH); box(g, -0.25, 0.05, d - 0.12, 1.5, 0.15, W - 0.15, CH); }
+    cabin(g, off - 0.35, P[0], P[1], zc, 2.45, false);
+    box(g, off - 2.4, off + 1.9, 0.55, 0.95, zc - 0.45, zc + 0.45, CH);
+    axle(g, off - 1.55, 2.5, tr, false); axle(g, off + 0.35, 2.5, tr, true); axle(g, off + 1.65, 2.5, tr, true);
+    box(g, t.low ? 0 : 2.6, L - 0.3, Math.max(0.3, d - 0.4), d - 0.12, zc - 0.5, zc + 0.5, CH);
+    for (let i = 0; i < rear; i++) axle(g, L - 1.2 - i * 1.3, W, wr, true);
+  } else {
+    cabin(g, -0.12, P[0], Math.max(P[1], d + 0.9), zc, cw, P[3]);
+    box(g, -P[0], L - 0.15, Math.max(0.3, d - 0.4), d - 0.12, zc - 0.42, zc + 0.42, CH);
+    axle(g, -0.12 - P[0] * (P[3] ? 0.7 : 0.5), cw, wr, false);
+    if (t.front === 2) axle(g, 0.9, cw, wr, false);
+    const rx = L * (rear > 1 ? 0.8 : 0.72);
+    for (let i = 0; i < rear; i++) axle(g, rx - i * (wr * 2 + 0.25), W, wr, dual);
+  }
+  if (t.closed) {
+    const h = t.inH, c = 0x9fb4d6, o = 0.13;
+    box(g, -0.04, 0, d, d + h, 0, W, c, 0.5); box(g, 0, L, d, d + h, -0.03, 0, c, o); box(g, 0, L, d, d + h, W, W + 0.03, c, o); box(g, 0, L, d + h, d + h + 0.03, 0, W, c, o);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, h, W)), new THREE.LineBasicMaterial({ color: 0x5b6b82 })); e.position.set(L / 2, d + h / 2, W / 2); g.add(e);
+  } else if (t.cat !== 'trailer') {
+    const hb = Math.max(t.side, vis === 'mini' || vis === 'pickup' ? 0.3 : 0.8), sh = Math.min(t.side, 0.6), c = 0x7f8ba0;
+    box(g, -0.05, 0, d, d + hb, 0, W, c);
+    if (sh > 0) { box(g, 0, L, d, d + sh, -0.03, 0, c, 0.3); box(g, 0, L, d, d + sh, W, W + 0.03, c, 0.3); box(g, L, L + 0.03, d, d + sh, 0, W, c, 0.3); }
+  }
+  const pts = []; for (let x = 1; x < L - 0.01; x++) pts.push(x, d + 0.004, 0, x, d + 0.004, W);
+  pts.push(0, d + 0.004, W / 2, L, d + 0.004, W / 2);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x5b6678 })); ln.material.transparent = true; ln.material.opacity = 0.55; g.add(ln);
+  G.plane.constant = -d;
+}
+/* Simple recognisable shapes, drawn as blocks inside the machine's real outer size. Each block: x0,x1,y0,y1,z0,z1 as fractions, then a shade. */
+const SHAPE = {
+  box: [[0, 1, 0, 1, 0, 1, 1]],
+  lathe: [[0, .2, 0, .32, .12, .88, .7], [.78, 1, 0, .32, .12, .88, .7], [0, 1, .32, .56, .15, .85, .85], [0, .3, .56, 1, .05, .95, 1], [.83, .97, .56, .82, .3, .7, 1], [.45, .62, .56, .76, 0, 1, .75]],
+  cnc: [[0, 1, 0, .1, .05, .95, .6], [0, 1, .1, .86, 0, 1, 1], [.1, .9, .86, 1, .15, .85, .85], [.14, .62, .34, .72, .995, 1.005, .35], [.72, .92, .3, .7, 1, 1.05, .65]],
+  bed: [[.03, .97, 0, .3, .08, .92, .65], [0, 1, .3, .45, 0, 1, 1], [.3, .44, .45, 1, 0, .1, .85], [.3, .44, .45, 1, .9, 1, .85], [.3, .44, .82, 1, 0, 1, .85], [.33, .41, .5, .82, .4, .56, .5]],
+  brake: [[0, .07, 0, 1, .12, 1, 1], [.93, 1, 0, 1, .12, 1, 1], [0, 1, .55, .9, 0, .35, .85], [0, 1, .22, .44, 0, .32, .75], [.07, .93, .1, .95, .6, .95, .65]],
+  press: [[0, 1, 0, .3, 0, 1, .7], [.12, .88, .3, 1, .5, 1, 1], [.08, .92, .7, 1, 0, .5, .9], [.15, .85, .3, .4, 0, .5, .8], [.38, .62, .5, .7, .12, .38, .55]],
+  drill: [[0, 1, 0, .1, 0, 1, .7], [.1, .32, .1, 1, .28, .72, 1], [.1, 1, .7, .86, .32, .68, .9], [.72, .94, .5, .7, .28, .72, .7], [.5, 1, .1, .3, .1, .9, .8]],
+  fork: [[.28, 1, .08, .52, 0, 1, 1], [.2, .28, 0, 1, .12, .88, .6], [0, .22, 0, .05, .18, .36, .5], [0, .22, 0, .05, .64, .82, .5], [.42, .9, .52, .98, .05, .95, .9, .28], [.72, 1, .52, .7, .2, .8, .7]]
+};
+function buildItems() {
+  if (!G.ok) return;
+  clearG(G.itemsG); G.meshes = {};
+  const d = truck().deck;
+  S.job.items.forEach((it, i) => {
+    const g = new THREE.Group(), base = new THREE.Color(it.color), X = fx(it), Z = fy(it);
+    (SHAPE[it.shape] || SHAPE.box).forEach(f => {
+      const col = base.clone().multiplyScalar(f[6]);
+      const a = f[0] * it.L, b = f[1] * it.L, c = f[4] * it.W, e = f[5] * it.W;
+      if (it.rot) box(g, c, e, f[2] * it.H, f[3] * it.H, a, b, col, f[7]); else box(g, a, b, f[2] * it.H, f[3] * it.H, c, e, col, f[7]);
+    });
+    const env = box(g, 0, X, 0, it.H, 0, Z, base, 0.1); env.userData.id = it.id;
+    const plate = box(g, -0.07, X + 0.07, 0.005, 0.03, -0.07, Z + 0.07, 0xd3261e); plate.visible = false;
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(X, it.H, Z)), new THREE.LineBasicMaterial({ color: 0x16202e })); ed.position.set(X / 2, it.H / 2, Z / 2); g.add(ed);
+    const cvs = document.createElement('canvas'); cvs.width = cvs.height = 64; const c2 = cvs.getContext('2d');
+    c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(32, 32, 29, 0, 7); c2.fill(); c2.lineWidth = 4; c2.strokeStyle = it.color; c2.stroke();
+    c2.fillStyle = '#16202E'; c2.font = '700 36px Inter,Arial,sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(String(i + 1), 32, 34);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cvs), depthTest: false })); sp.renderOrder = 5;
+    const sc = Math.max(0.42, truck().L * 0.055); sp.scale.set(sc, sc, 1); sp.position.set(X / 2, it.H + sc * 0.6, Z / 2); g.add(sp);
+    g.position.set(it.x, d, it.y); G.itemsG.add(g); G.meshes[it.id] = { g, env, ed, plate };
+  });
+}
+function paint(ev) {
+  if (!G.ok) return;
+  S.job.items.forEach(it => { const m = G.meshes[it.id]; if (!m) return; const bad = ev.bad[it.id], sel = S.sel === it.id;
+    m.ed.material.color.set(bad ? 0xd3261e : sel ? 0xffb300 : 0x16202e);
+    m.plate.visible = !!bad; m.env.material.opacity = sel ? 0.22 : 0.1; });
+  draw();
+}
+/* Pointer: drag a machine, drag space to turn, two fingers or wheel to zoom and slide. */
+function bindPointer(cv) {
+  const ptr = new Map(); let drag = null, orbit = null, pinch = null;
+  const ndc = e => { const r = cv.getBoundingClientRect(); return new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+  const onPlane = e => { G.ray.setFromCamera(ndc(e), G.cam); const p = new THREE.Vector3(); return G.ray.ray.intersectPlane(G.plane, p) ? p : null; };
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e); $('#hint').hidden = true;
+    if (ptr.size === 1) {
+      G.ray.setFromCamera(ndc(e), G.cam);
+      const hit = G.ray.intersectObjects(Object.values(G.meshes).map(m => m.env))[0];
+      if (hit) { const it = S.job.items.find(i => i.id === hit.object.userData.id), p = onPlane(e); S.sel = it.id; if (p) drag = { it, dx: p.x - it.x, dz: p.z - it.y, moved: false }; renderList(); paint(evaluate(truck(), S.job.items, S.job.over, S.job.load)); }
+      else orbit = { x: e.clientX, y: e.clientY, moved: false };
+    } else if (ptr.size === 2) {
+      drag = null; orbit = null; const a = [...ptr.values()];
+      pinch = { d: Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY), r: G.V.r, mx: (a[0].clientX + a[1].clientX) / 2, my: (a[0].clientY + a[1].clientY) / 2 };
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, e);
+    if (drag && ptr.size === 1) {
+      const p = onPlane(e); if (!p) return; const t = truck(), it = drag.it;
+      it.x = Math.max(-1.5, Math.min(t.L + 2, Math.round((p.x - drag.dx) * 20) / 20)); it.y = Math.max(-1.5, Math.min(t.W + 1.5, Math.round((p.z - drag.dz) * 20) / 20));
+      drag.moved = true; G.meshes[it.id].g.position.set(it.x, t.deck, it.y); live();
+    } else if (orbit && ptr.size === 1) {
+      const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y; if (Math.abs(dx) + Math.abs(dy) > 3) orbit.moved = true;
+      orbit.x = e.clientX; orbit.y = e.clientY; G.V.theta += dx * 0.008; G.V.phi = Math.max(0.02, Math.min(1.5, G.V.phi - dy * 0.006)); camSet();
+    } else if (pinch && ptr.size === 2) {
+      const a = [...ptr.values()], d = Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY), mx = (a[0].clientX + a[1].clientX) / 2, my = (a[0].clientY + a[1].clientY) / 2;
+      G.V.r = Math.max(3, Math.min(90, pinch.r * pinch.d / Math.max(20, d)));
+      const k = G.V.r / cv.clientHeight * 0.65, s = Math.sin(G.V.theta), c = Math.cos(G.V.theta), ddx = mx - pinch.mx, ddy = my - pinch.my;
+      G.V.tx += (-s * ddx - c * ddy) * k; G.V.tz += (c * ddx - s * ddy) * k; pinch.mx = mx; pinch.my = my; camSet();
+    }
+  });
+  const up = e => {
+    ptr.delete(e.pointerId);
+    if (drag && drag.moved) { saveStore(); renderAll(false); }
+    if (orbit && !orbit.moved && S.sel) { S.sel = null; renderList(); paint(evaluate(truck(), S.job.items, S.job.over, S.job.load)); }
+    drag = null; orbit = null; if (ptr.size < 2) pinch = null;
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); G.V.r = Math.max(3, Math.min(90, G.V.r * (e.deltaY > 0 ? 1.1 : 0.9))); camSet(); }, { passive: false });
+}
+
+/* ---------- screen ---------- */
+const ICO = {
+  turn: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16z"/></svg>',
+  del: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
+  ok: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5 11-11"/></svg>',
+  no: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+function truckLine(t) { return 'Body ' + fm(t.L) + ' × ' + fm(t.W) + ' m (' + feet(t.L) + ' ft) · carries ' + ton(t.pay) + (t.closed ? ' · inside height ' + fm(t.inH) + ' m' : ''); }
+function meter(label, val, max, unit, d) {
+  const pct = max > 0 ? val / max * 100 : 0, cls = pct > 100.4 ? 'b' : pct > 90 ? 'w' : '';
+  return '<div class="card m"><div class="r"><span>' + label + '</span><b>' + d(val) + ' / ' + d(max) + unit + '</b></div><div class="bar"><i class="' + cls + '" style="width:' + Math.min(100, Math.max(0, pct)).toFixed(0) + '%"></i></div></div>';
+}
+function live() {
+  const t = truck(), J = S.job, ev = evaluate(t, J.items, J.over, J.load), b = $('#badge');
+  b.className = 'badge' + (J.items.length ? (!ev.fits ? ' bad' : ev.warn.length ? ' warn' : ' ok') : '');
+  b.innerHTML = J.items.length ? (ev.fits ? ICO.ok + (ev.odc ? 'Fits, needs ODC' : ev.warn.length ? 'Fits, see warning' : 'Fits') : ICO.no + 'Does not fit') : 'Empty truck';
+  $('#meters').innerHTML = meter('Weight', ev.kg / 1000, t.pay / 1000, ' t', fm) + meter('Length', ev.issues.length ? ev.usedL : ev.span, t.L + J.over, ' m', fm) + meter('Width', ev.usedW, t.W, ' m', fm) +
+    (t.closed ? meter('Height inside', ev.tall, t.inH, ' m', fm) : meter('Height on road', ev.road, t.lim, ' m', fm));
+  const is = $('#issues'); is.hidden = !ev.issues.length; is.innerHTML = ev.issues.map(s => '<div>' + esc(s) + '</div>').join('');
+  const ws = $('#warns'); ws.hidden = !ev.warn.length; ws.innerHTML = ev.warn.map(s => '<div>' + esc(s) + '</div>').join('');
+  let info = '';
+  if (J.items.length) {
+    const off = ev.cgy - t.W / 2;
+    info = 'Weight centre is ' + fm(ev.cgx) + ' m from the cabin end' + (Math.abs(off) > t.W * 0.15 ? ', and ' + fm(Math.abs(off)) + ' m off the centre line. Balance it side to side.' : ', balanced side to side.');
+  }
+  $('#info').textContent = info;
+  paint(ev); return ev;
+}
+function renderList() {
+  const J = S.job, ev = evaluate(truck(), J.items, J.over, J.load);
+  $('#listH').textContent = J.items.length ? 'On this truck · ' + J.items.length + (J.items.length === 1 ? ' machine' : ' machines') : 'On this truck';
+  $('#list').innerHTML = J.items.length ? J.items.map((it, i) =>
+    '<div class="card it' + (S.sel === it.id ? ' sel' : '') + '" data-act="sel" data-id="' + it.id + '"><div class="no" style="background:' + it.color + '">' + (i + 1) + '</div>' +
+    '<div class="tx"><div class="n">' + esc(it.name) + '</div><div class="s' + (ev.bad[it.id] ? ' bad' : '') + '">' + (ev.bad[it.id] ? esc(ev.bad[it.id]) : fm(it.L) + ' × ' + fm(it.W) + ' × ' + fm(it.H) + ' m · ' + ton(it.kg)) + '</div></div>' +
+    '<button class="ic" data-act="turn" data-id="' + it.id + '" aria-label="Turn ' + esc(it.name) + ' by 90 degrees">' + ICO.turn + '</button>' +
+    '<button class="ic" data-act="edit" data-id="' + it.id + '" aria-label="Edit size and weight of ' + esc(it.name) + '">' + ICO.edit + '</button>' +
+    '<button class="ic" data-act="remove" data-id="' + it.id + '" aria-label="Remove ' + esc(it.name) + '">' + ICO.del + '</button></div>').join('')
+    : '<div class="card empty">No machine on the truck yet. Add one from the list, or enter any size and weight yourself.</div>';
+}
+function planText() {
+  const t = truck(), J = S.job, ev = evaluate(t, J.items, J.over, J.load), a = [];
+  a.push('*TL Pathak Group · ' + (J.type === 'pickup' ? 'Pick-up' : 'Delivery') + ' plan*');
+  if (J.client) a.push('Party: ' + J.client);
+  if (J.from || J.to) a.push((J.from ? 'From: ' + J.from : '') + (J.from && J.to ? '  ' : '') + (J.to ? 'To: ' + J.to : ''));
+  a.push('Truck needed: ' + t.name + ' (body ' + fm(t.L) + ' x ' + fm(t.W) + ' m, ' + feet(t.L) + ' ft, carries ' + ton(t.pay) + ')');
+  a.push('Load: ' + J.items.length + (J.items.length === 1 ? ' machine, ' : ' machines, ') + ton(ev.kg) + ' total');
+  J.items.forEach((it, i) => a.push((i + 1) + '. ' + it.name + ' - ' + fm(it.L) + ' x ' + fm(it.W) + ' x ' + fm(it.H) + ' m, ' + ton(it.kg)));
+  if (J.items.length) a.push('Deck used: ' + fm(ev.span) + ' of ' + fm(t.L) + ' m. Tallest: ' + fm(ev.tall) + ' m. Height on road: about ' + fm(ev.road) + ' m.');
+  if (J.items.length) a.push(ev.fits ? 'Check: fits this truck.' : 'Check: DOES NOT FIT. ' + ev.issues.join(' '));
+  ev.warn.forEach(w => a.push('Warning: ' + w));
+  if (J.items.length) a.push('Loading by: ' + (J.load === 'forklift' ? 'forklift' : 'crane'));
+  if (J.note) a.push('Note: ' + J.note);
+  return a.join('\n');
+}
+/* structure = truck or machine list changed, so the 3D models are rebuilt */
+function renderAll(structure) {
+  const t = truck(), J = S.job;
+  $('#jobNo').textContent = 'Job ' + String(J.no).padStart(3, '0');
+  document.querySelectorAll('main .seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === J.type)));
+  $('#tName').textContent = t.name; $('#tSub').textContent = truckLine(t);
+  if (structure) { buildTruck(); buildItems(); }
+  renderList(); live();
+  $('#waLink').href = 'https://wa.me/?text=' + encodeURIComponent(planText());
+  saveStore();
+}
+function fillJobForm() { const J = S.job; $('#j_client').value = J.client; $('#j_from').value = J.from; $('#j_to').value = J.to; $('#j_note').value = J.note; $('#j_over').value = J.over ? fm(J.over) : ''; }
+
+/* ---------- sheets ---------- */
+function openSheet(kind, title, html) { S.sheet = kind; $('#shT').textContent = title; $('#shB').innerHTML = html; $('#sheet').hidden = false; $('#shB').scrollTop = 0; $('#shT').focus(); }
+function closeSheet() { S.sheet = null; $('#sheet').hidden = true; }
+function chips(list, cur, act) { return '<div class="chips">' + list.map(c => { const v = Array.isArray(c) ? c[0] : c, l = Array.isArray(c) ? c[1] : c; return '<button data-act="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + (v === cur) + '">' + esc(l) + '</button>'; }).join('') + '</div>'; }
+function truckRows() {
+  const q = S.q.toLowerCase();
+  const rows = allTrucks().filter(t => (S.tcat === 'all' || (S.tcat === 'mine' ? t.mine : t.cat === S.tcat)) && (!q || (t.name + ' ' + t.make + ' ' + feet(t.L) + ' ft').toLowerCase().includes(q)));
+  return rows.length ? rows.map(t => '<div class="card rw' + (t.id === S.job.truckId ? ' sel' : '') + '" data-act="pick" data-id="' + t.id + '" role="button" tabindex="0"><div class="lb">' + Math.round(feet(t.L)) + ' ft</div><div class="tx"><div class="n">' + esc(t.name) + '</div><div class="s">' + esc(t.make) + ' · body ' + fm(t.L) + ' × ' + fm(t.W) + ' m' + (t.closed ? ' · closed' : '') + (t.edited ? ' · edited by you' : '') + '</div></div><div class="p">' + ton(t.pay) + '</div>' +
+    '<button class="ic" data-act="tedit" data-id="' + t.id + '" aria-label="Edit ' + esc(t.name) + '">' + ICO.edit + '</button>' + (t.mine ? '<button class="ic" data-act="tdel" data-id="' + t.id + '" aria-label="Delete ' + esc(t.name) + '">' + ICO.del + '</button>' : '') + '</div>').join('')
+    : '<div class="card empty">No truck matches. Add your own below.</div>';
+}
+function sheetTrucks() {
+  openSheet('trucks', 'Choose a truck', '<div class="f"><label class="sr" for="tq">Search trucks</label><input class="in" id="tq" type="search" placeholder="Search make, model or length" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(CATS, S.tcat, 'tcat') +
+    '<div class="list" id="tRows">' + truckRows() + '</div><button class="btn dash" data-act="tnew">+ Add your own truck</button>');
+}
+function unitSel(id, cur, list) { return '<select class="in" id="' + id + '">' + list.map(u => '<option value="' + u + '"' + (u === cur ? ' selected' : '') + '>' + u + '</option>').join('') + '</select>'; }
+function sheetTruckForm(id) {
+  const t = id ? allTrucks().find(x => x.id === id) : null, v = k => t ? String(Math.round(t[k] * 1000) / 1000) : '';
+  openSheet('tform', t ? 'Edit truck' : 'Add your own truck', '<div class="form" data-form="truck" data-id="' + (id || '') + '">' +
+    '<div class="f"><label for="t_name">Truck name</label><input class="in" id="t_name" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Sharma Roadlines 20 ft" autocomplete="off"></div>' +
+    '<div class="g2"><div class="f"><label for="t_make">Make / transporter</label><input class="in" id="t_make" value="' + esc(t ? t.make : '') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="t_cat">Type</label><select class="in" id="t_cat">' + CATS.slice(1, 6).map(c => '<option value="' + c[0] + '"' + (t && t.cat === c[0] ? ' selected' : (!t && c[0] === 'truck' ? ' selected' : '')) + '>' + c[1] + '</option>').join('') + '</select></div></div>' +
+    '<div class="g3"><div class="f"><label for="t_L">Body length</label><input class="in" id="t_L" inputmode="decimal" value="' + v('L') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="t_W">Body width</label><input class="in" id="t_W" inputmode="decimal" value="' + v('W') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="t_du">Unit</label>' + unitSel('t_du', t ? 'm' : store.du, ['m', 'mm', 'ft', 'in']) + '</div></div>' +
+    '<div class="g2"><div class="f"><label for="t_deck">Deck height from road (m)</label><input class="in" id="t_deck" inputmode="decimal" value="' + (t ? fm(t.deck) : '1.1') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="t_pay">Carries (tons)</label><input class="in" id="t_pay" inputmode="decimal" value="' + (t ? fm(t.pay / 1000) : '') + '" autocomplete="off"></div></div>' +
+    '<div class="g2"><div class="f"><label for="t_inH">Inside height if closed (m)</label><input class="in" id="t_inH" inputmode="decimal" value="' + (t && t.closed ? fm(t.inH) : '') + '" placeholder="leave empty if open" autocomplete="off"></div>' +
+    '<div class="f"><label for="t_lim">Road height limit (m)</label><input class="in" id="t_lim" inputmode="decimal" value="' + (t ? fm(t.lim) : '4') + '" autocomplete="off"></div></div>' +
+    '<p class="err" id="t_err" hidden></p><button class="btn pri" data-act="tsave">' + (t ? 'Save truck' : 'Add truck') + '</button>' + (t && t.edited ? '<button class="btn" data-act="treset" data-id="' + t.id + '">Go back to the listed figures</button>' : '') + '</div>');
+}
+function machineRows() {
+  const q = S.q.toLowerCase(), mine = S.mcat === 'My machines';
+  const src = mine ? store.myMachines : MACHINES.concat(S.mcat === 'All' ? store.myMachines : []);
+  const rows = src.map((m, i) => ({ m, i })).filter(r => (S.mcat === 'All' || mine || r.m.cat === S.mcat) && (!q || r.m.name.toLowerCase().includes(q)));
+  return rows.length ? rows.map(r => { const m = r.m, my = !!m.id; return '<div class="card rw" data-act="madd" data-k="' + (my ? 'my:' + m.id : 'p:' + r.i) + '" role="button" tabindex="0"><div class="tx"><div class="n">' + esc(m.name) + '</div><div class="s">' + fm(m.L) + ' × ' + fm(m.W) + ' × ' + fm(m.H) + ' m' + (my ? ' · saved by you' : '') + '</div></div><div class="p">' + ton(m.kg) + '</div>' +
+    (my ? '<button class="ic" data-act="mdel" data-id="' + m.id + '" aria-label="Delete ' + esc(m.name) + '">' + ICO.del + '</button>' : '') + '</div>'; }).join('')
+    : '<div class="card empty">' + (mine ? 'Nothing saved yet. Tick "Save in My machines" when you enter a size yourself.' : 'No machine matches. Enter the size and weight yourself.') + '</div>';
+}
+function sheetMachines() {
+  openSheet('machines', 'Add a machine', '<button class="btn pri" data-act="manual">Enter size and weight yourself</button>' +
+    '<div class="f"><label class="sr" for="mq">Search machines</label><input class="in" id="mq" type="search" placeholder="Search lathe, VMC, laser…" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(MCATS, S.mcat, 'mcat') +
+    '<p class="note">Tap a machine to put it on the truck. Sizes are typical for the type. Tap the pencil on the truck list to change them.</p><div class="list" id="mRows">' + machineRows() + '</div>');
+}
+function sheetItemForm(id) {
+  const it = id ? S.job.items.find(i => i.id === id) : null, du = it ? 'm' : store.du, wu = it ? 'kg' : store.wu;
+  openSheet('iform', it ? 'Edit size and weight' : 'Enter size and weight', '<div class="form" data-form="item" data-id="' + (id || '') + '">' +
+    '<div class="f"><label for="f_name">Machine / item name</label><input class="in" id="f_name" value="' + esc(it ? it.name : '') + '" placeholder="e.g. Customer old lathe" autocomplete="off"></div>' +
+    '<div class="g3"><div class="f"><label for="f_L">Length</label><input class="in" id="f_L" inputmode="decimal" value="' + (it ? fm(it.L) : '') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="f_W">Width</label><input class="in" id="f_W" inputmode="decimal" value="' + (it ? fm(it.W) : '') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="f_H">Height</label><input class="in" id="f_H" inputmode="decimal" value="' + (it ? fm(it.H) : '') + '" autocomplete="off"></div></div>' +
+    '<div class="g2"><div class="f"><label for="f_du">Size unit</label>' + unitSel('f_du', du, ['m', 'mm', 'ft', 'in']) + '</div>' +
+    '<div class="f"><label for="f_shape">Looks like</label><select class="in" id="f_shape">' + SHAPES.map(s => '<option value="' + s[0] + '"' + (it && it.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></div></div>' +
+    '<div class="g31"><div class="f"><label for="f_wt">Weight</label><input class="in" id="f_wt" inputmode="decimal" value="' + (it ? Math.round(it.kg) : '') + '" autocomplete="off"></div>' +
+    '<div class="f"><label for="f_wu">Weight unit</label>' + unitSel('f_wu', wu, ['kg', 't']) + '</div></div>' +
+    (it ? '' : '<div class="f"><label for="f_qty">How many</label><input class="in" id="f_qty" inputmode="numeric" value="1" autocomplete="off"></div><label class="chk"><input type="checkbox" id="f_save"> Save in My machines for next time</label>') +
+    '<p class="err" id="f_err" hidden></p><button class="btn pri" data-act="isave">' + (it ? 'Save' : 'Put on the truck') + '</button></div>');
+  if (!it) $('#f_name').focus();
+}
+function sheetFinder() {
+  const J = S.job;
+  if (!J.items.length) return toast('Add a machine first');
+  const kg = J.items.reduce((s, i) => s + i.kg, 0), long = J.items.reduce((m, i) => Math.max(m, i.L), 0), tall = J.items.reduce((m, i) => Math.max(m, i.H), 0);
+  const res = allTrucks().map(t => tryTruck(t, J.items, J.over));
+  const crane = J.load !== 'forklift', size = r => r.t.pay * 100 + r.t.L, rank = r => (r.odc ? 2 : 0) + (r.bal ? 1 : 0);
+  const ok = res.filter(r => r.fits).sort((a, b) => rank(a) - rank(b) || size(a) - size(b)), no = res.filter(r => !r.fits).sort((a, b) => size(b) - size(a));
+  const yes = ok.filter(r => !(crane && r.t.closed)), shut = ok.filter(r => crane && r.t.closed);
+  const row = (r, k) => '<div class="card fr' + (k === 'best' ? ' best' : '') + '"><div class="hd"><b>' + esc(r.t.name) + '</b><span class="tag ' + (!r.fits ? 'bad' : r.odc || r.bal || k === 'shut' ? 'warn' : k === 'best' ? 'best' : 'ok') + '">' + (!r.fits ? 'Does not fit' : r.odc ? 'Needs ODC' : k === 'shut' ? 'Forklift only' : r.bal ? 'Check balance' : k === 'best' ? 'Best fit' : 'Fits') + '</span></div>' +
+    '<div class="s">Carries ' + ton(r.t.pay) + ' · body ' + fm(r.t.L) + ' × ' + fm(r.t.W) + ' m' + (r.t.closed ? ' · closed' : '') + '</div>' +
+    '<div class="why' + (r.fits ? '' : ' bad') + '">' + (r.fits ? ton(r.spareKg) + ' and ' + fm(Math.max(0, r.spareL)) + ' m of deck to spare' : esc(r.why.join(' · ').replace(/^./, c => c.toUpperCase()))) + '</div>' +
+    (r.odc || r.bal ? '<div class="s">' + esc(r.odc || r.bal) + '</div>' : '') +
+    (r.fits ? '<button class="btn" data-act="use" data-id="' + r.t.id + '">Use this truck</button>' : '') + '</div>';
+  openSheet('finder', 'Which truck fits?', '<div class="card sum"><div><b>' + ton(kg) + '</b><span>total weight</span></div><div><b>' + fm(long) + ' m</b><span>longest machine</span></div><div><b>' + fm(tall) + ' m</b><span>tallest machine</span></div></div>' +
+    '<h2 class="h">How will it be loaded?</h2><div class="seg" role="group" aria-label="Loading method"><button data-act="load" data-v="crane" aria-pressed="' + crane + '">Crane</button><button data-act="load" data-v="forklift" aria-pressed="' + !crane + '">Forklift</button></div>' +
+    (yes.length ? '<h2 class="h">Smallest truck first</h2>' + yes.map((r, i) => row(r, i === 0 ? 'best' : '')).join('') : '<div class="card empty">No truck in the list takes this load as one piece' + (shut.length ? ' with a crane' : '') + '. It may need two trucks, or a special trailer from the transporter.</div>') +
+    (shut.length ? '<h2 class="h">Closed containers: a crane cannot load these</h2>' + shut.map(r => row(r, 'shut')).join('') : '') +
+    (no.length ? '<h2 class="h">Will not work</h2>' + no.map(r => row(r, '')).join('') : ''));
+}
+function sheetJobs() {
+  const rows = store.jobs.slice().reverse().map(j => { const t = truckById(j.truckId), kg = j.items.reduce((s, i) => s + i.kg, 0);
+    return '<div class="card rw" data-act="jopen" data-id="' + j.id + '" role="button" tabindex="0"><div class="lb">' + String(j.no).padStart(3, '0') + '</div><div class="tx"><div class="n">' + esc(j.client || (j.type === 'pickup' ? 'Pick-up' : 'Delivery')) + '</div><div class="s">' + esc(t.name) + ' · ' + j.items.length + (j.items.length === 1 ? ' machine · ' : ' machines · ') + ton(kg) + (j.to ? ' · to ' + esc(j.to) : '') + '</div></div><button class="ic" data-act="jdel" data-id="' + j.id + '" aria-label="Delete job ' + j.no + '">' + ICO.del + '</button></div>'; }).join('');
+  openSheet('jobs', 'Saved jobs', (rows ? '<div class="list">' + rows + '</div>' : '<div class="card empty">No saved job yet. Open "Job details and sharing" and press Save job.</div>') + '<p class="note">Jobs are saved on this phone or computer only.</p>');
+}
+
+/* ---------- actions ---------- */
+function setTruck(id) { S.job.truckId = id; arrange(); S.sel = null; closeSheet(); renderAll(true); frame(true); }
+function saveTruckForm(form) {
+  const u = TO_M[$('#t_du').value], L = num($('#t_L').value) * u, W = num($('#t_W').value) * u, deck = num($('#t_deck').value), pay = num($('#t_pay').value), inH = num($('#t_inH').value), lim = num($('#t_lim').value), name = $('#t_name').value.trim(), err = $('#t_err');
+  const bad = !name ? 'Give the truck a name.' : !(L > 0.5 && L < 30) ? 'Enter the body length.' : !(W > 0.5 && W < 6) ? 'Enter the body width.' : !(deck > 0.2 && deck < 2.5) ? 'Enter the deck height from the road in metres.' : !(pay > 0) ? 'Enter how many tons it carries.' : !(lim > 1) ? 'Enter the road height limit in metres.' : '';
+  if (bad) { err.textContent = bad; err.hidden = false; return; }
+  store.du = $('#t_du').value;
+  const cat = $('#t_cat').value, id = form.dataset.id || 'my' + uid(), closed = inH > 0;
+  const t = { id, mine: true, name, make: $('#t_make').value.trim() || 'My truck', cat, L, W, side: closed || cat === 'trailer' ? 0 : 0.5, deck, pay: pay * 1000, lim, closed, inH: closed ? inH : 0, rear: pay >= 14 ? 2 : 1, vis: cat === 'truck' && pay < 9 ? 'lcv' : undefined };
+  if (TRUCKS.some(x => x.id === id)) { const e = { name, make: t.make, cat, L, W, deck, pay: t.pay, lim, closed, inH: t.inH }; if (closed || cat === 'trailer') e.side = 0; store.edits[id] = e; toast('Truck saved'); return setTruck(id); }
+  const i = store.myTrucks.findIndex(x => x.id === id); if (i >= 0) store.myTrucks[i] = t; else store.myTrucks.push(t);
+  toast('Truck saved'); setTruck(id);
+}
+function saveItemForm(form) {
+  const u = TO_M[$('#f_du').value], L = num($('#f_L').value) * u, W = num($('#f_W').value) * u, H = num($('#f_H').value) * u, kg = num($('#f_wt').value) * ($('#f_wu').value === 't' ? 1000 : 1), err = $('#f_err');
+  const bad = !(L > 0) ? 'Enter the length.' : !(W > 0) ? 'Enter the width.' : !(H > 0) ? 'Enter the height.' : !(kg > 0) ? 'Enter the weight.' : (L > 40 || W > 40 || H > 15) ? 'That size looks too big. Check the unit.' : '';
+  if (bad) { err.textContent = bad; err.hidden = false; return; }
+  const name = $('#f_name').value.trim() || 'Machine', shape = $('#f_shape').value, id = form.dataset.id;
+  if (id) { const it = S.job.items.find(i => i.id === id); Object.assign(it, { name, L, W, H, kg, shape }); }
+  else {
+    store.du = $('#f_du').value; store.wu = $('#f_wu').value;
+    const n = Math.max(1, Math.min(20, Math.round(num($('#f_qty').value)) || 1));
+    for (let i = 0; i < n; i++) addItem({ name, L, W, H, kg, shape });
+    if ($('#f_save').checked) store.myMachines.push({ id: 'mm' + uid(), name, cat: 'My machines', L, W, H, kg, shape });
+  }
+  closeSheet(); renderAll(true);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const a = el.dataset.act, id = el.dataset.id, J = S.job;
+  if (a === 'close') closeSheet();
+  else if (a === 'type') { J.type = el.dataset.v; renderAll(false); }
+  else if (a === 'trucks') { S.q = ''; sheetTrucks(); }
+  else if (a === 'tcat') { S.tcat = el.dataset.v; sheetTrucks(); }
+  else if (a === 'pick') setTruck(id);
+  else if (a === 'use') { setTruck(id); toast('Truck changed and load arranged'); }
+  else if (a === 'tnew') sheetTruckForm();
+  else if (a === 'tedit') { e.stopPropagation(); sheetTruckForm(id); }
+  else if (a === 'treset') { delete store.edits[id]; toast('Listed figures are back'); setTruck(id); }
+  else if (a === 'load') { J.load = el.dataset.v; renderAll(false); sheetFinder(); }
+  else if (a === 'tdel') { if (!sure(el)) return; store.myTrucks = store.myTrucks.filter(t => t.id !== id); if (J.truckId === id) { J.truckId = 't19'; arrange(); renderAll(true); frame(true); } saveStore(); sheetTrucks(); toast('Truck deleted'); }
+  else if (a === 'tsave') saveTruckForm(el.closest('[data-form]'));
+  else if (a === 'machines') { S.q = ''; sheetMachines(); }
+  else if (a === 'mcat') { S.mcat = el.dataset.v; sheetMachines(); }
+  else if (a === 'madd') { const k = el.dataset.k, m = k.startsWith('my:') ? store.myMachines.find(x => x.id === k.slice(3)) : MACHINES[+k.slice(2)]; if (m) { addItem(m); closeSheet(); renderAll(true); toast(m.name + ' added'); } }
+  else if (a === 'mdel') { if (!sure(el)) return; store.myMachines = store.myMachines.filter(m => m.id !== id); saveStore(); sheetMachines(); }
+  else if (a === 'manual') sheetItemForm();
+  else if (a === 'edit') sheetItemForm(id);
+  else if (a === 'isave') saveItemForm(el.closest('[data-form]'));
+  else if (a === 'sel') { S.sel = S.sel === id ? null : id; renderList(); live(); }
+  else if (a === 'turn') { const it = J.items.find(i => i.id === id), cx = it.x + fx(it) / 2, cy = it.y + fy(it) / 2; it.rot = !it.rot; it.x = Math.max(0, Math.round((cx - fx(it) / 2) * 20) / 20); it.y = Math.max(canWide(truck()) ? -0.5 : 0, Math.round((cy - fy(it) / 2) * 20) / 20); S.sel = id; renderAll(true); }
+  else if (a === 'remove') { J.items = J.items.filter(i => i.id !== id); if (S.sel === id) S.sel = null; renderAll(true); }
+  else if (a === 'arrange') { if (!J.items.length) return toast('Add a machine first'); arrange(); renderAll(true); toast('Load arranged'); }
+  else if (a === 'topview') { S.top = !S.top; $('#topBtn').textContent = S.top ? '3D view' : 'Top view'; frame(true); }
+  else if (a === 'finder') sheetFinder();
+  else if (a === 'jobs') sheetJobs();
+  else if (a === 'newjob') { if (J.items.length) keepJob(); S.job = newJob(); S.sel = null; fillJobForm(); renderAll(true); frame(true); toast(J.items.length ? 'Earlier job saved. New job started.' : 'New job started'); }
+  else if (a === 'savejob') { keepJob(); saveStore(); toast('Job ' + String(J.no).padStart(3, '0') + ' saved'); }
+  else if (a === 'jopen') { const had = J.id !== id && J.items.length > 0; if (had || J.id === id) keepJob(); const j = store.jobs.find(x => x.id === id); if (j) { S.job = clone(j); if (had) toast('Job ' + String(J.no).padStart(3, '0') + ' saved before opening this one'); S.sel = null; closeSheet(); fillJobForm(); renderAll(true); frame(true); } }
+  else if (a === 'jdel') { if (!sure(el)) return; store.jobs = store.jobs.filter(j => j.id !== id); saveStore(); sheetJobs(); }
+  else if (a === 'copy') { const txt = planText(); try { navigator.clipboard.writeText(txt).then(() => toast('Load plan copied'), () => toast('Could not copy here. Use Send on WhatsApp.')); } catch (x) { toast('Could not copy here. Use Send on WhatsApp.'); } }
+});
+/* First tap on a bin asks, second tap deletes. */
+function sure(el) { if (el.dataset.ask) return true; const old = el.innerHTML; el.dataset.ask = '1'; el.classList.add('ask'); el.textContent = 'Delete?'; setTimeout(() => { if (el.isConnected) { delete el.dataset.ask; el.classList.remove('ask'); el.innerHTML = old; } }, 3500); return false; }
+function keepJob() { const i = store.jobs.findIndex(j => j.id === S.job.id), c = clone(S.job); if (i >= 0) store.jobs[i] = c; else store.jobs.push(c); if (store.jobs.length > 2000) store.jobs.shift(); }
+document.addEventListener('input', e => {
+  const t = e.target, J = S.job;
+  if (t.id === 'tq') { S.q = t.value; $('#tRows').innerHTML = truckRows(); }
+  else if (t.id === 'mq') { S.q = t.value; $('#mRows').innerHTML = machineRows(); }
+  else if (t.id === 'j_client') J.client = t.value; else if (t.id === 'j_from') J.from = t.value; else if (t.id === 'j_to') J.to = t.value; else if (t.id === 'j_note') J.note = t.value;
+  else if (t.id === 'j_over') { const v = num(t.value); J.over = v > 0 ? Math.min(1, v) : 0; }
+  if (t.id && t.id.startsWith('j_')) renderAll(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.sheet) closeSheet();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rw[role=button]')) { e.preventDefault(); e.target.click(); }
+});
+
+/* ---------- start ---------- */
+function start(d) {
+  let top = false; try { top = window.top === window.self; } catch (e) {}
+  const hosted = top && /^https?:$/.test(location.protocol) && /\/despatch\//.test(location.pathname);
+  if (hosted) {
+    $('#homeLink').hidden = false;
+    let tok = ''; try { tok = localStorage.getItem('tlp_session_token') || ''; } catch (e) {}
+    if (!tok) { document.querySelector('main').innerHTML = '<div class="card gate"><h2>Please sign in</h2><p>The Despatch Planner opens from the TL Pathak Group app home.</p><a class="btn pri" href="../home/">Go to app home</a></div>'; return; }
+  }
+  loadStore();
+  const saved = d && d.job ? d.job : store.cur;
+  S.job = saved && saved.items && truckById(saved.truckId) ? saved : newJob();
+  if (!S.job.no) S.job.no = (store.seq = (store.seq || 0) + 1);
+  init3d(); fillJobForm(); renderAll(true); frame(true);
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ job: S.job }));
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+</script>
+</body>
+</html>

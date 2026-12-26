@@ -50,3 +50,9 @@ scores every page for Google, and publishes it as a static site to its own GitHu
 - The backend side is a separate file, `ClientDB.gs`, kept privately with `Code.gs`. It needs two lines in `route_()`:
   `case 'clientdb_search': return clientDbSearch_(req);` and `case 'oldcrm_products': return oldCrmProducts_(req);`
 - Until the backend has that file, the app says the old list is "not switched on yet" and everything else works as before.
+
+## Despatch Planner (`despatch/`)
+Tile on the app home, shown or hidden per person under Settings > Users & access. It checks whether machines fit a truck
+by weight, deck, width, height and balance, in 3D. `despatch/three.min.js` is the 3D library (three.js r128, MIT).
+- It has no server: jobs, own trucks, own machines and edited truck figures stay in that browser only.
+- Truck and machine figures are typical ones. Nothing in it is client data or a buying rate.
