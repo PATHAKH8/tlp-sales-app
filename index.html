@@ -9519,10 +9519,12 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                 <p class="qp-h">2. Customer</p>
                 <div class="qp-grid">
                     <div class="qp-span"><label class="qp-l" for="qp-client-search">Find an existing client (name, phone or GSTIN)</label>
-                        <input id="qp-client-search" class="qp-in" type="search" list="qp-client-list" placeholder="Start typing: name, phone, email or city…" oninput="qpPickClient(this.value)" autocomplete="off"><datalist id="qp-client-list"></datalist>
+                        <input id="qp-client-search" class="qp-in" type="search" placeholder="Start typing: name, phone, email or city…" oninput="qpPickClient(this.value)" autocomplete="off"><datalist id="qp-client-list"></datalist>
+                        <div id="qp-cl-results" class="hidden" style="border:1px solid #cbd5e1;border-radius:10px;margin-top:6px;overflow:hidden;max-height:260px;overflow-y:auto"></div>
                         <p class="qp-hint" id="qp-client-hint">New customers are added to the client list automatically when the quotation is made.</p>
                         <div id="qp-oc-results" class="hidden" style="border:1px solid #e2e8f0;border-radius:9px;margin-top:6px;overflow:hidden;max-height:260px;overflow-y:auto"></div>
-                        <p class="qp-hint hidden" id="qp-oc-hint"></p></div>
+                        <p class="qp-hint hidden" id="qp-oc-hint"></p>
+                        <div id="qp-cl-check" class="hidden" style="margin-top:8px;border:1px solid #86efac;background:#f0fdf4;border-radius:10px;padding:8px 11px;font-size:11.5px;line-height:1.6;color:#166534"></div></div>
                     <div><label class="qp-l" for="qp-customer">Customer / company name *</label><input id="qp-customer" class="qp-in" type="text"></div>
                     <div><label class="qp-l" for="qp-attn">Contact person</label><input id="qp-attn" class="qp-in" type="text" placeholder="Mr. ..."></div>
                     <div><label class="qp-l" for="qp-phone">Phone / WhatsApp</label><input id="qp-phone" class="qp-in" type="tel"></div>
@@ -9694,7 +9696,8 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
             </details>
 
             <div class="sticky bottom-0 bg-white pt-3 pb-1 border-t border-slate-200">
-                <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px">
+                <div id="qp-bar" style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;align-items:center">
+                    <div id="qp-bar-total" style="min-width:0"><div style="font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#64748b">TOTAL WITH GST</div><div id="qp-bar-total-v" style="font-size:15px;font-weight:800;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div></div>
                     <button id="qp-live-btn" type="button" onclick="qpLiveToggle()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm px-3 py-3 rounded-xl min-h-[46px]" title="The page draws itself as you type. Your choice is kept for next time.">Live view: off</button>
                     <button id="qp-go" type="button" onclick="generateQuotePdf()" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-sm px-5 py-3 rounded-xl min-h-[46px] flex items-center justify-center gap-2">Generate Quotation PDF</button>
                 </div>
@@ -11136,7 +11139,8 @@ function qpFoldHeads() {
         var warn = F.warn && F.warn();
         head.innerHTML = '<b class="text-[12.5px] font-extrabold text-slate-900 flex-none whitespace-nowrap">' + qpEsc(F.title) + '</b>'
             + '<span class="text-[11.5px] text-slate-500 truncate min-w-0 flex-1">' + qpEsc(F.sum()) + '</span>'
-            + (warn ? '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex-none">needed</span>' : '')
+            + (warn ? '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex-none">needed</span>'
+                    : (F.warn ? '<span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded bg-green-100 text-green-700 flex-none">\u2713</span>' : ''))
             + '<span class="ml-auto text-slate-400 flex-none">' + (open ? '\u25b4' : '\u25be') + '</span>';
     });
 }
@@ -11183,6 +11187,7 @@ function qpUpdateTotals() {
     if (typeof qpReadyRender === 'function') qpReadyRender();
     if (typeof qpPresetRender === 'function') qpPresetRender();
     if (typeof qpFoldHeads === 'function') qpFoldHeads();
+    if (typeof qpxRefresh === 'function') qpxRefresh(v);
 }
 function qpAddManual() {
     const g = id => (qpEl(id).value || '').trim(), name = g('qpm-name');
@@ -13920,8 +13925,8 @@ function qpProdSearch(q) {
     if (hint) {
         var exact = hits.filter(function (x) { return !x.near; }).length;
         hint.textContent = exact
-            ? exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to put it on the quotation.'
-            : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Tap one to put it on the quotation.';
+            ? exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to look at it, then add it.'
+            : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Tap one to look at it, then add it.';
     }
 }
 
@@ -14868,7 +14873,7 @@ document.addEventListener('click', function (ev) {
     while (t && t !== document.body) {
         if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-pick')) {
             ev.preventDefault();
-            qpProdPick(t.getAttribute('data-qp-pick'));
+            if (typeof qpxProdOpen === 'function') qpxProdOpen(t); else qpProdPick(t.getAttribute('data-qp-pick'));
             return;
         }
         if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-crm')) {
@@ -16185,6 +16190,346 @@ function tlpOpAdd(i) {
     /* make the stage templates reachable for the won-quote trigger */
     window.tlpOrdTemplates = TPL;
     window.tlpOrdReload = function () { return load(true); };
+})();
+</script>
+<style>
+/* on a phone the total takes its own line above the two buttons, so it is never cut short */
+@media (max-width: 639px) {
+    #qp-bar { grid-template-columns: 1fr 2fr !important; }
+    #qp-bar-total { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+}
+</style>
+<script>
+/* ---------------------------------------------------------------
+   Quotation form, left side: quicker to check, quicker to finish.
+   The form's look and layout are unchanged. This adds:
+     1. sections that fold by themselves once the client is chosen
+     2. a check line under the client search
+     3. client rows that show phone and GSTIN status
+     4. a product that opens before it is added
+     5. the running total in the bar pinned to the bottom
+     6. Enter and arrow keys in both search boxes
+   The live view on the right is not touched.
+   --------------------------------------------------------------- */
+(function qpxLeft () {
+    var AUTO = {};                   // sections this code shut by itself
+    var PICKED = '';                 // name of the client last chosen from a list
+    var CL = { hits: [], sel: 0 };   // client rows on screen
+    var FOLD_T = null;
+
+    function el (id) { return document.getElementById(id); }
+    function val (id) { var e = el(id); return e ? String(e.value || '').trim() : ''; }
+    function esc (s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+    }
+    function gst (g) {
+        try { return typeof tlpGstin === 'function' ? (tlpGstin(g) || { ok: false }) : { ok: false }; }
+        catch (e) { return { ok: false }; }
+    }
+    function note (msg, kind) {
+        try { if (typeof showNotification === 'function') showNotification(msg, kind || 'success'); } catch (e) {}
+    }
+    function folds () { try { return typeof QP_FOLD !== 'undefined' ? QP_FOLD : null; } catch (e) { return null; } }
+    function heads () { try { if (typeof qpFoldHeads === 'function') qpFoldHeads(); } catch (e) {} }
+
+    /* ---------- 2. the check line under the client search ---------- */
+    function check (v) {
+        var box = el('qp-cl-check');
+        if (!box) return;
+        var name = val('qp-customer');
+        if (!name) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+
+        var g = val('qp-gstin'), G = g ? gst(g) : null;
+        var st = el('qp-state');
+        var stTxt = st && st.options && st.selectedIndex >= 0 ? String(st.options[st.selectedIndex].text || '') : '';
+        var addr = val('qp-address').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        var place = addr.length ? addr[addr.length - 1] : '';
+        var taxes = [];
+        try {
+            ((v && v.totalLines) || []).forEach(function (l) {
+                if (l && /GST/i.test(String(l[0])) && taxes.indexOf(String(l[0])) === -1) taxes.push(String(l[0]));
+            });
+        } catch (e) {}
+
+        var bits = [(PICKED && PICKED === name ? '\u2713 ' : '') + '<b>' + esc(name) + '</b>'];
+        if (place) bits.push(esc(place.length > 44 ? place.slice(0, 43) + '\u2026' : place));
+        if (G && G.ok) bits.push('GSTIN valid');
+        if (stTxt) bits.push(esc(stTxt));
+        if (taxes.length) bits.push(esc(taxes.join(' + ')));
+
+        var miss = [];
+        if (!g) miss.push('No GSTIN');
+        if (!val('qp-phone')) miss.push('No phone');
+        if (!val('qp-email')) miss.push('No email');
+        if (!val('qp-address')) miss.push('No address');
+        var bad = !!(G && !G.ok);
+
+        var html = bits.join(' \u00b7 ');
+        if (bad) html += '<br><span style="color:#b91c1c;font-weight:700">! The GSTIN does not look right \u2014 check it</span>';
+        if (miss.length) html += '<br><span style="color:#b45309"><b>! ' + esc(miss.join(' \u00b7 ')) + '</b> on file</span>';
+
+        box.style.borderColor = bad ? '#fecaca' : '#86efac';
+        box.style.background = bad ? '#fef2f2' : '#f0fdf4';
+        box.innerHTML = html;
+        box.classList.remove('hidden');
+    }
+
+    /* ---------- 5. total in the bottom bar; called on every form change ---------- */
+    window.qpxRefresh = function (v) {
+        try { v = v || (typeof qpRead === 'function' ? qpRead() : null); } catch (e) { v = null; }
+        var bt = el('qp-bar-total-v');
+        if (bt) {
+            var g = Number(v && v.grand) || 0, txt = '\u2014';
+            try { if (g > 0) txt = (typeof qpCurLabel === 'function' ? qpCurLabel() : '') + (typeof qpMoney === 'function' ? qpMoney(g) : String(g)); } catch (e) {}
+            bt.textContent = txt;
+            bt.style.color = g > 0 ? '#0f172a' : '#94a3b8';
+        }
+        check(v);
+        // a section this code shut is opened again if it has gone empty (a new quotation, a cleared name)
+        var F = folds(), changed = false;
+        if (F) {
+            Object.keys(AUTO).forEach(function (n) {
+                var b = el('qp-fold-body-' + n);
+                if (b && F[n] && F[n].warn && F[n].warn()) { b.classList.remove('hidden'); delete AUTO[n]; changed = true; }
+            });
+        }
+        if (!val('qp-customer')) PICKED = '';
+        if (changed) heads();
+    };
+
+    /* ---------- 1. sections fold by themselves ---------- */
+    function advance (a, b) {
+        var A = el('qp-fold-body-' + a), B = el('qp-fold-body-' + b), F = folds();
+        if (!A || !B || !F) return;
+        if (F[a] && F[a].warn && F[a].warn()) return;                       // not actually complete
+        var act = document.activeElement;
+        if (act && A.contains(act) && act.id !== 'qp-client-search' && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;   // still being edited
+        A.classList.add('hidden'); AUTO[a] = true;
+        B.classList.remove('hidden');
+        heads();
+        var ps = el('qp-prod-search');
+        if (b === '3' && ps && window.innerWidth >= 640) { try { ps.focus({ preventScroll: true }); } catch (e) { try { ps.focus(); } catch (e2) {} } }
+        var h = el('qp-fold-head-' + a);
+        if (h && h.scrollIntoView) { try { h.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+    }
+    function picked (name) {
+        PICKED = String(name || '').trim();
+        try { if (typeof qpUpdateTotals === 'function') qpUpdateTotals(); } catch (e) {}
+        clearTimeout(FOLD_T);
+        FOLD_T = setTimeout(function () { advance('2', '3'); }, 900);     // long enough to read the check line
+    }
+
+    /* ---------- 3. client rows ---------- */
+    function clientRows (q) {
+        var box = el('qp-cl-results');
+        if (!box) return;
+        var s = String(q || '').trim().toLowerCase(), list = [];
+        try { list = (typeof tlpClients !== 'undefined' && tlpClients) || []; } catch (e) { list = []; }
+        CL.hits = s ? list.filter(function (c) {
+            return c && [c.name, c.contact, c.phone, c.gstin, c.city, c.email].join(' ').toLowerCase().indexOf(s) !== -1;
+        }).slice(0, 12) : [];
+        if (CL.sel >= CL.hits.length) CL.sel = 0;
+        if (!CL.hits.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.classList.remove('hidden');
+        box.innerHTML = CL.hits.map(function (c, i) {
+            var G = c.gstin ? gst(c.gstin) : null;
+            var pill = G && G.ok
+                ? '<span style="flex:none;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d">GSTIN \u2713</span>'
+                : (c.gstin
+                    ? '<span style="flex:none;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309">check GSTIN</span>'
+                    : '<span style="flex:none;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569">no GSTIN</span>');
+            var city = c.city || (c.address ? String(c.address).split('\n').pop() : '');
+            var sub = [city, c.phone, c.contact].filter(Boolean).join(' \u00b7 ') || 'no phone or city on file';
+            return '<button type="button" data-qpx-cl="' + i + '" style="display:block;width:100%;text-align:left;padding:8px 11px;border-bottom:1px solid #f1f5f9;background:' + (i === CL.sel ? '#eff6ff' : '#fff') + '">'
+                + '<span style="display:flex;justify-content:space-between;align-items:center;gap:8px">'
+                + '<span style="font-size:12.5px;font-weight:700;color:#0f172a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.name) + '</span>' + pill + '</span>'
+                + '<span style="display:block;font-size:10.5px;color:#64748b;margin-top:1px">' + esc(sub) + '</span></button>';
+        }).join('');
+        var cur = box.querySelector('[data-qpx-cl="' + CL.sel + '"]');
+        if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    }
+    function useClient (i) {
+        var c = CL.hits[i];
+        if (!c || typeof tlpFillClient !== 'function') return;
+        // a client's details are replaced as a whole, so nothing of the previous client is left behind
+        ['qp-customer', 'qp-attn', 'qp-phone', 'qp-email', 'qp-address', 'qp-gstin'].forEach(function (id) { var e = el(id); if (e) e.value = ''; });
+        try { tlpFillClient(c); } catch (e) { return; }
+        var G = gst(c.gstin), msg = el('qp-gstin-msg');
+        if (msg) { msg.style.color = G.ok ? '#047857' : ''; msg.textContent = G.ok ? 'Valid GSTIN. State: ' + G.state + ' \u00b7 PAN: ' + G.pan : ''; }
+        var inp = el('qp-client-search'); if (inp) inp.value = '';
+        CL.sel = 0; clientRows('');
+        try { if (typeof qpOcType === 'function') qpOcType(); } catch (e) {}
+        picked(c.name);
+    }
+    // a client taken from the old CRM list goes through the same check and fold
+    if (typeof window.qpOcUse === 'function') {
+        var ocBase = window.qpOcUse;
+        window.qpOcUse = function () {
+            var r = ocBase.apply(this, arguments);
+            try { CL.sel = 0; clientRows(''); if (val('qp-customer')) picked(val('qp-customer')); } catch (e) {}
+            return r;
+        };
+    }
+
+    /* ---------- 4. a product opens before it is added ---------- */
+    function findProd (id) {
+        var list = [];
+        try { list = (typeof qpProdList === 'function' ? qpProdList() : []) || []; } catch (e) { list = []; }
+        for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+        return null;
+    }
+    function openSnap () { return document.querySelector('#qp-prod-results [data-qpx-snap]'); }
+    function closeSnaps () {
+        var all = document.querySelectorAll('#qp-prod-results [data-qpx-snap]');
+        for (var i = 0; i < all.length; i++) {
+            var b = all[i].previousElementSibling;
+            if (b && b.style) b.style.background = '#fff';
+            all[i].parentNode.removeChild(all[i]);
+        }
+    }
+    function kv (k, v, col) {
+        return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:11.5px;padding:2px 0">'
+            + '<span style="color:#64748b;flex:none">' + k + '</span>'
+            + '<span style="font-weight:600;text-align:right;color:' + (col || '#0f172a') + '">' + v + '</span></div>';
+    }
+    window.qpxProdOpen = function (btn) {
+        if (!btn) return;
+        var id = btn.getAttribute('data-qp-pick');
+        var nx = btn.nextElementSibling;
+        var wasOpen = !!(nx && nx.hasAttribute && nx.hasAttribute('data-qpx-snap'));
+        closeSnaps();
+        if (wasOpen) return;
+        var p = findProd(id);
+        if (!p) { try { qpProdPick(id); } catch (e) {} return; }
+
+        var rate = Math.round(Number(p.price) || 0);
+        var sl = { specs: [], features: [] };
+        try { if (typeof qpProdSpecLines === 'function') sl = qpProdSpecLines(p) || sl; } catch (e) {}
+        var links = [];
+        try { if (typeof tlpMediaButtons === 'function') links = tlpMediaButtons(p).filter(function (m) { return m.label.indexOf('Full-size photo') !== 0; }); } catch (e) { links = []; }
+        var imgs = [];
+        try { if (typeof getProductImageCandidates === 'function') imgs = getProductImageCandidates(p, 1200).filter(Boolean); } catch (e) { imgs = []; }
+        var stock = String(p.stock || '').trim();
+        var desc = String(p.rawDescription || p.salesDescription || p.description || '').replace(/\s+/g, ' ').trim();
+        var asMain = !val('qp-machine');
+        var money = function (n) { try { return typeof qpPickMoney === 'function' ? qpPickMoney(n) : String(n); } catch (e) { return String(n); } };
+
+        var panel = document.createElement('div');
+        panel.setAttribute('data-qpx-snap', String(id));
+        panel.style.cssText = 'padding:10px 12px;background:#f8fbff;border-bottom:1px solid #dbeafe';
+        panel.innerHTML = '<div style="display:flex;gap:10px;align-items:flex-start">'
+            + '<div data-qpx-thumb style="width:70px;height:58px;border-radius:9px;background:#f1f5f9;color:#94a3b8;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;text-align:center">' + (imgs.length ? 'checking\u2026' : 'no photo') + '</div>'
+            + '<div style="flex:1;min-width:0">'
+            + kv('Price', rate ? '\u20b9 ' + esc(money(rate)) : 'no rate on file \u2014 type it after adding', rate ? '' : '#b91c1c')
+            + (stock ? kv('Stock', esc(stock.length > 40 ? stock.slice(0, 39) + '\u2026' : stock), /in stock/i.test(stock) ? '#15803d' : '') : '')
+            + kv('Specifications', sl.specs.length ? sl.specs.length + ' will print' : 'none on file', sl.specs.length ? '#15803d' : '#b91c1c')
+            + '<div data-qpx-photo>' + kv('Photograph', imgs.length ? 'checking\u2026' : 'none \u2014 prints without a picture', imgs.length ? '#64748b' : '#b91c1c') + '</div>'
+            + (links.length ? kv('Videos / catalogues', String(links.length)) : '')
+            + '</div></div>'
+            + (desc ? '<p style="font-size:11px;color:#475569;line-height:1.5;margin:7px 0 0;padding-top:7px;border-top:1px dashed #bfdbfe">' + esc(desc.length > 170 ? desc.slice(0, 169) + '\u2026' : desc) + '</p>' : '')
+            + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:9px">'
+            + '<button type="button" data-qpx-add="' + esc(String(id)) + '" class="qp-chip" style="background:#16a34a;border-color:#16a34a;color:#fff">+ Add to quote</button>'
+            + (rate ? '<button type="button" data-qpx-opt="' + esc(String(id)) + '" class="qp-chip">Add as optional</button>' : '')
+            + '<button type="button" data-qpx-close="1" class="qp-chip">Close</button>'
+            + '<span style="font-size:10.5px;color:#64748b">' + (asMain ? 'Goes on as the main machine.' : 'Goes on as an extra line.') + ' Enter adds it.</span>'
+            + '</div>';
+        btn.style.background = '#eff6ff';
+        btn.insertAdjacentElement('afterend', panel);
+        try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        // the bar pinned to the bottom must not sit on top of the Add button
+        try {
+            var go = el('qp-go'), bar = go ? go.closest('.sticky') : null, sc = panel.closest('.overflow-y-auto');
+            if (bar && sc) {
+                var over = panel.getBoundingClientRect().bottom - (bar.getBoundingClientRect().top - 10);
+                if (over > 0) sc.scrollTop += over;
+            }
+        } catch (e) {}
+        // opened with the mouse or a finger: put the cursor on the Add button, so Enter adds it
+        // (opened from the keyboard, the cursor stays in the search box, where Enter adds it too)
+        var actEl = document.activeElement;
+        if (!actEl || actEl.id !== 'qp-prod-search') {
+            var addB = panel.querySelector('[data-qpx-add]');
+            if (addB) { try { addB.focus({ preventScroll: true }); } catch (e) {} }
+        }
+
+        var noPhoto = function () {
+            if (!panel.parentNode) return;
+            var t = panel.querySelector('[data-qpx-thumb]'), r = panel.querySelector('[data-qpx-photo]');
+            if (t) { t.textContent = 'no photo'; t.style.background = '#fee2e2'; t.style.color = '#b91c1c'; }
+            if (r) r.innerHTML = kv('Photograph', 'none \u2014 prints without a picture', '#b91c1c');
+        };
+        if (imgs.length && typeof qpFirstWorkingUrl === 'function') {
+            Promise.resolve().then(function () { return qpFirstWorkingUrl(imgs); }).then(function (u) {
+                if (!panel.parentNode) return;
+                if (!u) { noPhoto(); return; }
+                var t = panel.querySelector('[data-qpx-thumb]'), r = panel.querySelector('[data-qpx-photo]');
+                if (t) { t.textContent = ''; var im = document.createElement('img'); im.alt = ''; im.src = u; im.style.cssText = 'width:100%;height:100%;object-fit:cover'; im.onerror = noPhoto; t.appendChild(im); }
+                if (r) r.innerHTML = kv('Photograph', 'yes', '#15803d');
+            }).catch(noPhoto);
+        } else { noPhoto(); }
+    };
+    function addOptional (id) {
+        var p = findProd(id), ta = el('qp-options');
+        if (!p || !ta) return;
+        var rate = Math.round(Number(p.price) || 0), name = String(p.name || '').replace(/\|/g, '/').trim();
+        var cur = String(ta.value || '').replace(/\s+$/, '');
+        var have = cur.split('\n').some(function (l) { return l.split('|')[0].trim() === name; });
+        if (have) { note(name + ' is already listed as an optional extra.', 'info'); return; }
+        ta.value = cur ? cur + '\n' + name + ' | ' + rate : name + ' | ' + rate;
+        closeSnaps();
+        try { if (typeof qpUpdateTotals === 'function') qpUpdateTotals(); } catch (e) {}
+        note(name + ' listed as an optional extra \u2014 printed with its rate, not added to the total.');
+    }
+
+    /* ---------- clicks ---------- */
+    document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        var a;
+        if ((a = t.closest('[data-qpx-cl]'))) { ev.preventDefault(); useClient(parseInt(a.getAttribute('data-qpx-cl'), 10)); return; }
+        if ((a = t.closest('[data-qpx-add]'))) { ev.preventDefault(); try { qpProdPick(a.getAttribute('data-qpx-add')); } catch (e) {} return; }
+        if ((a = t.closest('[data-qpx-opt]'))) { ev.preventDefault(); addOptional(a.getAttribute('data-qpx-opt')); return; }
+        if (t.closest('[data-qpx-close]')) { ev.preventDefault(); closeSnaps(); }
+    }, false);
+
+    /* ---------- 3 + 6. typing and keys ---------- */
+    document.addEventListener('input', function (ev) {
+        if (ev.target && ev.target.id === 'qp-client-search') { CL.sel = 0; clientRows(ev.target.value); }
+    }, false);
+    document.addEventListener('keydown', function (ev) {
+        var t = ev.target, k = ev.key;
+        if (!t || !t.id) return;
+        if (t.id === 'qp-client-search') {
+            if (!CL.hits.length) return;
+            if (k === 'ArrowDown') { ev.preventDefault(); CL.sel = Math.min(CL.sel + 1, CL.hits.length - 1); clientRows(t.value); }
+            else if (k === 'ArrowUp') { ev.preventDefault(); CL.sel = Math.max(CL.sel - 1, 0); clientRows(t.value); }
+            else if (k === 'Enter') { ev.preventDefault(); useClient(CL.sel); }
+            else if (k === 'Escape') { CL.sel = 0; clientRows(''); }
+            return;
+        }
+        if (t.id === 'qp-prod-search') {
+            var rows = [].slice.call(document.querySelectorAll('#qp-prod-results [data-qp-pick]'));
+            if (!rows.length) return;
+            var open = openSnap(), at = open ? rows.indexOf(open.previousElementSibling) : -1;
+            if (k === 'Enter') {
+                ev.preventDefault();
+                if (open) { try { qpProdPick(open.getAttribute('data-qpx-snap')); } catch (e) {} }
+                else window.qpxProdOpen(rows[0]);
+            } else if (k === 'ArrowDown') {
+                ev.preventDefault();
+                var dn = rows[Math.min(at + 1, rows.length - 1)];
+                if (dn && (!open || dn !== open.previousElementSibling)) window.qpxProdOpen(dn);
+            } else if (k === 'ArrowUp') {
+                ev.preventDefault();
+                if (at > 0) window.qpxProdOpen(rows[at - 1]);
+            } else if (k === 'Escape') { closeSnaps(); }
+        }
+    }, false);
+
+    // first paint, in case the form is already filled when this loads
+    setTimeout(function () { try { window.qpxRefresh(); } catch (e) {} }, 800);
 })();
 </script>
 </body>
