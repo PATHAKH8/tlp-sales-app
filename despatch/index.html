@@ -106,6 +106,20 @@ textarea.in{padding:8px 10px;min-height:64px;resize:vertical}
 .err{color:var(--badt);font-size:13px;font-weight:600}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
 .chk input{width:20px;height:20px}
+.mk{font-size:12px;font-weight:600;color:var(--mute)}.mk.g{color:var(--okt)}.mk.a{color:var(--wt)}
+.seg.s3{grid-template-columns:repeat(3,minmax(0,1fr))}.seg.s3 button{font-size:13px;padding:0 4px}
+.sync{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}.sync span{flex:1}.sync i{width:9px;height:9px;border-radius:5px;flex:none;background:var(--ok)}.sync i.a{background:var(--warn)}.sync a{display:flex;align-items:center;text-decoration:none}
+.jh{display:flex;align-items:center;gap:6px}.jh .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.s2{font-size:12.5px}.s2 s{color:var(--mute)}
+.tag.pl{background:var(--tint);color:var(--tintt)}
+.mv,.wt,.pad{padding:12px;display:flex;flex-direction:column;gap:10px}.mv p{font-size:14px}.wt{border:2px solid var(--warn)}.wt .n{font-size:14px;font-weight:700}.wt .tx{display:flex;flex-direction:column;gap:2px}.wt .s,.mv .note{font-size:12.5px;color:var(--mute)}.pad{gap:8px}.hh{font-size:14px;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 4px}
+.steps button{border:0;background:transparent;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-height:44px}.steps button:disabled{cursor:default;color:inherit}
+.steps i{width:26px;height:26px;border-radius:13px;border:2px solid var(--mute);display:flex;align-items:center;justify-content:center;color:#fff}.steps i svg{width:14px;height:14px;stroke-width:3.4}
+.steps .done i{background:var(--ok);border-color:var(--ok)}.steps .now i{background:var(--blue);border-color:var(--acc)}.steps b{font-size:12.5px;font-weight:500}.steps .done b,.steps .now b{font-weight:700}.steps span{font-size:11.5px;color:var(--mute)}
+.jl{overflow:hidden}.big{display:block;width:100%;aspect-ratio:1.7;object-fit:contain;background:linear-gradient(var(--sky1),var(--sky2))}.jt{display:flex;align-items:center;gap:8px;padding:10px 12px}.jt .tx{flex:1;min-width:0}.jt .n{font-size:14px;font-weight:700}.jt .s{font-size:12.5px;color:var(--mute)}
+.hi{font-size:12.5px}.hi span{color:var(--mute)}.lnk.red{color:var(--badt);align-self:center}.lnk.red.ask{background:var(--bad);color:#fff;border-radius:8px;padding:0 16px}
+.sw{display:flex;align-items:center;gap:12px;padding:12px;cursor:pointer}.sw span{flex:1;display:flex;flex-direction:column;gap:2px}.sw b{font-size:14px}.sw small{font-size:12.5px;color:var(--mute)}
+.sw input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#7C889B;position:relative;flex:none;margin:0;cursor:pointer}.sw input::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:left .15s}.sw input:checked{background:var(--ok)}.sw input:checked::after{left:21px}
 .note{font-size:12px;color:var(--mute)}
 @media (min-width:960px){
   main{grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);gap:16px;padding-top:16px}
@@ -211,6 +225,7 @@ textarea.in{padding:8px 10px;min-height:64px;resize:vertical}
 
 <script src="three.min.js"></script>
 <script src="models.js"></script>
+<script src="team.js"></script>
 <script>
 'use strict';
 /* TL Pathak Group — Despatch Planner. One file, no server.
@@ -317,12 +332,12 @@ let store = { edits: {}, myTrucks: [], myMachines: [], jobs: [], seq: 0, du: 'm'
 function loadStore() { try { const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (r && typeof r === 'object') store = Object.assign(store, r); if (!store.edits || typeof store.edits !== 'object') store.edits = {}; } catch (e) {} }
 function saveStore() { try { store.cur = S.job; localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
 /* store.edits holds the user's own figures for a listed truck, on top of the listed ones */
-const allTrucks = () => TRUCKS.map(t => store.edits[t.id] ? Object.assign({}, t, store.edits[t.id], { edited: true }) : t).concat(store.myTrucks);
-const truckById = id => allTrucks().find(t => t.id === id) || allTrucks().find(t => t.id === 't19');
+const allTrucks = () => TEAM.on ? teamTrucks() : TRUCKS.map(t => store.edits[t.id] ? Object.assign({}, t, store.edits[t.id], { edited: true }) : t).concat(store.myTrucks);
+const truckById = id => allTrucks().find(t => t.id === id) || (S.job && S.job.truckId === id && S.job.truck) || allTrucks().find(t => t.id === 't19');
 
 /* ---------- state ---------- */
 const S = { job: null, sel: null, top: false, tcat: 'all', mcat: 'All', q: '', sheet: null };
-function newJob() { store.seq = (store.seq || 0) + 1; return { id: uid(), no: store.seq, type: 'delivery', client: '', from: '', to: '', note: '', over: 0, truckId: 't19', items: [] }; }
+function newJob() { if (!TEAM.on) store.seq = (store.seq || 0) + 1; return { id: uid(), no: TEAM.on ? 0 : store.seq, type: 'delivery', client: '', from: '', to: '', note: '', over: 0, truckId: 't19', items: [] }; }
 const truck = () => truckById(S.job.truckId);
 
 /* ---------- fit maths ---------- */
@@ -527,11 +542,11 @@ function buildItems() {
 /* Small pictures for the lists, drawn with the same models and kept for the session. */
 const SHOTS = {}; let shotRun = 0;
 function shot(kind, o) {
-  const k = kind + JSON.stringify([o.shape, o.L, o.W, o.H, o.cat, o.deck, o.closed, o.inH, o.rear, o.front, o.vis, o.low, o.side]); if (SHOTS[k]) return SHOTS[k];
-  const w = 176, h = 112, pr = G.rnd.getPixelRatio(), g = new THREE.Group(), cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 200), hide = [G.truckG, G.itemsG, G.floor];
-  if (kind === 't') MODELS.truck(g, o); else g.add(MODELS.machine(Object.assign({}, o, { color: COLORS[0], rot: false })));
+  const k = kind === 'j' ? 'j' + JSON.stringify(o) : kind + JSON.stringify([o.shape, o.L, o.W, o.H, o.cat, o.deck, o.closed, o.inH, o.rear, o.front, o.vis, o.low, o.side]); if (SHOTS[k]) return SHOTS[k];
+  const dom = G.rnd.domElement, bw = Math.floor(Math.min(760, dom.width, dom.height * 1.7)), w = kind === 'j' ? bw : 176, h = kind === 'j' ? Math.floor(bw / 1.7) : 112, pr = G.rnd.getPixelRatio(), g = new THREE.Group(), cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 200), hide = [G.truckG, G.itemsG, G.floor];
+  if (kind === 't') MODELS.truck(g, o); else if (kind === 'j') { MODELS.truck(g, o.t); o.items.forEach(it => { const m = MODELS.machine(it); m.position.set(it.x, o.t.deck, it.y); g.add(m); }); } else g.add(MODELS.machine(Object.assign({}, o, { color: COLORS[0], rot: false })));
   hide.forEach(x => { x.visible = false; }); G.scene.add(g); g.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), dir = kind === 't' ? new THREE.Vector3(-0.42, 0.3, 1) : new THREE.Vector3(0.45, 0.42, 1); dir.normalize();
+  const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), dir = kind !== 'm' ? new THREE.Vector3(-0.42, 0.3, 1) : new THREE.Vector3(0.45, 0.42, 1); dir.normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), ext = v => (Math.abs(v.x) * s.x + Math.abs(v.y) * s.y + Math.abs(v.z) * s.z) / 2, tn = Math.tan(12 * Math.PI / 180);
   cam.position.copy(c).addScaledVector(dir, Math.max(ext(up) / tn, ext(right) / tn / (w / h)) * 1.04 + ext(dir) * 0.8); cam.lookAt(c);
   G.rnd.setViewport(0, 0, w / pr, h / pr); G.rnd.setScissor(0, 0, w / pr, h / pr); G.rnd.setScissorTest(true); G.sun.castShadow = false; G.rnd.render(G.scene, cam);
@@ -541,7 +556,7 @@ function shot(kind, o) {
 }
 /* Fill the pictures a few at a time, so the list opens at once */
 function fillShots() {
-  if (!G.ok) return; const run = ++shotRun, find = im => { const v = im.dataset.shot; return v[0] === 't' ? ['t', allTrucks().find(t => t.id === v.slice(2))] : ['m', v[2] === 'm' ? store.myMachines.find(x => x.id === v.slice(3)) : MACHINES[+v.slice(3)]]; };
+  if (!G.ok) return; const run = ++shotRun, find = im => { const v = im.dataset.shot; return v[0] === 't' ? ['t', allTrucks().find(t => t.id === v.slice(2))] : ['m', v[2] === 'm' ? savedMachines().find(x => x.id === v.slice(3)) : MACHINES[+v.slice(3)]]; };
   const step = () => { if (run !== shotRun) return; const im = document.querySelector('#sheet:not([hidden]) img[data-shot]:not([src])'); if (!im) return; const t0 = performance.now(); let n = im;
     while (n && performance.now() - t0 < 24) { const f = find(n); try { n.src = f[1] ? shot(f[0], f[1]) : 'data:,'; } catch (e) { n.src = 'data:,'; } n = document.querySelector('#sheet:not([hidden]) img[data-shot]:not([src])'); }
     G.rnd.render(G.scene, G.cam); setTimeout(step, 16); };
@@ -638,8 +653,8 @@ function renderList() {
     '<button class="ic" data-act="remove" data-id="' + it.id + '" aria-label="Remove ' + esc(it.name) + '">' + ICO.del + '</button></div>').join('')
     : '<div class="card empty">No machine on the truck yet. Add one from the list, or enter any size and weight yourself.</div>';
 }
-function planText() {
-  const t = truck(), J = S.job, ev = evaluate(t, J.items, J.over, J.load), a = [];
+function planText(job) {
+  const J = job || S.job, t = truckOf(J), ev = evaluate(t, J.items, J.over, J.load), a = [];
   a.push('*TL Pathak Group · ' + (J.type === 'pickup' ? 'Pick-up' : 'Delivery') + ' plan*');
   if (J.client) a.push('Party: ' + J.client);
   if (J.from || J.to) a.push((J.from ? 'From: ' + J.from : '') + (J.from && J.to ? '  ' : '') + (J.to ? 'To: ' + J.to : ''));
@@ -650,13 +665,17 @@ function planText() {
   if (J.items.length) a.push(ev.fits ? 'Check: fits this truck.' : 'Check: DOES NOT FIT. ' + ev.issues.join(' '));
   ev.warn.forEach(w => a.push('Warning: ' + w));
   if (J.items.length) a.push('Loading by: ' + (J.load === 'forklift' ? 'forklift' : 'crane'));
+  if (J.vehicle) a.push('Vehicle: ' + J.vehicle);
+  if (J.phone) a.push('Driver: ' + J.phone);
+  if (J.transporter) a.push('Transporter: ' + J.transporter);
   if (J.note) a.push('Note: ' + J.note);
   return a.join('\n');
 }
+function jobTitle() { const J = S.job; $('#jobNo').textContent = TEAM.on ? (J.rev ? 'Job ' + noText(J) : 'New job') : 'Job ' + String(J.no || 0).padStart(3, '0'); }
 /* structure = truck or machine list changed, so the 3D models are rebuilt */
 function renderAll(structure) {
   const t = truck(), J = S.job;
-  $('#jobNo').textContent = 'Job ' + String(J.no).padStart(3, '0');
+  jobTitle();
   document.querySelectorAll('main .seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === J.type)));
   $('#tName').textContent = t.name; $('#tSub').textContent = truckLine(t);
   if (structure) { buildTruck(); buildItems(); }
@@ -672,13 +691,13 @@ function closeSheet() { S.sheet = null; $('#sheet').hidden = true; }
 function chips(list, cur, act) { return '<div class="chips">' + list.map(c => { const v = Array.isArray(c) ? c[0] : c, l = Array.isArray(c) ? c[1] : c; return '<button data-act="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + (v === cur) + '">' + esc(l) + '</button>'; }).join('') + '</div>'; }
 function truckRows() {
   const q = S.q.toLowerCase();
-  const rows = allTrucks().filter(t => (S.tcat === 'all' || (S.tcat === 'mine' ? t.mine : t.cat === S.tcat)) && (!q || (t.name + ' ' + t.make + ' ' + feet(t.L) + ' ft').toLowerCase().includes(q)));
-  return rows.length ? rows.map(t => '<div class="card rw' + (t.id === S.job.truckId ? ' sel' : '') + '" data-act="pick" data-id="' + t.id + '" role="button" tabindex="0">' + (pic('t:' + t.id) || '<div class="lb">' + Math.round(feet(t.L)) + ' ft</div>') + '<div class="tx"><div class="n">' + esc(t.name) + '</div><div class="s">' + Math.round(feet(t.L)) + ' ft · ' + esc(t.make) + ' · ' + fm(t.L) + ' × ' + fm(t.W) + ' m' + (t.closed ? ' · closed' : '') + (t.edited ? ' · edited by you' : '') + '</div></div><div class="p">' + ton(t.pay) + '</div>' +
-    '<button class="ic" data-act="tedit" data-id="' + t.id + '" aria-label="Edit ' + esc(t.name) + '">' + ICO.edit + '</button>' + (t.mine ? '<button class="ic" data-act="tdel" data-id="' + t.id + '" aria-label="Delete ' + esc(t.name) + '">' + ICO.del + '</button>' : '') + '</div>').join('')
+  const rows = allTrucks().filter(t => (S.tcat === 'all' || (S.tcat === 'mine' ? t.mine || t.own || t.team : t.cat === S.tcat)) && (!q || (t.name + ' ' + t.make + ' ' + feet(t.L) + ' ft').toLowerCase().includes(q)));
+  return rows.length ? rows.map(t => '<div class="card rw' + (t.id === S.job.truckId ? ' sel' : '') + '" data-act="pick" data-id="' + t.id + '" role="button" tabindex="0">' + (pic('t:' + t.id) || '<div class="lb">' + Math.round(feet(t.L)) + ' ft</div>') + '<div class="tx"><div class="n">' + esc(t.name) + '</div><div class="s">' + Math.round(feet(t.L)) + ' ft · ' + esc(t.make) + ' · ' + fm(t.L) + ' × ' + fm(t.W) + ' m' + (t.closed ? ' · closed' : '') + (t.edited ? ' · edited by you' : '') + '</div>' + markHtml(t) + '</div><div class="p">' + ton(t.pay) + '</div>' +
+    '<button class="ic" data-act="tedit" data-id="' + t.id + '" aria-label="Edit ' + esc(t.name) + '">' + ICO.edit + '</button>' + (t.mine && !t.team ? '<button class="ic" data-act="tdel" data-id="' + t.id + '" aria-label="Delete ' + esc(t.name) + '">' + ICO.del + '</button>' : '') + '</div>').join('')
     : '<div class="card empty">No truck matches. Add your own below.</div>';
 }
 function sheetTrucks() {
-  openSheet('trucks', 'Choose a truck', '<div class="f"><label class="sr" for="tq">Search trucks</label><input class="in" id="tq" type="search" placeholder="Search make, model or length" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(CATS, S.tcat, 'tcat') +
+  openSheet('trucks', 'Choose a truck', '<div class="f"><label class="sr" for="tq">Search trucks</label><input class="in" id="tq" type="search" placeholder="Search make, model or length" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(TEAM.on ? CATS.map(c => c[0] === 'mine' ? ['mine', 'Team trucks'] : c) : CATS, S.tcat, 'tcat') +
     '<div class="list" id="tRows">' + truckRows() + '</div><button class="btn dash" data-act="tnew">+ Add your own truck</button>');
 }
 function unitSel(id, cur, list) { return '<select class="in" id="' + id + '">' + list.map(u => '<option value="' + u + '"' + (u === cur ? ' selected' : '') + '>' + u + '</option>').join('') + '</select>'; }
@@ -695,19 +714,19 @@ function sheetTruckForm(id) {
     '<div class="f"><label for="t_pay">Carries (tons)</label><input class="in" id="t_pay" inputmode="decimal" value="' + (t ? fm(t.pay / 1000) : '') + '" autocomplete="off"></div></div>' +
     '<div class="g2"><div class="f"><label for="t_inH">Inside height if closed (m)</label><input class="in" id="t_inH" inputmode="decimal" value="' + (t && t.closed ? fm(t.inH) : '') + '" placeholder="leave empty if open" autocomplete="off"></div>' +
     '<div class="f"><label for="t_lim">Road height limit (m)</label><input class="in" id="t_lim" inputmode="decimal" value="' + (t ? fm(t.lim) : '4') + '" autocomplete="off"></div></div>' +
-    '<p class="err" id="t_err" hidden></p><button class="btn pri" data-act="tsave">' + (t ? 'Save truck' : 'Add truck') + '</button>' + (t && t.edited ? '<button class="btn" data-act="treset" data-id="' + t.id + '">Go back to the listed figures</button>' : '') + '</div>');
+    (TEAM.on ? '<label class="chk"><input type="checkbox" id="t_real"' + (t && t.checked ? ' checked' : '') + '> Measured on the real truck</label>' : '') + '<p class="err" id="t_err" hidden></p><button class="btn pri" data-act="tsave">' + (TEAM.on ? (canDo('lists') ? 'Save for the team' : 'Send for approval') : t ? 'Save truck' : 'Add truck') + '</button>' + (t && t.team && isBoss() ? '<button class="lnk red" data-act="t_ldel" data-k="truck" data-id="' + t.id + '">' + (t.own ? 'Delete from the team list' : 'Go back to the listed figures') + '</button>' : '') + (t && t.edited ? '<button class="btn" data-act="treset" data-id="' + t.id + '">Go back to the listed figures</button>' : '') + '</div>');
 }
 function machineRows() {
   const q = S.q.toLowerCase(), mine = S.mcat === 'My machines';
-  const src = mine ? store.myMachines : MACHINES.concat(S.mcat === 'All' ? store.myMachines : []);
+  const src = mine ? savedMachines() : MACHINES.concat(S.mcat === 'All' ? savedMachines() : []);
   const rows = src.map((m, i) => ({ m, i })).filter(r => (S.mcat === 'All' || mine || r.m.cat === S.mcat) && (!q || r.m.name.toLowerCase().includes(q)));
-  return rows.length ? rows.map(r => { const m = r.m, my = !!m.id; return '<div class="card rw" data-act="madd" data-k="' + (my ? 'my:' + m.id : 'p:' + r.i) + '" role="button" tabindex="0">' + pic(my ? 'm:m' + m.id : 'm:p' + r.i) + '<div class="tx"><div class="n">' + esc(m.name) + '</div><div class="s">' + fm(m.L) + ' × ' + fm(m.W) + ' × ' + fm(m.H) + ' m' + (my ? ' · saved by you' : '') + '</div></div><div class="p">' + ton(m.kg) + '</div>' +
-    (my ? '<button class="ic" data-act="mdel" data-id="' + m.id + '" aria-label="Delete ' + esc(m.name) + '">' + ICO.del + '</button>' : '') + '</div>'; }).join('')
-    : '<div class="card empty">' + (mine ? 'Nothing saved yet. Tick "Save in My machines" when you enter a size yourself.' : 'No machine matches. Enter the size and weight yourself.') + '</div>';
+  return rows.length ? rows.map(r => { const m = r.m, my = !!m.id; return '<div class="card rw" data-act="madd" data-k="' + (my ? 'my:' + m.id : 'p:' + r.i) + '" role="button" tabindex="0">' + pic(my ? 'm:m' + m.id : 'm:p' + r.i) + '<div class="tx"><div class="n">' + esc(m.name) + '</div><div class="s">' + fm(m.L) + ' × ' + fm(m.W) + ' × ' + fm(m.H) + ' m' + (my && !TEAM.on ? ' · saved by you' : '') + '</div>' + (my ? markHtml(m) : '') + '</div><div class="p">' + ton(m.kg) + '</div>' +
+    (my && !m.team && !m.wait ? '<button class="ic" data-act="mdel" data-id="' + m.id + '" aria-label="Delete ' + esc(m.name) + '">' + ICO.del + '</button>' : '') + '</div>'; }).join('')
+    : '<div class="card empty">' + (mine ? 'Nothing saved yet. Tick the save box when you enter a size yourself.' : 'No machine matches. Enter the size and weight yourself.') + '</div>';
 }
 function sheetMachines() {
   openSheet('machines', 'Add a machine', '<button class="btn pri" data-act="manual">Enter size and weight yourself</button>' +
-    '<div class="f"><label class="sr" for="mq">Search machines</label><input class="in" id="mq" type="search" placeholder="Search lathe, VMC, laser…" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(MCATS, S.mcat, 'mcat') +
+    '<div class="f"><label class="sr" for="mq">Search machines</label><input class="in" id="mq" type="search" placeholder="Search lathe, VMC, laser…" value="' + esc(S.q) + '" autocomplete="off"></div>' + chips(TEAM.on ? MCATS.map(c => c === 'My machines' ? [c, 'Team machines'] : c) : MCATS, S.mcat, 'mcat') +
     '<p class="note">Tap a machine to put it on the truck. Sizes are typical for the type. Tap the pencil on the truck list to change them.</p><div class="list" id="mRows">' + machineRows() + '</div>');
 }
 function sheetItemForm(id) {
@@ -721,7 +740,7 @@ function sheetItemForm(id) {
     '<div class="f"><label for="f_shape">Looks like</label><select class="in" id="f_shape">' + SHAPES.map(s => '<option value="' + s[0] + '"' + (it && it.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></div></div>' +
     '<div class="g31"><div class="f"><label for="f_wt">Weight</label><input class="in" id="f_wt" inputmode="decimal" value="' + (it ? Math.round(it.kg) : '') + '" autocomplete="off"></div>' +
     '<div class="f"><label for="f_wu">Weight unit</label>' + unitSel('f_wu', wu, ['kg', 't']) + '</div></div>' +
-    (it ? '' : '<div class="f"><label for="f_qty">How many</label><input class="in" id="f_qty" inputmode="numeric" value="1" autocomplete="off"></div><label class="chk"><input type="checkbox" id="f_save"> Save in My machines for next time</label>') +
+    (it ? '' : '<div class="f"><label for="f_qty">How many</label><input class="in" id="f_qty" inputmode="numeric" value="1" autocomplete="off"></div><label class="chk"><input type="checkbox" id="f_save"> ' + (TEAM.on ? 'Save for the team too' : 'Save in My machines for next time') + '</label>') +
     '<p class="err" id="f_err" hidden></p><button class="btn pri" data-act="isave">' + (it ? 'Save' : 'Put on the truck') + '</button></div>');
   if (!it) $('#f_name').focus();
 }
@@ -745,9 +764,10 @@ function sheetFinder() {
     (no.length ? '<h2 class="h">Will not work</h2>' + no.map(r => row(r, '')).join('') : ''));
 }
 function sheetJobs() {
+  if (TEAM.on) return sheetTeamJobs();
   const rows = store.jobs.slice().reverse().map(j => { const t = truckById(j.truckId), kg = j.items.reduce((s, i) => s + i.kg, 0);
     return '<div class="card rw" data-act="jopen" data-id="' + j.id + '" role="button" tabindex="0"><div class="lb">' + String(j.no).padStart(3, '0') + '</div><div class="tx"><div class="n">' + esc(j.client || (j.type === 'pickup' ? 'Pick-up' : 'Delivery')) + '</div><div class="s">' + esc(t.name) + ' · ' + j.items.length + (j.items.length === 1 ? ' machine · ' : ' machines · ') + ton(kg) + (j.to ? ' · to ' + esc(j.to) : '') + '</div></div><button class="ic" data-act="jdel" data-id="' + j.id + '" aria-label="Delete job ' + j.no + '">' + ICO.del + '</button></div>'; }).join('');
-  openSheet('jobs', 'Saved jobs', (rows ? '<div class="list">' + rows + '</div>' : '<div class="card empty">No saved job yet. Open "Job details and sharing" and press Save job.</div>') + '<p class="note">Jobs are saved on this phone or computer only.</p>');
+  openSheet('jobs', 'Saved jobs', (rows ? '<div class="list">' + rows + '</div>' : '<div class="card empty">No saved job yet. Open "Job details and sharing" and press Save job.</div>') + '<p class="note">Jobs are saved on this phone or computer only.' + (TEAM.off ? ' ' + TEAM.off : '') + '</p>');
 }
 
 /* ---------- actions ---------- */
@@ -759,28 +779,37 @@ function saveTruckForm(form) {
   store.du = $('#t_du').value;
   const cat = $('#t_cat').value, id = form.dataset.id || 'my' + uid(), closed = inH > 0;
   const t = { id, mine: true, name, make: $('#t_make').value.trim() || 'My truck', cat, L, W, side: closed || cat === 'trailer' ? 0 : 0.5, deck, pay: pay * 1000, lim, closed, inH: closed ? inH : 0, rear: pay >= 14 ? 2 : 1, vis: cat === 'truck' && pay < 9 ? 'lcv' : undefined };
+  if (TEAM.on) {
+    const listed = TRUCKS.find(x => x.id === id), item = listed ? { id, name, make: t.make, cat, L, W, deck, pay: t.pay, lim, closed, inH: t.inH } : snapTruck(t); if (listed && (closed || cat === 'trailer')) item.side = 0; item.checked = $('#t_real').checked;
+    const back = S.job.truckId; teamItem('truck', item); if (listed && !canDo('lists')) { closeSheet(); return; } if (listed) { const i = TEAM.trucks.findIndex(x => x.id === id); if (i >= 0) TEAM.trucks[i] = item; else TEAM.trucks.push(item); } return setTruck(id);
+  }
   if (TRUCKS.some(x => x.id === id)) { const e = { name, make: t.make, cat, L, W, deck, pay: t.pay, lim, closed, inH: t.inH }; if (closed || cat === 'trailer') e.side = 0; store.edits[id] = e; toast('Truck saved'); return setTruck(id); }
   const i = store.myTrucks.findIndex(x => x.id === id); if (i >= 0) store.myTrucks[i] = t; else store.myTrucks.push(t);
   toast('Truck saved'); setTruck(id);
 }
-function saveItemForm(form) {
+/* Read the size and weight boxes. Shows what is missing and gives nothing back if they are not complete. */
+function readItemForm() {
   const u = TO_M[$('#f_du').value], L = num($('#f_L').value) * u, W = num($('#f_W').value) * u, H = num($('#f_H').value) * u, kg = num($('#f_wt').value) * ($('#f_wu').value === 't' ? 1000 : 1), err = $('#f_err');
   const bad = !(L > 0) ? 'Enter the length.' : !(W > 0) ? 'Enter the width.' : !(H > 0) ? 'Enter the height.' : !(kg > 0) ? 'Enter the weight.' : (L > 40 || W > 40 || H > 15) ? 'That size looks too big. Check the unit.' : '';
-  if (bad) { err.textContent = bad; err.hidden = false; return; }
-  const name = $('#f_name').value.trim() || 'Machine', shape = $('#f_shape').value, id = form.dataset.id;
+  if (bad) { err.textContent = bad; err.hidden = false; return null; }
+  return { name: $('#f_name').value.trim() || 'Machine', L, W, H, kg, shape: $('#f_shape').value };
+}
+function saveItemForm(form) {
+  const o = readItemForm(); if (!o) return; const { name, L, W, H, kg, shape } = o, id = form.dataset.id;
   if (id) { const it = S.job.items.find(i => i.id === id); Object.assign(it, { name, L, W, H, kg, shape }); }
   else {
     store.du = $('#f_du').value; store.wu = $('#f_wu').value;
     const n = Math.max(1, Math.min(20, Math.round(num($('#f_qty').value)) || 1));
     for (let i = 0; i < n; i++) addItem({ name, L, W, H, kg, shape });
-    if ($('#f_save').checked) store.myMachines.push({ id: 'mm' + uid(), name, cat: 'My machines', L, W, H, kg, shape });
+    if ($('#f_save').checked) { const m = { id: 'mm' + uid(), name, cat: 'My machines', L, W, H, kg, shape }; if (TEAM.on) teamItem('machine', m); else store.myMachines.push(m); }
   }
   closeSheet(); renderAll(true);
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
   const a = el.dataset.act, id = el.dataset.id, J = S.job;
-  if (a === 'close') closeSheet();
+  if (a === 'close') { if (S.sheet === 'job' || S.sheet === 'team' || S.sheet === 'rules') { document.activeElement && document.activeElement.blur(); sheetJobs(); } else closeSheet(); }
+  else if (/^t_|^medit$|^mnew$|^msave$/.test(a)) teamClick(a, el, id);
   else if (a === 'type') { J.type = el.dataset.v; renderAll(false); }
   else if (a === 'trucks') { S.q = ''; sheetTrucks(); }
   else if (a === 'tcat') { S.tcat = el.dataset.v; sheetTrucks(); }
@@ -794,7 +823,7 @@ document.addEventListener('click', e => {
   else if (a === 'tsave') saveTruckForm(el.closest('[data-form]'));
   else if (a === 'machines') { S.q = ''; sheetMachines(); }
   else if (a === 'mcat') { S.mcat = el.dataset.v; sheetMachines(); }
-  else if (a === 'madd') { const k = el.dataset.k, m = k.startsWith('my:') ? store.myMachines.find(x => x.id === k.slice(3)) : MACHINES[+k.slice(2)]; if (m) { addItem(m); closeSheet(); renderAll(true); toast(m.name + ' added'); } }
+  else if (a === 'madd') { const k = el.dataset.k, m = k.startsWith('my:') ? savedMachines().find(x => x.id === k.slice(3)) : MACHINES[+k.slice(2)]; if (m) { addItem(m); closeSheet(); renderAll(true); toast(m.name + ' added'); } }
   else if (a === 'mdel') { if (!sure(el)) return; store.myMachines = store.myMachines.filter(m => m.id !== id); saveStore(); sheetMachines(); }
   else if (a === 'manual') sheetItemForm();
   else if (a === 'edit') sheetItemForm(id);
@@ -806,15 +835,17 @@ document.addEventListener('click', e => {
   else if (a === 'topview') { S.top = !S.top; $('#topBtn').textContent = S.top ? '3D view' : 'Top view'; frame(true); }
   else if (a === 'finder') sheetFinder();
   else if (a === 'jobs') sheetJobs();
-  else if (a === 'newjob') { if (J.items.length) keepJob(); S.job = newJob(); S.sel = null; fillJobForm(); renderAll(true); frame(true); toast(J.items.length ? 'Earlier job saved. New job started.' : 'New job started'); }
+  else if (a === 'newjob') { const kept = J.items.length ? keepJob() : null; S.job = newJob(); S.sel = null; closeSheet(); fillJobForm(); renderAll(true); frame(true); toast(kept === false ? 'Earlier load kept on this phone. New job started.' : kept ? 'Earlier job saved. New job started.' : 'New job started'); }
+  else if (a === 'savejob' && TEAM.on) { if (!canDo('jobs')) return toast('Only the administrator can make or change jobs now.'); const same = J.rev && !changed(J); keepJob(true); saveStore(); jobTitle(); toast(same ? 'Already saved' : online() ? 'Saved for the team' : 'No internet. It will be sent when you are back online.'); }
   else if (a === 'savejob') { keepJob(); saveStore(); toast('Job ' + String(J.no).padStart(3, '0') + ' saved'); }
-  else if (a === 'jopen') { const had = J.id !== id && J.items.length > 0; if (had || J.id === id) keepJob(); const j = store.jobs.find(x => x.id === id); if (j) { S.job = clone(j); if (had) toast('Job ' + String(J.no).padStart(3, '0') + ' saved before opening this one'); S.sel = null; closeSheet(); fillJobForm(); renderAll(true); frame(true); } }
+  else if (a === 'jopen') { const had = J.id !== id && J.items.length > 0; if (had || J.id === id) keepJob(); const j = store.jobs.find(x => x.id === id); if (j) { S.job = clone(j); if (had) toast(TEAM.on ? 'The load you were on is kept' : 'Job ' + String(J.no).padStart(3, '0') + ' saved before opening this one'); S.sel = null; closeSheet(); fillJobForm(); renderAll(true); frame(true); } }
   else if (a === 'jdel') { if (!sure(el)) return; store.jobs = store.jobs.filter(j => j.id !== id); saveStore(); sheetJobs(); }
   else if (a === 'copy') { const txt = planText(); try { navigator.clipboard.writeText(txt).then(() => toast('Load plan copied'), () => toast('Could not copy here. Use Send on WhatsApp.')); } catch (x) { toast('Could not copy here. Use Send on WhatsApp.'); } }
 });
 /* First tap on a bin asks, second tap deletes. */
 function sure(el) { if (el.dataset.ask) return true; const old = el.innerHTML; el.dataset.ask = '1'; el.classList.add('ask'); el.textContent = 'Delete?'; setTimeout(() => { if (el.isConnected) { delete el.dataset.ask; el.classList.remove('ask'); el.innerHTML = old; } }, 3500); return false; }
-function keepJob() { const i = store.jobs.findIndex(j => j.id === S.job.id), c = clone(S.job); if (i >= 0) store.jobs[i] = c; else store.jobs.push(c); if (store.jobs.length > 2000) store.jobs.shift(); }
+function keepJob(button) { if (TEAM.on) return keepTeamJob(button); keepLocal(); return true; }
+function keepLocal() { const i = store.jobs.findIndex(j => j.id === S.job.id), c = clone(S.job); if (i >= 0) store.jobs[i] = c; else store.jobs.push(c); if (store.jobs.length > 2000) store.jobs.shift(); }
 document.addEventListener('input', e => {
   const t = e.target, J = S.job;
   if (t.id === 'tq') { S.q = t.value; $('#tRows').innerHTML = truckRows(); fillShots(); }
@@ -824,7 +855,7 @@ document.addEventListener('input', e => {
   if (t.id && t.id.startsWith('j_')) renderAll(false);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && S.sheet) closeSheet();
+  if (e.key === 'Escape' && S.sheet) $('.shh [data-act=close]').click();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.rw[role=button]')) { e.preventDefault(); e.target.click(); }
 });
 
@@ -837,12 +868,13 @@ function start(d) {
     let tok = ''; try { tok = localStorage.getItem('tlp_session_token') || ''; } catch (e) {}
     if (!tok) { document.querySelector('main').innerHTML = '<div class="card gate"><h2>Please sign in</h2><p>The Despatch Planner opens from the TL Pathak Group app home.</p><a class="btn pri" href="../home/">Go to app home</a></div>'; return; }
   }
-  loadStore();
+  loadStore(); if (hosted) loadTeam();
   const saved = d && d.job ? d.job : store.cur;
   S.job = saved && saved.items && truckById(saved.truckId) ? saved : newJob();
   const oldShape = { box: 1, cnc: 1, bed: 1, brake: 1, press: 1, lathe: 1, fork: 1 }; [S.job].concat(store.jobs).forEach(j => j.items.forEach(it => { const m = MACHINES.find(x => x.name === it.name); if (m && oldShape[it.shape]) it.shape = m.shape; }));
-  if (!S.job.no) S.job.no = (store.seq = (store.seq || 0) + 1);
+  if (!S.job.no && !TEAM.on) S.job.no = (store.seq = (store.seq || 0) + 1);
   init3d(); fillJobForm(); renderAll(true); frame(true);
+  if (hosted) teamStart();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ job: S.job }));
 }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});

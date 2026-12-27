@@ -287,7 +287,7 @@ const MODELS = (() => {
     }
   };
   /* group for one machine, turned if needed, with its corner at 0,0,0 */
-  function machine(it) { const g = new (T3().Group)(), q = new (T3().Group)(); (MK[it.shape] || MK.box)(q, it.L, it.W, it.H, it.color); if (it.rot) { q.rotation.y = Math.PI / 2; q.position.z = it.L; } g.add(q); return g; }
+  function machine(it) { const g = new (T3().Group)(), q = new (T3().Group)(); (Object.prototype.hasOwnProperty.call(MK, it.shape) ? MK[it.shape] : MK.box)(q, it.L, it.W, it.H, it.color); if (it.rot) { q.rotation.y = Math.PI / 2; q.position.z = it.L; } g.add(q); return g; }
   /* soft studio light for reflections */
   function env(rnd) {
     const THREE = T3(), s = new THREE.Scene(), p = (c, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: 2 }), b = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); s.add(o); };
