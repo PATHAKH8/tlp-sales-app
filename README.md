@@ -53,6 +53,6 @@ scores every page for Google, and publishes it as a static site to its own GitHu
 
 ## Despatch Planner (`despatch/`)
 Tile on the app home, shown or hidden per person under Settings > Users & access. It checks whether machines fit a truck
-by weight, deck, width, height and balance, in 3D. `despatch/three.min.js` is the 3D library (three.js r128, MIT).
+by weight, deck, width, height and balance, in 3D. `despatch/three.min.js` is the 3D library (three.js r128, MIT). `despatch/models.js` draws the trucks and machines.
 - It has no server: jobs, own trucks, own machines and edited truck figures stay in that browser only.
 - Truck and machine figures are typical ones. Nothing in it is client data or a buying rate.

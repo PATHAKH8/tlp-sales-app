@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#EEF2F7;--card:#FFFFFF;--ink:#16202E;--mute:#46536A;--line:#C5CEDB;--soft:#E1E6EE;--blue:#1D4E9E;--blue-d:#163B78;--acc:#1D4E9E;--red:#C8202A;--ok:#1B7A3D;--warn:#A86400;--bad:#B3261E;--okt:#14602F;--okbg:#E3F2E8;--badt:#8E1B14;--badbg:#FBE4E2;--wbg:#FFF1D6;--wt:#7A4700;--tint:#E8EEF8;--tintt:#163B78;--ground:#DDE4EE;--deck:#B9C2D0}
-@media (prefers-color-scheme:dark){:root{--bg:#0F1620;--card:#19222F;--ink:#E8EDF5;--mute:#A9B4C6;--line:#3A4860;--soft:#263245;--acc:#9CC0F5;--okt:#7BD99A;--okbg:#15301F;--badt:#FF9A92;--badbg:#3A1A18;--wbg:#3A2A10;--wt:#FFCB80;--tint:#22304A;--tintt:#C9DCFA;--ground:#1B2533;--deck:#5B6678}}
+:root{--bg:#EEF2F7;--card:#FFFFFF;--ink:#16202E;--mute:#46536A;--line:#C5CEDB;--soft:#E1E6EE;--blue:#1D4E9E;--blue-d:#163B78;--acc:#1D4E9E;--red:#C8202A;--ok:#1B7A3D;--warn:#A86400;--bad:#B3261E;--okt:#14602F;--okbg:#E3F2E8;--badt:#8E1B14;--badbg:#FBE4E2;--sky1:#FFFFFF;--sky2:#DCE5F0;--sky3:#B9C7D9;--wbg:#FFF1D6;--wt:#7A4700;--tint:#E8EEF8;--tintt:#163B78;--ground:#DDE4EE;--deck:#B9C2D0}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1620;--card:#19222F;--ink:#E8EDF5;--mute:#A9B4C6;--line:#3A4860;--soft:#263245;--acc:#9CC0F5;--okt:#7BD99A;--okbg:#15301F;--badt:#FF9A92;--badbg:#3A1A18;--sky1:#3A4A62;--sky2:#202C3D;--sky3:#121A26;--wbg:#3A2A10;--wt:#FFCB80;--tint:#22304A;--tintt:#C9DCFA;--ground:#1B2533;--deck:#5B6678}}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:400 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
@@ -56,7 +56,8 @@ main{max-width:1280px;margin:0 auto;padding:12px 16px 28px;display:grid;gap:10px
 .truck .n{font-size:14px;font-weight:600}
 .truck .s{font-size:12px;color:var(--mute)}
 .lnk{border:0;background:transparent;color:var(--acc);font-weight:600;font-size:13px;min-height:44px;padding:0 6px;cursor:pointer}
-.stage{position:relative;height:300px;overflow:hidden;background:var(--ground)}
+.stage{position:relative;height:330px;overflow:hidden;background:var(--ground)}
+.stage{background:radial-gradient(120% 90% at 50% 38%,var(--sky1) 0%,var(--sky2) 62%,var(--sky3) 100%)}
 .stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .badge{position:absolute;left:12px;top:12px;font-size:13px;font-weight:700;padding:6px 10px;border-radius:6px;display:flex;align-items:center;gap:6px;color:#fff;background:#5B6678}
 .badge.ok{background:var(--ok)}.badge.bad{background:var(--bad)}.badge.warn{background:var(--warn)}
@@ -182,6 +183,9 @@ textarea.in{padding:8px 10px;min-height:64px;resize:vertical}
 .rw.sel{border-color:var(--acc)}
 .rw .lb{width:52px;height:40px;border-radius:8px;background:var(--tint);color:var(--tintt);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
 .rw .tx{flex:1;min-width:0}
+.pic{width:88px;height:56px;flex:none;border-radius:8px;background:linear-gradient(var(--tint),var(--soft));object-fit:contain}
+.pic:not([src]){color:transparent}
+@media (max-width:430px){.rw{gap:8px;padding:8px}.pic{width:76px;height:48px}.rw .p{font-size:14px}}
 .rw .n{font-size:14px;font-weight:600}
 .rw .s{font-size:12px;color:var(--mute)}
 .rw .p{font-size:15px;font-weight:700;white-space:nowrap}
@@ -206,6 +210,7 @@ textarea.in{padding:8px 10px;min-height:64px;resize:vertical}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="three.min.js"></script>
+<script src="models.js"></script>
 <script>
 'use strict';
 /* TL Pathak Group — Despatch Planner. One file, no server.
@@ -255,39 +260,39 @@ const MACHINES = [
   M('Heavy duty lathe 20 ft', 'Lathe', 6.6, 1.6, 1.8, 9000, 'lathe'),
   M('CNC lathe, flat bed', 'CNC', 2.3, 1.4, 1.7, 1900, 'cnc'),
   M('CNC turning centre, slant bed', 'CNC', 2.6, 1.7, 1.9, 3500, 'cnc'),
-  M('VMC 850', 'CNC', 2.7, 2.3, 2.7, 5500, 'cnc'),
-  M('VMC 1060', 'CNC', 3.3, 2.6, 2.9, 7500, 'cnc'),
+  M('VMC 850', 'CNC', 2.7, 2.3, 2.7, 5500, 'vmc'),
+  M('VMC 1060', 'CNC', 3.3, 2.6, 2.9, 7500, 'vmc'),
   M('CNC router 1325', 'CNC', 3.1, 2.1, 1.9, 1200, 'bed'),
   M('Fiber laser 3015, open bed', 'Laser', 4.6, 2.3, 1.9, 3500, 'bed'),
-  M('Fiber laser 3015, exchange table', 'Laser', 8.5, 3.0, 2.3, 9000, 'cnc'),
-  M('Laser welding machine', 'Laser', 1.1, 0.7, 1.2, 250, 'box'),
+  M('Fiber laser 3015, exchange table', 'Laser', 8.5, 3.0, 2.3, 9000, 'laserx'),
+  M('Laser welding machine', 'Laser', 1.1, 0.7, 1.2, 250, 'weld'),
   M('Hydraulic press brake 2500 mm', 'Sheet metal', 3.1, 1.6, 2.4, 4500, 'brake'),
   M('CNC press brake 3200 mm', 'Sheet metal', 3.7, 1.8, 2.6, 8000, 'brake'),
-  M('Hydraulic shearing 2500 x 6', 'Sheet metal', 3.1, 1.7, 1.8, 5000, 'brake'),
-  M('Hydraulic shearing 3100 x 10', 'Sheet metal', 3.8, 2.0, 2.1, 9500, 'brake'),
-  M('Plate rolling 2500 x 10', 'Sheet metal', 4.3, 1.4, 1.5, 5500, 'lathe'),
+  M('Hydraulic shearing 2500 x 6', 'Sheet metal', 3.1, 1.7, 1.8, 5000, 'shear'),
+  M('Hydraulic shearing 3100 x 10', 'Sheet metal', 3.8, 2.0, 2.1, 9500, 'shear'),
+  M('Plate rolling 2500 x 10', 'Sheet metal', 4.3, 1.4, 1.5, 5500, 'roll'),
   M('Power press 20 ton', 'Press', 1.1, 0.9, 2.0, 1300, 'press'),
   M('Power press 50 ton', 'Press', 1.5, 1.2, 2.5, 3200, 'press'),
   M('Power press 100 ton', 'Press', 1.9, 1.5, 3.0, 7500, 'press'),
-  M('Hydraulic press 100 ton', 'Press', 1.6, 1.0, 2.5, 2500, 'press'),
-  M('Pillar drill 25 mm', 'Drill and mill', 0.9, 0.5, 1.7, 300, 'press'),
+  M('Hydraulic press 100 ton', 'Press', 1.6, 1.0, 2.5, 2500, 'hpress'),
+  M('Pillar drill 25 mm', 'Drill and mill', 0.9, 0.5, 1.7, 300, 'pillar'),
   M('Radial drill 40 mm', 'Drill and mill', 1.6, 0.8, 2.2, 1400, 'drill'),
   M('Radial drill 50 mm', 'Drill and mill', 2.1, 1.0, 2.6, 3200, 'drill'),
-  M('Turret milling machine', 'Drill and mill', 1.5, 1.5, 2.1, 1000, 'press'),
-  M('Universal milling machine', 'Drill and mill', 1.8, 1.7, 1.8, 2000, 'press'),
-  M('Surface grinder 300 x 600', 'Drill and mill', 2.0, 1.4, 1.8, 1500, 'cnc'),
-  M('Shaper 24 inch', 'Drill and mill', 2.4, 1.3, 1.6, 1800, 'lathe'),
-  M('Bandsaw 250 mm', 'Other', 1.9, 0.9, 1.2, 500, 'lathe'),
-  M('Air compressor 10 HP with tank', 'Other', 1.9, 0.7, 1.3, 450, 'box'),
-  M('Welding cobot cell', 'Other', 2.0, 1.5, 2.0, 800, 'bed'),
+  M('Turret milling machine', 'Drill and mill', 1.5, 1.5, 2.1, 1000, 'mill'),
+  M('Universal milling machine', 'Drill and mill', 1.8, 1.7, 1.8, 2000, 'mill'),
+  M('Surface grinder 300 x 600', 'Drill and mill', 2.0, 1.4, 1.8, 1500, 'grinder'),
+  M('Shaper 24 inch', 'Drill and mill', 2.4, 1.3, 1.6, 1800, 'shaper'),
+  M('Bandsaw 250 mm', 'Other', 1.9, 0.9, 1.2, 500, 'saw'),
+  M('Air compressor 10 HP with tank', 'Other', 1.9, 0.7, 1.3, 450, 'comp'),
+  M('Welding cobot cell', 'Other', 2.0, 1.5, 2.0, 800, 'cobot'),
   M('Forklift 3 ton', 'Other', 3.8, 1.25, 2.15, 4300, 'fork'),
-  M('Electric stacker', 'Other', 2.0, 0.9, 2.1, 700, 'fork'),
-  M('Hand pallet truck', 'Other', 1.55, 0.55, 1.2, 80, 'box'),
-  M('Concrete mixer with hopper', 'Other', 2.9, 1.9, 2.7, 1400, 'box'),
-  M('Bar bending machine', 'Other', 0.9, 0.8, 0.85, 350, 'box')
+  M('Electric stacker', 'Other', 2.0, 0.9, 2.1, 700, 'stacker'),
+  M('Hand pallet truck', 'Other', 1.55, 0.55, 1.2, 80, 'pallet'),
+  M('Concrete mixer with hopper', 'Other', 2.9, 1.9, 2.7, 1400, 'mixer'),
+  M('Bar bending machine', 'Other', 0.9, 0.8, 0.85, 350, 'bender')
 ];
 const MCATS = ['All', 'Lathe', 'CNC', 'Laser', 'Sheet metal', 'Press', 'Drill and mill', 'Other', 'My machines'];
-const SHAPES = [['box', 'Plain box'], ['lathe', 'Lathe'], ['cnc', 'Enclosed CNC'], ['bed', 'Flat bed with gantry'], ['brake', 'Press brake / shear'], ['press', 'Upright press'], ['drill', 'Radial drill'], ['fork', 'Forklift']];
+const SHAPES = [['box', 'Packing crate'], ['lathe', 'Lathe'], ['cnc', 'Enclosed CNC'], ['vmc', 'VMC'], ['bed', 'Router / open laser'], ['laserx', 'Enclosed laser'], ['weld', 'Laser welding'], ['brake', 'Press brake'], ['shear', 'Shearing machine'], ['roll', 'Plate rolling'], ['press', 'Power press'], ['hpress', 'Hydraulic press'], ['pillar', 'Pillar drill'], ['drill', 'Radial drill'], ['mill', 'Milling machine'], ['grinder', 'Surface grinder'], ['shaper', 'Shaper'], ['saw', 'Bandsaw'], ['comp', 'Air compressor'], ['cobot', 'Welding cobot'], ['fork', 'Forklift'], ['stacker', 'Stacker'], ['pallet', 'Hand pallet truck'], ['mixer', 'Concrete mixer'], ['bender', 'Bar bending']];
 const COLORS = ['#2F64C4', '#DE8430', '#1F8A8A', '#7A4FBF', '#4C9A2A', '#C2477A', '#8A6A3B', '#5B6B82'];
 
 /* ---------- small helpers ---------- */
@@ -448,24 +453,26 @@ function addItem(m) {
 }
 
 /* ---------- 3D view ---------- */
-const G = { ok: false, meshes: {}, V: { theta: 0.95, phi: 1.02, r: 14, tx: 0, ty: 0, tz: 0 } };
+const G = { ok: false, meshes: {}, V: { theta: 2.12, phi: 1.13, r: 14, tx: 0, ty: 0, tz: 0 } };
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function init3d() {
   try {
     if (!window.THREE) throw new Error('no three');
     const cv = $('#cv');
-    G.rnd = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    G.rnd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
     G.rnd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    G.scene = new THREE.Scene();
-    G.cam = new THREE.PerspectiveCamera(35, 1.2, 0.1, 300);
-    G.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a6, 0.85));
-    const d = new THREE.DirectionalLight(0xffffff, 0.55); d.position.set(6, 12, 9); G.scene.add(d);
+    G.rnd.outputEncoding = THREE.sRGBEncoding; G.rnd.toneMapping = THREE.ACESFilmicToneMapping; G.rnd.toneMappingExposure = 0.92;
+    G.rnd.shadowMap.enabled = true; G.rnd.shadowMap.type = THREE.PCFSoftShadowMap;
+    G.scene = new THREE.Scene(); G.scene.environment = MODELS.env(G.rnd);
+    G.cam = new THREE.PerspectiveCamera(30, 1.2, 0.3, 200);
+    G.sun = new THREE.DirectionalLight(0xfff3e0, 2.3); G.sun.castShadow = true; G.sun.shadow.mapSize.set(2048, 2048); G.sun.shadow.bias = -0.0006; G.sun.shadow.normalBias = 0.02; G.sun.shadow.radius = 3; G.scene.add(G.sun, G.sun.target);
+    G.floor = new THREE.Group(); G.scene.add(G.floor);
     G.truckG = new THREE.Group(); G.itemsG = new THREE.Group(); G.scene.add(G.truckG, G.itemsG);
     G.ray = new THREE.Raycaster(); G.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     G.ok = true;
     new ResizeObserver(size3d).observe($('#stage')); size3d();
     bindPointer(cv);
-    const mq = window.matchMedia('(prefers-color-scheme: dark)'), onScheme = () => { buildTruck(); draw(); };
+    const mq = window.matchMedia('(prefers-color-scheme: dark)'), onScheme = () => { buildFloor(); draw(); };
     if (mq.addEventListener) mq.addEventListener('change', onScheme); else if (mq.addListener) mq.addListener(onScheme);
   } catch (e) { G.ok = false; $('#cv').hidden = true; $('#no3d').hidden = false; $('#hint').hidden = true; document.querySelector('.sbtns').hidden = true; }
 }
@@ -484,113 +491,68 @@ function frame(reset) {
   const len = end + front, tall = Math.max(t.deck + high + 0.4, 3);
   V.tx = (end - front) / 2; V.ty = t.deck * 0.6 + 0.5; V.tz = t.W / 2;
   const R = 0.5 * Math.sqrt(len * len + t.W * t.W + tall * tall);
-  const half = 17.5 * Math.PI / 180, hh = Math.atan(Math.tan(half) * Math.min(1, G.cam.aspect));
-  V.r = R / Math.sin(hh) * 0.8;
-  if (reset) { if (S.top) { V.phi = 0.02; V.theta = Math.PI / 2; } else { V.phi = 1.02; V.theta = 0.95; } }
+  const half = 15 * Math.PI / 180, hh = Math.atan(Math.tan(half) * Math.min(1, G.cam.aspect));
+  V.r = R / Math.sin(hh) * (G.cam.aspect < 1.3 ? 0.84 : 0.76);
+  if (reset) { if (S.top) { V.phi = 0.02; V.theta = Math.PI / 2; } else { V.phi = 1.13; V.theta = 2.12; } }
   camSet();
 }
-function clearG(g) { while (g.children.length) { const c = g.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } }
-function box(g, x0, x1, y0, y1, z0, z1, col, op) {
-  const mat = new THREE.MeshLambertMaterial({ color: col });
-  if (op !== undefined && op < 1) { mat.transparent = true; mat.opacity = op; mat.depthWrite = false; }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), mat);
-  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(m); return m;
+function clearG(g) { while (g.children.length) { const c = g.children.pop(); c.traverse(o => { if (o.geometry && !(o.geometry.userData && o.geometry.userData.keep)) o.geometry.dispose(); if (o.material && !o.material.userData.keep) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } }
+/* Yard floor: soft light disc with faint 1 m squares, plus the shadow */
+function buildFloor() {
+  clearG(G.floor); const t = truck(), dark = window.matchMedia('(prefers-color-scheme: dark)').matches, N = 1024, R = 16;
+  const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), k = N / (R * 2);
+  x.strokeStyle = dark ? 'rgba(150,175,215,.4)' : 'rgba(60,85,120,.38)'; x.lineWidth = 1; for (let i = 0; i <= R * 2; i++) { x.beginPath(); x.moveTo(i * k, 0); x.lineTo(i * k, N); x.moveTo(0, i * k); x.lineTo(N, i * k); x.stroke(); }
+  x.globalCompositeOperation = 'destination-in'; const f = x.createRadialGradient(N / 2, N / 2, N * 0.1, N / 2, N / 2, N / 2); f.addColorStop(0, 'rgba(0,0,0,.55)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, N, N);
+  const g1 = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); g1.rotation.x = -Math.PI / 2; g1.position.set(t.L / 2, 0.001, t.W / 2); G.floor.add(g1);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: dark ? 0.6 : 0.42 })); sh.rotation.x = -Math.PI / 2; sh.position.set(t.L / 2, 0.003, t.W / 2); sh.receiveShadow = true; G.floor.add(sh);
 }
-function wheel(g, x, z, r, w) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 20), new THREE.MeshLambertMaterial({ color: 0x1b1f27 }));
-  m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m);
-  const h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.02, 14), new THREE.MeshLambertMaterial({ color: 0x9aa3b2 }));
-  h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h);
-}
-function axle(g, x, W, r, dual) { const w = dual ? 0.46 : 0.24; wheel(g, x, w / 2 + 0.02, r, w); wheel(g, x, W - w / 2 - 0.02, r, w); }
-function cabin(g, xr, len, top, zc, cw, bonnet) {
-  const BL = 0x1D4E9E, x0 = xr - len;
-  if (bonnet) { box(g, x0, xr - len * 0.55, 0.4, top * 0.62, zc - cw / 2, zc + cw / 2, BL); box(g, xr - len * 0.62, xr, 0.4, top, zc - cw / 2, zc + cw / 2, BL); }
-  else box(g, x0, xr, 0.4, top, zc - cw / 2, zc + cw / 2, BL);
-  const wx = bonnet ? xr - len * 0.62 : x0, GLS = 0xBFD6F5;
-  box(g, wx - 0.02, wx, top * 0.58, top * 0.93, zc - cw * 0.44, zc + cw * 0.44, GLS);
-  box(g, wx + 0.08, wx + Math.min(0.75, len * 0.4), top * 0.58, top * 0.9, zc - cw / 2 - 0.02, zc - cw / 2, GLS);
-  box(g, wx + 0.08, wx + Math.min(0.75, len * 0.4), top * 0.58, top * 0.9, zc + cw / 2, zc + cw / 2 + 0.02, GLS);
-}
-function buildTruck() {
-  if (!G.ok) return;
-  const t = truck(), g = G.truckG, d = t.deck, L = t.L, W = t.W; clearG(g);
-  G.scene.background = new THREE.Color(cssv('--ground') || '#DDE4EE');
-  const DECK = new THREE.Color(cssv('--deck') || '#B9C2D0'), CH = 0x4c566a;
-  const ground = new THREE.GridHelper(80, 80, 0x8c96a8, 0x8c96a8); ground.material.transparent = true; ground.material.opacity = 0.22; ground.position.set(L / 2, 0, W / 2); g.add(ground);
-  box(g, 0, L, d - 0.12, d, 0, W, DECK);
-  const zc = W / 2, vis = t.vis || t.cat;
-  const P = { mini: [1.15, 1.85, 0.28, false], pickup: [2.0, 1.9, 0.34, true], lcv: [1.6, 2.35, 0.4, false], truck: [2.0, 2.75, 0.5, false], container: [2.0, 2.75, 0.5, false], trailer: [2.2, 2.95, 0.52, false] }[vis] || [2, 2.7, 0.5, false];
-  const cw = Math.min(W, 2.45), wr = Math.min(P[2], (d - 0.13) / 2), rear = t.rear || 1, dual = vis !== 'mini' && vis !== 'pickup';
-  if (t.cat === 'trailer') {
-    const tr = 0.52, off = t.low ? -3.1 : 0;                       /* tractor sits ahead of a low bed, under the front of a flatbed */
-    if (t.low) { box(g, -3.2, 0.05, 1.3, 1.5, 0.15, W - 0.15, CH); box(g, -0.25, 0.05, d - 0.12, 1.5, 0.15, W - 0.15, CH); }
-    cabin(g, off - 0.35, P[0], P[1], zc, 2.45, false);
-    box(g, off - 2.4, off + 1.9, 0.55, 0.95, zc - 0.45, zc + 0.45, CH);
-    axle(g, off - 1.55, 2.5, tr, false); axle(g, off + 0.35, 2.5, tr, true); axle(g, off + 1.65, 2.5, tr, true);
-    box(g, t.low ? 0 : 2.6, L - 0.3, Math.max(0.3, d - 0.4), d - 0.12, zc - 0.5, zc + 0.5, CH);
-    for (let i = 0; i < rear; i++) axle(g, L - 1.2 - i * 1.3, W, wr, true);
-  } else {
-    cabin(g, -0.12, P[0], Math.max(P[1], d + 0.9), zc, cw, P[3]);
-    box(g, -P[0], L - 0.15, Math.max(0.3, d - 0.4), d - 0.12, zc - 0.42, zc + 0.42, CH);
-    axle(g, -0.12 - P[0] * (P[3] ? 0.7 : 0.5), cw, wr, false);
-    if (t.front === 2) axle(g, 0.9, cw, wr, false);
-    const rx = L * (rear > 1 ? 0.8 : 0.72);
-    for (let i = 0; i < rear; i++) axle(g, rx - i * (wr * 2 + 0.25), W, wr, dual);
-  }
-  if (t.closed) {
-    const h = t.inH, c = 0x9fb4d6, o = 0.13;
-    box(g, -0.04, 0, d, d + h, 0, W, c, 0.5); box(g, 0, L, d, d + h, -0.03, 0, c, o); box(g, 0, L, d, d + h, W, W + 0.03, c, o); box(g, 0, L, d + h, d + h + 0.03, 0, W, c, o);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, h, W)), new THREE.LineBasicMaterial({ color: 0x5b6b82 })); e.position.set(L / 2, d + h / 2, W / 2); g.add(e);
-  } else if (t.cat !== 'trailer') {
-    const hb = Math.max(t.side, vis === 'mini' || vis === 'pickup' ? 0.3 : 0.8), sh = Math.min(t.side, 0.6), c = 0x7f8ba0;
-    box(g, -0.05, 0, d, d + hb, 0, W, c);
-    if (sh > 0) { box(g, 0, L, d, d + sh, -0.03, 0, c, 0.3); box(g, 0, L, d, d + sh, W, W + 0.03, c, 0.3); box(g, L, L + 0.03, d, d + sh, 0, W, c, 0.3); }
-  }
-  const pts = []; for (let x = 1; x < L - 0.01; x++) pts.push(x, d + 0.004, 0, x, d + 0.004, W);
-  pts.push(0, d + 0.004, W / 2, L, d + 0.004, W / 2);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x5b6678 })); ln.material.transparent = true; ln.material.opacity = 0.55; g.add(ln);
-  G.plane.constant = -d;
-}
-/* Simple recognisable shapes, drawn as blocks inside the machine's real outer size. Each block: x0,x1,y0,y1,z0,z1 as fractions, then a shade. */
-const SHAPE = {
-  box: [[0, 1, 0, 1, 0, 1, 1]],
-  lathe: [[0, .2, 0, .32, .12, .88, .7], [.78, 1, 0, .32, .12, .88, .7], [0, 1, .32, .56, .15, .85, .85], [0, .3, .56, 1, .05, .95, 1], [.83, .97, .56, .82, .3, .7, 1], [.45, .62, .56, .76, 0, 1, .75]],
-  cnc: [[0, 1, 0, .1, .05, .95, .6], [0, 1, .1, .86, 0, 1, 1], [.1, .9, .86, 1, .15, .85, .85], [.14, .62, .34, .72, .995, 1.005, .35], [.72, .92, .3, .7, 1, 1.05, .65]],
-  bed: [[.03, .97, 0, .3, .08, .92, .65], [0, 1, .3, .45, 0, 1, 1], [.3, .44, .45, 1, 0, .1, .85], [.3, .44, .45, 1, .9, 1, .85], [.3, .44, .82, 1, 0, 1, .85], [.33, .41, .5, .82, .4, .56, .5]],
-  brake: [[0, .07, 0, 1, .12, 1, 1], [.93, 1, 0, 1, .12, 1, 1], [0, 1, .55, .9, 0, .35, .85], [0, 1, .22, .44, 0, .32, .75], [.07, .93, .1, .95, .6, .95, .65]],
-  press: [[0, 1, 0, .3, 0, 1, .7], [.12, .88, .3, 1, .5, 1, 1], [.08, .92, .7, 1, 0, .5, .9], [.15, .85, .3, .4, 0, .5, .8], [.38, .62, .5, .7, .12, .38, .55]],
-  drill: [[0, 1, 0, .1, 0, 1, .7], [.1, .32, .1, 1, .28, .72, 1], [.1, 1, .7, .86, .32, .68, .9], [.72, .94, .5, .7, .28, .72, .7], [.5, 1, .1, .3, .1, .9, .8]],
-  fork: [[.28, 1, .08, .52, 0, 1, 1], [.2, .28, 0, 1, .12, .88, .6], [0, .22, 0, .05, .18, .36, .5], [0, .22, 0, .05, .64, .82, .5], [.42, .9, .52, .98, .05, .95, .9, .28], [.72, 1, .52, .7, .2, .8, .7]]
-};
+function aimSun(L, W) { const r = L / 2 + 3.6, c = G.sun.shadow.camera; G.sun.target.position.set(L / 2 - 1, 0.5, W / 2); G.sun.position.set(L / 2 - 1 - 5, 14, W / 2 + 8); c.left = -r; c.right = r; c.top = r * 0.75; c.bottom = -r * 0.75; c.near = 1; c.far = 40; c.updateProjectionMatrix(); }
+function buildTruck() { if (!G.ok) return; const t = truck(); clearG(G.truckG); MODELS.truck(G.truckG, t); buildFloor(); aimSun(t.L, t.W); G.plane.constant = -t.deck; }
 function buildItems() {
   if (!G.ok) return;
-  clearG(G.itemsG); G.meshes = {};
-  const d = truck().deck;
+  clearG(G.itemsG); G.meshes = {}; const d = truck().deck, basic = (c, o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), transparent: true, opacity: o, depthWrite: false, toneMapped: false });
   S.job.items.forEach((it, i) => {
-    const g = new THREE.Group(), base = new THREE.Color(it.color), X = fx(it), Z = fy(it);
-    (SHAPE[it.shape] || SHAPE.box).forEach(f => {
-      const col = base.clone().multiplyScalar(f[6]);
-      const a = f[0] * it.L, b = f[1] * it.L, c = f[4] * it.W, e = f[5] * it.W;
-      if (it.rot) box(g, c, e, f[2] * it.H, f[3] * it.H, a, b, col, f[7]); else box(g, a, b, f[2] * it.H, f[3] * it.H, c, e, col, f[7]);
-    });
-    const env = box(g, 0, X, 0, it.H, 0, Z, base, 0.1); env.userData.id = it.id;
-    const plate = box(g, -0.07, X + 0.07, 0.005, 0.03, -0.07, Z + 0.07, 0xd3261e); plate.visible = false;
-    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(X, it.H, Z)), new THREE.LineBasicMaterial({ color: 0x16202e })); ed.position.set(X / 2, it.H / 2, Z / 2); g.add(ed);
-    const cvs = document.createElement('canvas'); cvs.width = cvs.height = 64; const c2 = cvs.getContext('2d');
-    c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(32, 32, 29, 0, 7); c2.fill(); c2.lineWidth = 4; c2.strokeStyle = it.color; c2.stroke();
-    c2.fillStyle = '#16202E'; c2.font = '700 36px Inter,Arial,sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(String(i + 1), 32, 34);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cvs), depthTest: false })); sp.renderOrder = 5;
-    const sc = Math.max(0.42, truck().L * 0.055); sp.scale.set(sc, sc, 1); sp.position.set(X / 2, it.H + sc * 0.6, Z / 2); g.add(sp);
+    const g = MODELS.machine(it), X = fx(it), Z = fy(it), slab = (x0, x1, y0, y1, z0, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(o); return o; };
+    const env = slab(0, X, 0, it.H, 0, Z, basic(0xffffff, 0)); env.userData.id = it.id;
+    const plate = slab(-0.07, X + 0.07, 0.008, 0.03, -0.07, Z + 0.07, basic(0xe0241b, 0.8)); plate.visible = false;
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(X, it.H, Z)), new THREE.LineBasicMaterial({ color: 0xffb300, toneMapped: false })); ed.position.set(X / 2, it.H / 2, Z / 2); ed.visible = false; g.add(ed);
+    const cvs = document.createElement('canvas'); cvs.width = cvs.height = 128; const c2 = cvs.getContext('2d');
+    c2.shadowColor = 'rgba(0,0,0,.45)'; c2.shadowBlur = 10; c2.shadowOffsetY = 4; c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(64, 60, 48, 0, 7); c2.fill(); c2.shadowColor = 'transparent'; c2.fillStyle = it.color; c2.beginPath(); c2.arc(64, 60, 40, 0, 7); c2.fill();
+    c2.fillStyle = '#fff'; c2.font = '700 52px Inter,Arial,sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(String(i + 1), 64, 63);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(cvs), { encoding: THREE.sRGBEncoding }), depthTest: false, toneMapped: false })); sp.renderOrder = 5;
+    const sc = Math.max(0.5, truck().L * 0.06); sp.scale.set(sc, sc, 1); sp.position.set(X / 2, it.H + sc * 0.55, Z / 2); g.add(sp);
     g.position.set(it.x, d, it.y); G.itemsG.add(g); G.meshes[it.id] = { g, env, ed, plate };
   });
 }
+/* Small pictures for the lists, drawn with the same models and kept for the session. */
+const SHOTS = {}; let shotRun = 0;
+function shot(kind, o) {
+  const k = kind + JSON.stringify([o.shape, o.L, o.W, o.H, o.cat, o.deck, o.closed, o.inH, o.rear, o.front, o.vis, o.low, o.side]); if (SHOTS[k]) return SHOTS[k];
+  const w = 176, h = 112, pr = G.rnd.getPixelRatio(), g = new THREE.Group(), cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 200), hide = [G.truckG, G.itemsG, G.floor];
+  if (kind === 't') MODELS.truck(g, o); else g.add(MODELS.machine(Object.assign({}, o, { color: COLORS[0], rot: false })));
+  hide.forEach(x => { x.visible = false; }); G.scene.add(g); g.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), dir = kind === 't' ? new THREE.Vector3(-0.42, 0.3, 1) : new THREE.Vector3(0.45, 0.42, 1); dir.normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), ext = v => (Math.abs(v.x) * s.x + Math.abs(v.y) * s.y + Math.abs(v.z) * s.z) / 2, tn = Math.tan(12 * Math.PI / 180);
+  cam.position.copy(c).addScaledVector(dir, Math.max(ext(up) / tn, ext(right) / tn / (w / h)) * 1.04 + ext(dir) * 0.8); cam.lookAt(c);
+  G.rnd.setViewport(0, 0, w / pr, h / pr); G.rnd.setScissor(0, 0, w / pr, h / pr); G.rnd.setScissorTest(true); G.sun.castShadow = false; G.rnd.render(G.scene, cam);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const src = G.rnd.domElement; cv.getContext('2d').drawImage(src, 0, src.height - h, w, h, 0, 0, w, h);
+  G.sun.castShadow = true; G.rnd.setScissorTest(false); const st = $('#stage'); G.rnd.setViewport(0, 0, st.clientWidth, st.clientHeight); G.scene.remove(g); clearG(g); hide.forEach(x => { x.visible = true; });
+  return (SHOTS[k] = cv.toDataURL('image/png'));
+}
+/* Fill the pictures a few at a time, so the list opens at once */
+function fillShots() {
+  if (!G.ok) return; const run = ++shotRun, find = im => { const v = im.dataset.shot; return v[0] === 't' ? ['t', allTrucks().find(t => t.id === v.slice(2))] : ['m', v[2] === 'm' ? store.myMachines.find(x => x.id === v.slice(3)) : MACHINES[+v.slice(3)]]; };
+  const step = () => { if (run !== shotRun) return; const im = document.querySelector('#sheet:not([hidden]) img[data-shot]:not([src])'); if (!im) return; const t0 = performance.now(); let n = im;
+    while (n && performance.now() - t0 < 24) { const f = find(n); try { n.src = f[1] ? shot(f[0], f[1]) : 'data:,'; } catch (e) { n.src = 'data:,'; } n = document.querySelector('#sheet:not([hidden]) img[data-shot]:not([src])'); }
+    G.rnd.render(G.scene, G.cam); setTimeout(step, 16); };
+  setTimeout(step, 30);
+}
+const pic = k => G.ok ? '<img class="pic" data-shot="' + esc(k) + '" alt="" width="88" height="56">' : '';
 function paint(ev) {
   if (!G.ok) return;
   S.job.items.forEach(it => { const m = G.meshes[it.id]; if (!m) return; const bad = ev.bad[it.id], sel = S.sel === it.id;
-    m.ed.material.color.set(bad ? 0xd3261e : sel ? 0xffb300 : 0x16202e);
-    m.plate.visible = !!bad; m.env.material.opacity = sel ? 0.22 : 0.1; });
+    m.ed.visible = !!(bad || sel); m.ed.material.color.set(bad ? 0xff2a1e : 0xffb300).convertSRGBToLinear();
+    m.plate.visible = !!bad; m.env.material.color.set(bad ? 0xff2a1e : 0xffc94d).convertSRGBToLinear(); m.env.material.opacity = bad ? 0.2 : sel ? 0.08 : 0; });
   draw();
 }
 /* Pointer: drag a machine, drag space to turn, two fingers or wheel to zoom and slide. */
@@ -705,13 +667,13 @@ function renderAll(structure) {
 function fillJobForm() { const J = S.job; $('#j_client').value = J.client; $('#j_from').value = J.from; $('#j_to').value = J.to; $('#j_note').value = J.note; $('#j_over').value = J.over ? fm(J.over) : ''; }
 
 /* ---------- sheets ---------- */
-function openSheet(kind, title, html) { S.sheet = kind; $('#shT').textContent = title; $('#shB').innerHTML = html; $('#sheet').hidden = false; $('#shB').scrollTop = 0; $('#shT').focus(); }
+function openSheet(kind, title, html) { S.sheet = kind; $('#shT').textContent = title; $('#shB').innerHTML = html; $('#sheet').hidden = false; $('#shB').scrollTop = 0; $('#shT').focus(); fillShots(); }
 function closeSheet() { S.sheet = null; $('#sheet').hidden = true; }
 function chips(list, cur, act) { return '<div class="chips">' + list.map(c => { const v = Array.isArray(c) ? c[0] : c, l = Array.isArray(c) ? c[1] : c; return '<button data-act="' + act + '" data-v="' + esc(v) + '" aria-pressed="' + (v === cur) + '">' + esc(l) + '</button>'; }).join('') + '</div>'; }
 function truckRows() {
   const q = S.q.toLowerCase();
   const rows = allTrucks().filter(t => (S.tcat === 'all' || (S.tcat === 'mine' ? t.mine : t.cat === S.tcat)) && (!q || (t.name + ' ' + t.make + ' ' + feet(t.L) + ' ft').toLowerCase().includes(q)));
-  return rows.length ? rows.map(t => '<div class="card rw' + (t.id === S.job.truckId ? ' sel' : '') + '" data-act="pick" data-id="' + t.id + '" role="button" tabindex="0"><div class="lb">' + Math.round(feet(t.L)) + ' ft</div><div class="tx"><div class="n">' + esc(t.name) + '</div><div class="s">' + esc(t.make) + ' · body ' + fm(t.L) + ' × ' + fm(t.W) + ' m' + (t.closed ? ' · closed' : '') + (t.edited ? ' · edited by you' : '') + '</div></div><div class="p">' + ton(t.pay) + '</div>' +
+  return rows.length ? rows.map(t => '<div class="card rw' + (t.id === S.job.truckId ? ' sel' : '') + '" data-act="pick" data-id="' + t.id + '" role="button" tabindex="0">' + (pic('t:' + t.id) || '<div class="lb">' + Math.round(feet(t.L)) + ' ft</div>') + '<div class="tx"><div class="n">' + esc(t.name) + '</div><div class="s">' + Math.round(feet(t.L)) + ' ft · ' + esc(t.make) + ' · ' + fm(t.L) + ' × ' + fm(t.W) + ' m' + (t.closed ? ' · closed' : '') + (t.edited ? ' · edited by you' : '') + '</div></div><div class="p">' + ton(t.pay) + '</div>' +
     '<button class="ic" data-act="tedit" data-id="' + t.id + '" aria-label="Edit ' + esc(t.name) + '">' + ICO.edit + '</button>' + (t.mine ? '<button class="ic" data-act="tdel" data-id="' + t.id + '" aria-label="Delete ' + esc(t.name) + '">' + ICO.del + '</button>' : '') + '</div>').join('')
     : '<div class="card empty">No truck matches. Add your own below.</div>';
 }
@@ -739,7 +701,7 @@ function machineRows() {
   const q = S.q.toLowerCase(), mine = S.mcat === 'My machines';
   const src = mine ? store.myMachines : MACHINES.concat(S.mcat === 'All' ? store.myMachines : []);
   const rows = src.map((m, i) => ({ m, i })).filter(r => (S.mcat === 'All' || mine || r.m.cat === S.mcat) && (!q || r.m.name.toLowerCase().includes(q)));
-  return rows.length ? rows.map(r => { const m = r.m, my = !!m.id; return '<div class="card rw" data-act="madd" data-k="' + (my ? 'my:' + m.id : 'p:' + r.i) + '" role="button" tabindex="0"><div class="tx"><div class="n">' + esc(m.name) + '</div><div class="s">' + fm(m.L) + ' × ' + fm(m.W) + ' × ' + fm(m.H) + ' m' + (my ? ' · saved by you' : '') + '</div></div><div class="p">' + ton(m.kg) + '</div>' +
+  return rows.length ? rows.map(r => { const m = r.m, my = !!m.id; return '<div class="card rw" data-act="madd" data-k="' + (my ? 'my:' + m.id : 'p:' + r.i) + '" role="button" tabindex="0">' + pic(my ? 'm:m' + m.id : 'm:p' + r.i) + '<div class="tx"><div class="n">' + esc(m.name) + '</div><div class="s">' + fm(m.L) + ' × ' + fm(m.W) + ' × ' + fm(m.H) + ' m' + (my ? ' · saved by you' : '') + '</div></div><div class="p">' + ton(m.kg) + '</div>' +
     (my ? '<button class="ic" data-act="mdel" data-id="' + m.id + '" aria-label="Delete ' + esc(m.name) + '">' + ICO.del + '</button>' : '') + '</div>'; }).join('')
     : '<div class="card empty">' + (mine ? 'Nothing saved yet. Tick "Save in My machines" when you enter a size yourself.' : 'No machine matches. Enter the size and weight yourself.') + '</div>';
 }
@@ -771,7 +733,7 @@ function sheetFinder() {
   const crane = J.load !== 'forklift', size = r => r.t.pay * 100 + r.t.L, rank = r => (r.odc ? 2 : 0) + (r.bal ? 1 : 0);
   const ok = res.filter(r => r.fits).sort((a, b) => rank(a) - rank(b) || size(a) - size(b)), no = res.filter(r => !r.fits).sort((a, b) => size(b) - size(a));
   const yes = ok.filter(r => !(crane && r.t.closed)), shut = ok.filter(r => crane && r.t.closed);
-  const row = (r, k) => '<div class="card fr' + (k === 'best' ? ' best' : '') + '"><div class="hd"><b>' + esc(r.t.name) + '</b><span class="tag ' + (!r.fits ? 'bad' : r.odc || r.bal || k === 'shut' ? 'warn' : k === 'best' ? 'best' : 'ok') + '">' + (!r.fits ? 'Does not fit' : r.odc ? 'Needs ODC' : k === 'shut' ? 'Forklift only' : r.bal ? 'Check balance' : k === 'best' ? 'Best fit' : 'Fits') + '</span></div>' +
+  const row = (r, k) => '<div class="card fr' + (k === 'best' ? ' best' : '') + '"><div class="hd">' + pic('t:' + r.t.id) + '<b>' + esc(r.t.name) + '</b><span class="tag ' + (!r.fits ? 'bad' : r.odc || r.bal || k === 'shut' ? 'warn' : k === 'best' ? 'best' : 'ok') + '">' + (!r.fits ? 'Does not fit' : r.odc ? 'Needs ODC' : k === 'shut' ? 'Forklift only' : r.bal ? 'Check balance' : k === 'best' ? 'Best fit' : 'Fits') + '</span></div>' +
     '<div class="s">Carries ' + ton(r.t.pay) + ' · body ' + fm(r.t.L) + ' × ' + fm(r.t.W) + ' m' + (r.t.closed ? ' · closed' : '') + '</div>' +
     '<div class="why' + (r.fits ? '' : ' bad') + '">' + (r.fits ? ton(r.spareKg) + ' and ' + fm(Math.max(0, r.spareL)) + ' m of deck to spare' : esc(r.why.join(' · ').replace(/^./, c => c.toUpperCase()))) + '</div>' +
     (r.odc || r.bal ? '<div class="s">' + esc(r.odc || r.bal) + '</div>' : '') +
@@ -855,8 +817,8 @@ function sure(el) { if (el.dataset.ask) return true; const old = el.innerHTML; e
 function keepJob() { const i = store.jobs.findIndex(j => j.id === S.job.id), c = clone(S.job); if (i >= 0) store.jobs[i] = c; else store.jobs.push(c); if (store.jobs.length > 2000) store.jobs.shift(); }
 document.addEventListener('input', e => {
   const t = e.target, J = S.job;
-  if (t.id === 'tq') { S.q = t.value; $('#tRows').innerHTML = truckRows(); }
-  else if (t.id === 'mq') { S.q = t.value; $('#mRows').innerHTML = machineRows(); }
+  if (t.id === 'tq') { S.q = t.value; $('#tRows').innerHTML = truckRows(); fillShots(); }
+  else if (t.id === 'mq') { S.q = t.value; $('#mRows').innerHTML = machineRows(); fillShots(); }
   else if (t.id === 'j_client') J.client = t.value; else if (t.id === 'j_from') J.from = t.value; else if (t.id === 'j_to') J.to = t.value; else if (t.id === 'j_note') J.note = t.value;
   else if (t.id === 'j_over') { const v = num(t.value); J.over = v > 0 ? Math.min(1, v) : 0; }
   if (t.id && t.id.startsWith('j_')) renderAll(false);
@@ -878,6 +840,7 @@ function start(d) {
   loadStore();
   const saved = d && d.job ? d.job : store.cur;
   S.job = saved && saved.items && truckById(saved.truckId) ? saved : newJob();
+  const oldShape = { box: 1, cnc: 1, bed: 1, brake: 1, press: 1, lathe: 1, fork: 1 }; [S.job].concat(store.jobs).forEach(j => j.items.forEach(it => { const m = MACHINES.find(x => x.name === it.name); if (m && oldShape[it.shape]) it.shape = m.shape; }));
   if (!S.job.no) S.job.no = (store.seq = (store.seq || 0) + 1);
   init3d(); fillJobForm(); renderAll(true); frame(true);
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ job: S.job }));
