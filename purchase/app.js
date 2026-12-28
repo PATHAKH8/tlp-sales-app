@@ -41,8 +41,8 @@ async function server(op, body, again) {
     return o.error ? { error: String(o.error.message || o.error) } : { data: o.data };
   } catch (e) {
     // Google now and then loses a reply. Reading again is safe; a save is never repeated by itself.
-    if ((op === 'sync' || op === 'photo_get') && !again) { await new Promise(r => setTimeout(r, 1200)); return server(op, body, true); }
-    return { net: true, error: op === 'sync' ? 'No internet, or the server did not answer.' : 'The server\'s reply did not come. Check here if it was saved before you try again.' };
+    if ((op === 'sync' || op === 'photo_get' || op === 'find') && !again) { await new Promise(r => setTimeout(r, 1200)); return server(op, body, true); }
+    return { net: true, error: op === 'sync' || op === 'find' ? 'No internet, or the server did not answer.' : 'The server\'s reply did not come. Check here if it was saved before you try again.' };
   }
 }
 function take(d) {
@@ -72,7 +72,7 @@ async function sync(quiet) {
 async function send(op, body, msg) {
   if (A.busy > 0) return null;
   busy(1); const r = await server(op, body); busy(-1);
-  if (r.error) { toast(r.error, true); if (r.net || /just now/.test(r.error)) sync(true).then(ok => { if (ok && !A.F) { shut(); render(); } }); return null; }
+  if (r.error) { if (A.F && A.F._t !== 'set') formErr([r.error]); toast(r.error, true); if (r.net || /just now/.test(r.error)) sync(true).then(ok => { if (ok && !A.F) { shut(); render(); } }); return null; }
   take(r.data); if (msg) toast(msg); return r.data;
 }
 let tt; function toast(t, bad) { const e = $('#toast'); e.textContent = t; e.className = 'on' + (bad ? ' e' : ''); clearTimeout(tt); tt = setTimeout(() => { e.className = ''; }, bad ? 6500 : 2600); }
@@ -91,8 +91,8 @@ function colOf(p) { if (p.status === 'draft' || p.status === 'wait' || p.status 
 const PST = { draft: 'Draft', wait: 'Waiting approval', back: 'Sent back', closed: 'Closed', cancelled: 'Cancelled' };
 const stageWord = p => PST[p.status] || (stepNow(p) < 0 ? (p.sentAt ? 'PO sent' : 'Approved, send it') : STEPS[stepNow(p)][1]);
 function rows() {
-  const a = A.reqs.map(r => ({ t: 'r', id: r.id, no: reqNo(r), name: title(r.items), who: r.client || r.place || KIND[r.kind], sup: r.status === 'new' ? '' : r.got + ' of ' + r.asked + ' quotes in', col: r.status === 'new' ? 'new' : 'rfq', st: { 'new': 'New', rfq: r.got ? 'Compare quotes' : 'RFQ sent', ordered: 'Ordered', cancelled: 'Cancelled' }[r.status], due: r.needBy, open: r.status === 'new' || r.status === 'rfq', late: (r.status === 'new' || r.status === 'rfq') && r.needBy && r.needBy < A.today, r, words: [reqNo(r), r.client, r.orderNo, r.place, r.by].concat(nameOf(r.items), r.quotes.map(q => q.name)).join(' ') }));
-  const b = A.pos.map(p => ({ t: 'p', id: p.id, no: p.no, name: title(p.lines), who: p.client || p.deliverTo || KIND[p.kind], sup: p.sup ? p.sup.name : '', col: colOf(p), st: stageWord(p), due: p.expect || p.deliverBy, open: p.status !== 'closed' && p.status !== 'cancelled', late: poLate(p), done: !!p.steps.received, p, words: [p.no, p.client, p.orderNo, p.coName, p.sup && p.sup.name, p.deliverTo, p.by, p.bill && p.bill.no].concat(nameOf(p.lines)).join(' ') }));
+  const a = A.reqs.map(r => ({ t: 'r', id: r.id, no: reqNo(r), name: title(r.items), who: r.client || r.place || KIND[r.kind], sup: r.status === 'new' ? '' : r.got + ' of ' + r.asked + ' quotes in', col: r.status === 'new' ? 'new' : 'rfq', st: { 'new': 'New', rfq: r.got ? 'Compare quotes' : 'RFQ sent', ordered: 'Ordered', cancelled: 'Cancelled' }[r.status], due: r.needBy, open: r.status === 'new' || r.status === 'rfq', late: (r.status === 'new' || r.status === 'rfq') && r.needBy && r.needBy < A.today, r, words: [reqNo(r), r.client, r.orderNo, r.quoteNo, r.place, r.by].concat(nameOf(r.items), r.quotes.map(q => q.name)).join(' ') }));
+  const b = A.pos.map(p => ({ t: 'p', id: p.id, no: p.no, name: title(p.lines), who: p.client || p.deliverTo || KIND[p.kind], sup: p.sup ? p.sup.name : '', col: colOf(p), st: stageWord(p), due: p.expect || p.deliverBy, open: p.status !== 'closed' && p.status !== 'cancelled', late: poLate(p), done: !!p.steps.received, p, words: [p.no, p.client, p.orderNo, p.quoteNo, p.coName, p.sup && p.sup.name, p.deliverTo, p.by, p.bill && p.bill.no].concat(nameOf(p.lines)).join(' ') }));
   return a.filter(r => r.r.status !== 'ordered').concat(b);
 }
 const FLT = {
@@ -142,13 +142,14 @@ function frame(on, cp, body) {
   ${cp}${body}<nav class="btm" aria-label="Main">${m.map(x => a(x) + ic(x[2]) + x[1] + '</a>').join('')}</nav>`;
 }
 const cp = (back, h1, acts, home) => `<div class="cp${home ? ' home' : ''}"><div class="bc">${back ? `<a href="${back[0]}">${esc(back[1])}</a>` : ''}<h1>${esc(h1)}</h1></div><span class="sp"></span>${acts ? `<div class="${home ? 'row' : 'acts row'}">${acts}</div>` : ''}</div>`;
-const newBtn = () => A.can.raise || A.can.rfq ? link('#new', ic('plus') + 'New', 'pri') : '';
+const newBtn = () => A.can.rfq ? btn('newpo', ic('plus') + 'New PO', 'pri') : A.can.raise ? link('#new', ic('plus') + 'New', 'pri') : '';
+const rfqBtn = () => A.can.rfq ? link('#new', 'Ask rates') : '';
 
 function pgToday() {
   const t = todos(), run = pick('run').slice(0, 7), n = f => pick(f).length;
   const st = (f, l, bad) => { const k = n(f); return `<button class="st${bad && k ? ' bad' : ''}" data-act="flt" data-f="${f}"><b>${k}</b><span>${l}</span></button>`; };
   const none = !A.reqs.length && !A.pos.length;
-  return frame('today', cp(null, 'Today', newBtn(), true), `<main>${none ? `<div class="emp"><b>No purchases yet</b><span>${A.can.rfq ? 'Add your suppliers first, then raise the first requirement and ask them for rates.' : 'Raise a requirement when you need a machine. The purchase team will ask for rates.'}</span><div class="row" style="justify-content:center">${A.can.rfq && !A.sups.length ? link('#sup', 'Add suppliers') : ''}${newBtn()}</div></div>` : `
+  return frame('today', cp(null, 'Today', rfqBtn() + newBtn(), true), `<main>${none ? `<div class="emp"><b>No purchases yet</b><span>${A.can.rfq ? 'Place a PO straight to a manufacturer, or ask a few suppliers for rates first.' : 'Raise a requirement when you need a machine. The purchase team will ask for rates.'}</span><div class="row" style="justify-content:center">${rfqBtn()}${newBtn()}</div></div>` : `
   <div class="stats">${st('late', 'Late', 1)}${st('week', 'Due in 7 days')}${st('appr', 'In approval')}${A.can.rates ? st('pay', 'Payments due') : st('rfq', 'Asking rates')}</div>
   <div class="two"><section><h2 class="hd">To do${t.length ? ' (' + t.length + ')' : ''}</h2>${t.length ? `<div class="box">${t.map(x => `<a class="li" href="${x.go}"><span class="g"><b>${esc(x.name)}</b><small class="${x.bad === 1 ? 'late' : ''}">${esc(x.small)}</small></span><span class="rt"><span class="act">${x.act}</span>${x.bad && x.bad !== 1 ? `<small>${x.bad}</small>` : ''}</span></a>`).join('')}</div>` : '<div class="emp">Nothing is waiting for you.</div>'}</section>
   <section><h2 class="hd">Running orders</h2>${run.length ? `<div class="box">${run.map(card).join('')}</div>` : '<div class="emp">No running orders.</div>'}</section></div>`}</main>`);
@@ -157,7 +158,7 @@ const card = r => `<a class="li" href="${href(r)}"><span class="g"><b>${esc(r.na
 
 function pgOrders() {
   const seg = `<div class="seg ico" role="group" aria-label="View">${[['board', 'Board'], ['list', 'List']].map(m => `<button data-act="mode" data-m="${m[0]}" aria-pressed="${A.mode === m[0]}">${ic(m[0])}<span>${m[1]}</span></button>`).join('')}</div>`;
-  return frame('orders', cp(null, 'Orders', `${newBtn()}`, true).replace('<span class="sp"></span>', `<input class="srch" id="srch" type="search" placeholder="Search machine, client, supplier or PO" aria-label="Search orders" value="${esc(A.q)}"><span class="sp"></span>${seg}`),
+  return frame('orders', cp(null, 'Orders', rfqBtn() + newBtn(), true).replace('<span class="sp"></span>', `<input class="srch" id="srch" type="search" placeholder="Search machine, client, supplier or PO" aria-label="Search orders" value="${esc(A.q)}"><span class="sp"></span>${seg}`),
     `<div class="chips" role="group" aria-label="Filter">${Object.keys(FLT).filter(f => f !== 'pay' || A.can.rates).map(f => `<button data-act="flt" data-f="${f}" aria-pressed="${A.flt === f}">${FLT[f][0]}<b>${pick(f).length}</b></button>`).join('')}</div><main id="res">${orderRows()}</main>`);
 }
 function orderRows() {
@@ -199,7 +200,7 @@ function pgReq(r) {
   return frame('orders', cp(['#orders', 'Orders'], reqNo(r), acts), `<main><div class="rec"><div>
   <div class="sbar">${['New', 'RFQ sent', 'Compare', 'Ordered'].map((s, i) => `<span class="${i === at ? 'c' : i < at ? 'd' : ''}">${s}</span>`).join('')}</div><div class="sheet">
   ${r.status === 'cancelled' ? '<div class="ban r"><div>This requirement was cancelled.</div></div>' : ''}
-  <p class="ttl">${esc(title(r.items))}</p><div class="kv">${kv('For', KIND[r.kind])}${kv('Client', r.client)}${kv('Client order', r.orderNo)}${kv('Deliver to', r.place)}${kv('Needed by', r.needBy && day(r.needBy) + (open ? (gap(A.today, r.needBy) < 0 ? ', ' + dueWord(r.needBy) : ', ' + gap(A.today, r.needBy) + ' days left') : ''))}${kv('Raised by', r.by)}${kv('Reply by', r.replyBy && day(r.replyBy))}${c.admin && r.sell ? kv('Client price', inr(r.sell)) : ''}${kv('Note', r.note)}</div>
+  <p class="ttl">${esc(title(r.items))}</p><div class="kv">${kv('For', KIND[r.kind])}${kv('Client', r.client)}${kv('Client order', r.orderNo)}${kv('Client quote', r.quoteNo)}${kv('Deliver to', r.place)}${kv('Needed by', r.needBy && day(r.needBy) + (open ? (gap(A.today, r.needBy) < 0 ? ', ' + dueWord(r.needBy) : ', ' + gap(A.today, r.needBy) + ' days left') : ''))}${kv('Raised by', r.by)}${kv('Reply by', r.replyBy && day(r.replyBy))}${c.admin && r.sell ? kv('Client price', inr(r.sell)) : ''}${kv('Note', r.note)}</div>
   <h2 class="hd" style="margin-top:22px">Machines</h2><table class="it"><thead><tr><th scope="col">Machine</th><th scope="col" class="num">Qty</th></tr></thead><tbody>${r.items.map(m => `<tr><td><b>${esc(m.name)}</b>${m.spec ? `<small>${esc(m.spec)}</small>` : ''}</td><td class="num">${num(m.qty)}</td></tr>`).join('')}</tbody></table>
   ${pos.length ? `<h2 class="hd" style="margin-top:22px">Purchase orders</h2><div class="box">${pos.map(p => card(rows().find(y => y.id === p.id))).join('')}</div>` : ''}
   ${c.rfq && r.quotes.length ? `<h2 class="hd" style="margin-top:22px">Suppliers asked</h2><div class="box">${r.quotes.map(q => { const late = !q.got && r.replyBy && r.replyBy < A.today; return `<div class="li"><span class="g"><b>${esc(q.name)}</b><small class="${late ? 'late' : ''}">${q.got ? 'Quote entered ' + when(q.got) : q.asked ? (late ? 'No reply yet, asked ' : 'Asked ') + when(q.asked) + (q.n > 1 ? ', ' + q.n + ' times' : '') : 'Not asked'}</small></span>${open ? (q.got ? '' : btn('ask', 'Remind', 'lk', `data-id="${r.id}" data-sid="${q.sid}"`)) + btn('quote', q.got ? 'Change' : 'Enter quote', 'lk', `data-id="${r.id}" data-sid="${q.sid}"`) : ''}</div>`; }).join('')}</div>` : ''}
@@ -240,7 +241,7 @@ function pgPo(p, tab) {
   ${poLate(p) ? `<div class="ban r"><div><b>${dueWord(p.expect || p.deliverBy)}.</b> Expected ${day(p.expect || p.deliverBy)}${p.needBy ? ', needed by ' + day(p.needBy) : ''}.</div></div>` : ''}
   <div class="rec"><div><div class="sbar">${chev.map((s, i) => `<span class="${i === cur ? 'c' : i < cur ? 'd' : ''}">${s}</span>`).join('')}</div><div class="sheet">
   <div class="smart">${sm('prog', day(p.expect || p.deliverBy), p.steps.received ? 'Was expected' : 'Expected')}${c.rates ? sm('money', p.t.total ? Math.round(p.paid / p.t.total * 100) + '% paid' : '0% paid', due.length ? 'Payment due' : 'of ' + inr(p.t.total)) + sm('recv', p.bill ? inr(p.bill.amt) : 'No bill', 'Supplier bill') : ''}${sm('pics', (p.photos || []).length, 'Photos')}</div>
-  <p class="ttl">${esc(title(p.lines))}</p><div class="kv">${p.sup ? kv('Supplier', p.sup.name + (p.sup.city ? ', ' + p.sup.city : '')) : ''}${kv('Our company', p.coName)}${kv('For', p.client || KIND[p.kind])}${kv('Client order', p.orderNo)}${kv('Deliver to', p.deliverTo)}${kv('Promised by', day(p.deliverBy))}${kv('Client needs', p.needBy && day(p.needBy))}${kv('Approved by', p.okBy && p.okBy + ', ' + when(p.okAt))}${kv('Made by', p.by)}</div>
+  <p class="ttl">${esc(title(p.lines))}</p><div class="kv">${p.sup ? kv('Supplier', p.sup.name + (p.sup.city ? ', ' + p.sup.city : '')) : ''}${kv('Our company', p.coName)}${kv('For', p.client || KIND[p.kind])}${kv('Client order', p.orderNo)}${kv('Client quote', p.quoteNo)}${kv('Deliver to', p.deliverTo)}${kv('Promised by', day(p.deliverBy))}${kv('Client needs', p.needBy && day(p.needBy))}${kv('Approved by', p.okBy && p.okBy + ', ' + when(p.okAt))}${kv('Made by', p.by)}</div>
   <div class="tabs" role="tablist">${tabs.map(x => `<button role="tab" aria-selected="${t === x[0]}" data-act="tab" data-id="${p.id}" data-t="${x[0]}">${x[1]}</button>`).join('')}</div>${body(p)}</div></div>${logBox('po', p)}</div></main>`);
 }
 function tProg(p) {
@@ -251,7 +252,7 @@ function tProg(p) {
 }
 function tItems(p) {
   const m = A.can.rates;
-  return `<div class="x"><table class="it"><thead><tr><th scope="col">Machine</th><th scope="col" class="num">Qty</th>${m ? '<th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th>' : ''}</tr></thead><tbody>${p.lines.map(l => `<tr><td><b>${esc(l.name)}</b>${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</td><td class="num">${num(l.qty)}</td>${m ? `<td class="num">${num(l.rate)}</td><td class="num">${num(l.qty * l.rate)}</td>` : ''}</tr>`).join('')}</tbody></table></div>${m ? totals(p) : ''}${p.warranty ? `<p style="margin-top:12px"><b>Warranty:</b> ${esc(p.warranty)}</p>` : ''}${p.terms ? `<h2 class="hd" style="margin-top:18px">Terms</h2><p style="white-space:pre-line">${esc(p.terms)}</p>` : ''}`;
+  return `<div class="x"><table class="it"><thead><tr><th scope="col">Machine</th><th scope="col" class="num">Qty</th>${m ? '<th scope="col" class="num">Rate</th><th scope="col" class="num">Amount</th>' : ''}</tr></thead><tbody>${p.lines.map(l => `<tr><td><b>${esc(l.name)}</b>${l.hsn ? `<small>HSN ${esc(l.hsn)}</small>` : ''}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</td><td class="num">${num(l.qty)}</td>${m ? `<td class="num">${num(l.rate)}</td><td class="num">${num(l.qty * l.rate)}</td>` : ''}</tr>`).join('')}</tbody></table></div>${m ? totals(p) : ''}${p.warranty ? `<p style="margin-top:12px"><b>Warranty:</b> ${esc(p.warranty)}</p>` : ''}${p.terms ? `<h2 class="hd" style="margin-top:18px">Terms</h2><p style="white-space:pre-line">${esc(p.terms)}</p>` : ''}`;
 }
 const stCode = g => /^[0-9]{2}/.test(g || '') ? g.slice(0, 2) : '';
 const taxName = p => { const a = stCode(p.co && p.co.gstin) || String((p.co && p.co.state_code) || '').padStart(2, '0'), b = stCode(p.sup && p.sup.gstin); return !b || a === '00' ? 'GST' : a === b ? 'CGST + SGST' : 'IGST'; };
@@ -286,44 +287,98 @@ const fld = (k, label, o) => { o = o || {}; const v = A.F[k] === undefined || A.
 const sel = (k, label, opts, c) => `<label class="f ${c || ''}">${label}<select class="in" data-f="${k}">${opts.map(o => `<option value="${esc(o[0])}"${String(A.F[k]) === String(o[0]) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
 function startReq(id) {
   const r = id && A.reqs.find(x => x.id === id);
-  A.F = r ? Object.assign(copy(r), { _t: 'req', _k: 're/' + id, base: r.rev }) : { _t: 'req', _k: 'new', id: uid(), base: 0, kind: 'client', client: '', orderNo: '', needBy: '', note: '', place: '', items: [{ id: uid(), name: '', qty: 1, spec: '' }] };
+  A.F = r ? Object.assign(copy(r), { _t: 'req', _k: 're/' + id, base: r.rev }) : { _t: 'req', _k: 'new', id: uid(), base: 0, kind: 'client', client: '', orderNo: '', quoteNo: '', needBy: '', note: '', place: '', items: [{ id: uid(), name: '', qty: 1, spec: '' }] };
 }
 function pgReqForm() {
   const f = A.F, old = f.base > 0;
   return frame('orders', cp(old ? ['#r/' + f.id, reqNo(f)] : ['#orders', 'Orders'], old ? 'Change requirement' : 'New requirement'), `<main style="max-width:860px"><div class="sheet solo">
   <div class="seg" role="group" aria-label="What is it for" style="margin-bottom:18px">${Object.keys(KIND).map(k => `<button style="flex:1;justify-content:center" data-act="kind" data-k="${k}" aria-pressed="${f.kind === k}">${{ client: 'Client order', stock: 'Stock', plant: 'Plant' }[k]}</button>`).join('')}</div>
-  <div class="frm">${f.kind !== 'stock' ? fld('client', 'Client', { c: 'p1', list: 'ords', h: A.orders.length ? 'Pick from open client orders, or type a name.' : '' }) + fld('orderNo', 'Client order or quote no.', { c: 'p1' }) : ''}${fld('needBy', 'Needed by', { t: 'date' })}${fld('place', 'Deliver to', { ph: 'Branch or site' })}</div>
+  ${linkBar()}<div class="frm">${f.kind !== 'stock' ? fld('client', 'Client', { c: 'p1', list: 'ords', h: A.orders.length ? 'Pick from open client orders, or type a name.' : '' }) + fld('orderNo', 'Client order no.') + fld('quoteNo', 'Quote no.') : ''}${fld('needBy', 'Needed by', { t: 'date' })}${fld('place', 'Deliver to', { ph: 'Branch or site' })}</div>
   <datalist id="ords">${A.orders.map(o => `<option value="${esc(o.client)}">${esc([o.no, o.machine].filter(Boolean).join(', '))}</option>`).join('')}</datalist>
-  <h2 class="hd" style="margin-top:22px">Machines</h2>${f.items.map((m, i) => `<div class="ln two2"><label class="f nm">Machine<input class="in" data-l="items.${i}.name" value="${esc(m.name)}" placeholder="All geared lathe, 10 ft"></label><label class="f">Quantity<input class="in" data-l="items.${i}.qty" inputmode="decimal" value="${esc(m.qty)}"></label><label class="f w">Must-have specs<textarea class="in" rows="3" data-l="items.${i}.spec" placeholder="Spindle bore 80 mm, 5 HP motor, coolant pump">${esc(m.spec)}</textarea><small>Separate with commas. Each one becomes a check point when the machine arrives.</small></label>${f.items.length > 1 ? `<div class="w">${btn('lndel', 'Remove this machine', 'lk', `data-l="items" data-i="${i}"`)}</div>` : ''}</div>`).join('')}${btn('lnadd', ic('plus') + 'Add another machine', '', 'data-l="items"')}
+  <h2 class="hd" style="margin-top:22px">Machines</h2>${f.items.map((m, i) => `<div class="ln two2"><label class="f nm">Machine<input class="in" data-l="items.${i}.name" value="${esc(m.name)}" placeholder="All geared lathe, 10 ft"></label><label class="f">Quantity<input class="in" data-l="items.${i}.qty" inputmode="decimal" value="${esc(m.qty)}"></label><label class="f w">Must-have specs<textarea class="in" rows="3" data-l="items.${i}.spec" placeholder="Spindle bore 80 mm, 5 HP motor, coolant pump">${esc(m.spec)}</textarea><small>Separate with commas. Each one becomes a check point when the machine arrives.</small></label>${f.items.length > 1 ? `<div class="w">${btn('lndel', 'Remove', 'lk', `data-l="items" data-i="${i}"`)}</div>` : ''}</div>`).join('')}${btn('lnadd', ic('plus') + 'Type another', '', 'data-l="items"')}
   <div class="frm" style="margin-top:20px">${A.can.admin && f.kind !== 'stock' ? fld('sell', 'Client price before GST', { m: 'decimal', h: 'Only you can see this. Used to show the margin.' }) : ''}${fld('note', 'Note', { area: 2, c: 'w' })}</div>
-  <div class="row" style="margin-top:20px">${saveBtn('reqsave', old ? 'Save' : 'Save requirement')}${link(old ? '#r/' + f.id : '#orders', 'Discard', 'lk')}</div></div></main>`);
+  <div id="ferr"></div><div class="row" style="margin-top:20px">${saveBtn('reqsave', old ? 'Save' : 'Save requirement')}${link(old ? '#r/' + f.id : '#orders', 'Discard', 'lk')}</div></div></main>`);
 }
 
 /* ---------- PO form ---------- */
-function poPayload(p) { return { id: p.id, reqId: p.reqId, coId: p.coId, sid: p.sid, lines: p.lines, freight: p.freight, gst: p.gst, deliverBy: p.deliverBy, deliverTo: p.deliverTo, warranty: p.warranty, terms: p.terms, pays: p.pays.map(y => ({ l: y.l, p: y.p, w: y.w })) }; }
+function poPayload(p) { return { id: p.id, reqId: p.reqId, kind: p.kind, client: p.client || '', orderNo: p.orderNo || '', quoteNo: p.quoteNo || '', coId: p.coId, sid: p.sid, lines: p.lines, freight: p.freight, gst: p.gst, deliverBy: p.deliverBy, deliverTo: p.deliverTo, warranty: p.warranty, terms: p.terms, pays: p.pays.map(y => ({ l: y.l, p: y.p, w: y.w })) }; }
 function startPo(a, reqId, sid) {
   if (a !== 'new') { const p = A.pos.find(x => x.id === a); if (!p || !p.pays) return false; A.F = Object.assign(copy(poPayload(p)), { _t: 'po', _k: ['pe', a, reqId, sid].join('/'), base: p.rev, no: p.no, ok: !!p.okAt, paidAny: p.pays.some(y => y.paid) }); return true; }
-  const r = A.reqs.find(x => x.id === reqId), q = r && r.quotes.find(x => x.sid === sid), co = A.companies.find(c => c.def) || A.companies[0], pays = copy(A.pays);
+  const r = A.reqs.find(x => x.id === reqId), q = r && r.quotes.find(x => x.sid === sid), co = mainCo(), pays = copy(A.pays);
   const onPo = {}; A.pos.forEach(p => { if (r && p.reqId === r.id && p.status !== 'cancelled') p.lines.forEach(l => { onPo[l.iid] = 1; }); });
-  let lines = r ? r.items.filter(m => !onPo[m.id] && (!q || !q.got || q.rates[m.id])).map(m => ({ iid: m.id, name: m.name, spec: m.spec, qty: m.qty, rate: q && q.rates && q.rates[m.id] || '' })) : [];
-  if (!lines.length) lines = [{ iid: '', name: '', spec: '', qty: 1, rate: '' }];
-  const days = q && q.days !== null && q.days !== undefined ? q.days : 0;
-  A.F = { _t: 'po', _k: ['pe', a, reqId, sid].join('/'), id: uid(), base: 0, reqId: r ? r.id : '', coId: co ? co.id : '', sid: sid || '', lines, freight: q ? q.freight || 0 : 0, gst: q && q.gst !== undefined ? q.gst : 18, deliverBy: days ? add(A.today, days) : (r && r.needBy) || '', deliverTo: (r && r.place) || '', warranty: q && q.war ? q.war + ' months' : '', terms: A.terms, pays };
+  let lines = r ? r.items.filter(m => !onPo[m.id] && (!q || !q.got || q.rates[m.id])).map(m => ({ iid: m.id, name: m.name, spec: m.spec, hsn: m.hsn || '', qty: m.qty, rate: q && q.rates && q.rates[m.id] || '' })) : [];
+    const days = q && q.days !== null && q.days !== undefined ? q.days : 0;
+  const old = !r && draft();
+  if (old) { A.F = Object.assign(old, { _k: ['pe', a, reqId, sid].join('/'), back: true }); return true; }
+  A.F = { _t: 'po', _k: ['pe', a, reqId, sid].join('/'), id: uid(), base: 0, reqId: r ? r.id : '', kind: r ? r.kind : 'client', client: r ? r.client : '', orderNo: r ? r.orderNo : '', quoteNo: r ? r.quoteNo || '' : '', coId: co ? co.id : '', sid: sid || '', lines, freight: q ? q.freight || 0 : 0, gst: q && q.gst !== undefined ? q.gst : 18, deliverBy: days ? add(A.today, days) : (r && r.needBy) || add(A.today, 30), deliverTo: (r && r.place) || '', warranty: q && q.war ? q.war + ' months' : '', terms: A.terms, pays };
   return true;
 }
 function formTotals(f) { const g = f.lines.reduce((s, l) => s + (+l.qty || 0) * (+l.rate || 0), 0), sub = g + (+f.freight || 0), tax = Math.round(sub * (+f.gst || 0)) / 100; return { goods: g, tax, total: sub + tax }; }
 const ftot = f => { const t = formTotals(f), s = f.pays.reduce((a, y) => a + (+y.p || 0), 0); return `<div class="tot"><span>Machines</span><span>${num(t.goods)}</span><span>Freight</span><span>${num(+f.freight || 0)}</span><span>GST ${num(+f.gst || 0)}%</span><span>${num(t.tax)}</span><b>Total</b><b>${inr(t.total)}</b></div>${Math.abs(s - 100) > .01 ? `<p class="late" style="margin-top:10px;text-align:right">Payment stages add up to ${num(s)}%. They must be 100%.</p>` : ''}`; };
 function payEdit(list, key, lock) { return `${list.map((y, i) => `<div class="pl"><input class="in" data-l="${key}.${i}.l" value="${esc(y.l)}" aria-label="Payment name" ${lock ? 'disabled' : ''}><input class="in" data-l="${key}.${i}.p" value="${esc(y.p)}" inputmode="decimal" aria-label="Percent" ${lock ? 'disabled' : ''}><select class="in" data-l="${key}.${i}.w" aria-label="When" ${lock ? 'disabled' : ''}>${Object.keys(WHEN).map(w => `<option value="${w}"${y.w === w ? ' selected' : ''}>${WHEN[w]}</option>`).join('')}</select><button class="ib" data-act="lndel" data-l="${key}" data-i="${i}" aria-label="Remove payment stage" ${lock || list.length < 2 ? 'disabled' : ''}>${ic('bin')}</button></div>`).join('')}${lock ? '<p style="color:var(--mute)">A payment is made, so the stages are fixed.</p>' : btn('lnadd', ic('plus') + 'Add stage', '', `data-l="${key}"`)}`; }
+/* An unfinished new PO is kept on this device, so a phone call or a refresh does not lose it. */
+const DKEY = 'tlp_purchase_draft';
+const who12 = () => window.PU_LOCAL ? 'demo' : LS.get(TOKEN).slice(-12);
+function draft() { try { const d = JSON.parse(LS.get(DKEY) || 'null'); return d && d.who === who12() && d.f && d.f._t === 'po' && (d.f.lines.some(l => l.name) || d.f.sid) && !A.pos.some(p => p.id === d.f.id) ? d.f : null; } catch (e) { return null; } }
+const keepDraft = () => { const f = A.F; if (f && f._t === 'po' && !f.base && !f.reqId) LS.set(DKEY, f.lines.some(l => l.name) || f.sid ? JSON.stringify({ who: who12(), f }) : ''); };
+const linkBar = () => `<p class="mut" style="margin-bottom:8px">Bring in the products with their specifications from:</p><div class="lb">${btn('pickq', 'Client quote', A.F._t === 'po' && !A.F.lines.length ? 'pri' : '')}${btn('pickp', 'Product list')}</div>`;
+const lastBuy = name => { const k = String(name).trim().toLowerCase(); if (!k) return null; const h = A.pos.filter(p => p.okAt && p.status !== 'cancelled' && p.t).map(p => ({ p, l: p.lines.find(l => l.name.trim().toLowerCase() === k) })).filter(x => x.l && x.l.rate).sort((a, b) => a.p.okAt < b.p.okAt ? 1 : -1)[0]; return h ? { rate: h.l.rate, from: 'Last bought from ' + h.p.sup.name + ', ' + day(istDay(h.p.okAt)) } : null; };
+function hint(l, i) { const h = lastBuy(l.name) || (l.cost ? { rate: l.cost, from: 'Cost in your price list' } : null); return h && String(h.rate) !== clean(l.rate) ? `<div class="w hint">${esc(h.from)}: ${inr(h.rate)} ${btn('userate', 'Use this', 'lk', `data-i="${i}" data-v="${h.rate}"`)}</div>` : ''; }
+function formErr(list) { const e = $('#ferr'); if (!e) return; e.innerHTML = list.length ? `<div class="ban r" role="alert" style="margin:18px 0 0"><div><b>Please correct:</b>${list.map(x => '<br>' + esc(x)).join('')}</div></div>` : ''; if (list.length) e.scrollIntoView({ block: 'center' }); }
 function pgPoForm() {
-  const f = A.F, old = f.base > 0;
+  const f = A.F, old = f.base > 0, sup = A.sups.find(s => s.id === f.sid);
   if (!A.companies.length) return frame('orders', cp(['#orders', 'Orders'], 'New PO'), '<main><div class="emp"><b>No company details found</b><span>Add your companies in the Sales app, under Admin. The PO uses the same name, address and GSTIN.</span><a class="btn" href="../">Open the Sales app</a></div></main>');
-  return frame('orders', cp(old ? ['#p/' + f.id, f.no] : f.reqId ? ['#r/' + f.reqId, 'Requirement'] : ['#orders', 'Orders'], old ? 'Change PO' : 'New PO'), `<main style="max-width:940px">${f.ok ? `<div class="ban a"><div>This PO is already approved. ${A.can.admin ? 'Your change is approved when you save. Send the new PO to the supplier again.' : 'A change needs approval again.'}</div></div>` : ''}<div class="sheet solo">
-  <div class="frm">${sel('coId', 'PO from which company', A.companies.map(c => [c.id, c.name + (c.branch || c.city ? ', ' + (c.branch || c.city) : '')]), 'p1')}<label class="f p1">Supplier<select class="in" data-f="sid"><option value="">Choose supplier</option>${A.sups.map(s => `<option value="${s.id}"${f.sid === s.id ? ' selected' : ''}>${esc(s.name + (s.city ? ', ' + s.city : ''))}</option>`).join('')}</select></label>${fld('deliverBy', 'Deliver by', { t: 'date' })}${fld('deliverTo', 'Deliver to', { ph: 'Branch or site' })}</div>
-  <h2 class="hd" style="margin-top:22px">Machines</h2>${f.lines.map((l, i) => `<div class="ln"><label class="f nm">Machine<input class="in" data-l="lines.${i}.name" value="${esc(l.name)}"></label><label class="f">Quantity<input class="in" data-l="lines.${i}.qty" inputmode="decimal" value="${esc(l.qty)}"></label><label class="f">Rate each<input class="in" data-l="lines.${i}.rate" inputmode="decimal" value="${esc(l.rate)}"></label><label class="f w">Specifications<textarea class="in" rows="3" data-l="lines.${i}.spec">${esc(l.spec)}</textarea></label>${f.lines.length > 1 ? `<div class="w">${btn('lndel', 'Remove this machine', 'lk', `data-l="lines" data-i="${i}"`)}</div>` : ''}</div>`).join('')}${btn('lnadd', ic('plus') + 'Add machine', '', 'data-l="lines"')}
-  <div class="frm" style="margin-top:18px">${fld('freight', 'Freight', { m: 'decimal' })}${fld('gst', 'GST %', { m: 'decimal' })}</div>
-  <h2 class="hd" style="margin-top:22px">Payment stages</h2>${payEdit(f.pays, 'pays', f.paidAny)}<div id="ftot">${ftot(f)}</div>
-  <div class="frm" style="margin-top:18px">${fld('warranty', 'Warranty', { c: 'w', ph: '12 months from commissioning' })}${fld('terms', 'Terms printed on the PO', { area: 6, c: 'w' })}</div>
-  <div class="row" style="margin-top:20px">${f.ok ? saveBtn('posave', 'Save change') : A.can.admin ? saveBtn('posave', 'Approve and save', 'data-m="ok"') + `<button class="btn" data-go data-act="posave">Save as draft</button>` : saveBtn('posave', 'Send for approval', 'data-m="submit"') + `<button class="btn" data-go data-act="posave">Save as draft</button>`}${link(old ? '#p/' + f.id : f.reqId ? '#r/' + f.reqId : '#orders', 'Discard', 'lk')}</div></div></main>`);
+  return frame('orders', cp(old ? ['#p/' + f.id, f.no] : f.reqId ? ['#r/' + f.reqId, 'Requirement'] : ['#orders', 'Orders'], old ? 'Change PO' : 'New PO'), `<main style="max-width:940px">${f.ok ? `<div class="ban a"><div>This PO is already approved. ${A.can.admin ? 'Your change is approved when you save. Send the new PO to the supplier again.' : 'A change needs approval again.'}</div></div>` : ''}${f.back ? `<div class="ban b"><div>Your unfinished PO is back.</div>${btn('fresh', 'Start a new one')}</div>` : ''}<div class="sheet solo">
+  <h2 class="hd">1. Manufacturer</h2>${sup ? `<div class="pickd"><span class="g"><b>${esc(sup.name)}</b><small>${esc([sup.city, sup.phone, sup.gstin && 'GSTIN ' + sup.gstin].filter(Boolean).join(', '))}</small></span>${btn('picks', 'Change', 'lk')}</div>` : btn('picks', 'Choose or add a manufacturer', 'pri', 'style="width:100%"')}
+  <h2 class="hd" style="margin-top:24px">2. Products</h2>${linkBar()}${f.quoteNo ? `<div class="ban b" style="margin:0 0 12px"><div>From quote <b>${esc(f.quoteNo)}</b>${f.client ? ', ' + esc(f.client) : ''}. The supplier does not see this.</div></div>` : ''}
+  ${f.lines.map((l, i) => `<div class="ln"><label class="f nm">Product<input class="in" data-l="lines.${i}.name" value="${esc(l.name)}"></label><label class="f">Quantity<input class="in" data-l="lines.${i}.qty" inputmode="decimal" value="${esc(l.qty)}"></label><label class="f">Buying rate each<input class="in" data-l="lines.${i}.rate" inputmode="decimal" placeholder="Before GST" value="${esc(l.rate)}"></label>${hint(l, i)}<label class="f w">Specifications<textarea class="in" rows="${Math.min(8, Math.max(3, String(l.spec).split('\n').length))}" data-l="lines.${i}.spec">${esc(l.spec)}</textarea></label><div class="w row" style="justify-content:space-between"><label class="hs">HSN <input class="in" data-l="lines.${i}.hsn" inputmode="numeric" value="${esc(l.hsn || '')}"></label>${btn('lndel', 'Remove', 'lk', `data-l="lines" data-i="${i}"`)}</div></div>`).join('')}${btn('lnadd', ic('plus') + (f.lines.length ? 'Type another product' : 'Type a product'), '', 'data-l="lines"')}
+  <h2 class="hd" style="margin-top:24px">3. Delivery and price</h2><div class="frm">${sel('coId', 'PO from which company', A.companies.map(c => [c.id, c.name + (c.branch || c.city ? ', ' + (c.branch || c.city) : '')]), 'p1')}${fld('deliverTo', 'Deliver to', { ph: 'Branch or site address', list: 'plcs', c: 'p1' })}${fld('deliverBy', 'Deliver by', { t: 'date', c: 'p1' })}${fld('freight', 'Freight', { m: 'decimal' })}${fld('gst', 'GST %', { m: 'decimal' })}</div><datalist id="plcs">${A.companies.map(c => `<option value="${esc([c.name, c.address, c.city, c.pincode].filter(Boolean).join(', '))}"></option>`).join('')}</datalist><p class="late" id="nogst"${(A.companies.find(c => c.id === f.coId) || {}).gstin ? ' hidden' : ''}>This company has no GSTIN saved. Add it in the Sales app, under Admin.</p><div id="ftot">${ftot(f)}</div>
+  <details class="more"${f._pay ? ' open' : ''} data-more="_pay"><summary>Payment stages <span>${f.pays.map(y => num(+clean(y.p) || 0) + '%').join(' / ')}</span></summary>${payEdit(f.pays, 'pays', f.paidAny)}</details>
+  ${f.reqId ? '' : `<details class="more"${f._cl ? ' open' : ''} data-more="_cl"><summary>Bought for <span>${esc(f.kind === 'stock' ? 'Stock' : f.client || 'client not given')}</span></summary><div class="frm">${sel('kind', 'For', Object.keys(KIND).map(k => [k, KIND[k]]))}${fld('client', 'Client')}${fld('orderNo', 'Client order no.')}${fld('quoteNo', 'Quote no.')}</div><p class="mut">Only your team sees this. It is not printed on the PO.</p></details>`}
+  <details class="more"${f._tr ? ' open' : ''} data-more="_tr"><summary>Warranty and terms <span>${esc(f.warranty || 'usual terms')}</span></summary><div class="frm">${fld('warranty', 'Warranty', { c: 'w', ph: '12 months from commissioning' })}${fld('terms', 'Terms printed on the PO', { area: 6, c: 'w' })}</div></details>
+  <div id="ferr"></div>
+  <div class="row" style="margin-top:20px">${f.ok ? saveBtn('posave', 'Save change') : A.can.admin ? saveBtn('posave', 'Approve and send PO', 'data-m="ok"') : saveBtn('posave', 'Send for approval', 'data-m="submit"')}${f.ok ? '' : '<button class="btn" data-go data-act="posave">Save as draft</button>'}${btn('discard', 'Discard', 'lk', `data-h="${old ? '#p/' + f.id : f.reqId ? '#r/' + f.reqId : '#orders'}"`)}</div></div></main>`);
+}
+/* What is still missing, in words, before anything is sent to the server. */
+function poCheck(f, full) {
+  const e = [], n = v => +clean(v), t = f.lines.filter(l => String(l.name).trim());
+  if (!A.sups.some(s => s.id === f.sid)) e.push('Choose the manufacturer.');
+  if (!t.length) e.push('Add at least one product.');
+  t.forEach(l => { if (!(n(l.qty) > 0)) e.push('Quantity for ' + l.name + '.'); if (!(n(l.rate) > 0)) e.push('Buying rate for ' + l.name + '.'); });
+  if (!f.deliverBy) e.push('Deliver by date.');
+  const p = f.pays.reduce((a, y) => a + (n(y.p) || 0), 0); if (Math.abs(p - 100) > .01) e.push('Payment stages must add up to 100%. Now ' + num(p) + '%.');
+  return e;
+}
+
+/* ---------- pickers: quotes, products, manufacturers ---------- */
+const PICK = { quote: ['Pick from a client quote', 'Client, machine or quote no.'], product: ['Pick from the product list', 'Machine, size or model'], sup: ['Choose manufacturer', 'Name, city or machine'] };
+function dPick(what) { A.D = { k: 'pick', what, list: null, n: 0 }; dlg(PICK[what][0], `<input class="in" id="pkq" type="search" placeholder="${PICK[what][1]}" aria-label="${PICK[what][1]}" autocomplete="off"><div id="pkl"></div>`, what === 'sup' ? btn('sup', ic('plus') + 'Add new manufacturer', A.sups.length ? '' : 'pri') : ''); if (what === 'sup') pkSup(''); else pkFind(''); if (innerWidth > 760) $('#pkq').focus(); }
+function pkSup(q) {
+  q = q.trim().toLowerCase(); const l = A.sups.filter(s => !q || [s.name, s.city, s.makes, s.contact, s.phone].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  $('#pkl').innerHTML = l.length ? `<div class="box">${l.map(s => `<button class="li" data-act="pks" data-id="${s.id}"><span class="g"><b>${esc(s.name)}</b><small>${esc([s.city, s.makes].filter(Boolean).join(', '))}</small></span>${s.score.n ? `<span class="tag">${s.score.ok} of ${s.score.n} on time</span>` : ''}</button>`).join('')}</div>` : `<p class="mut">${A.sups.length ? 'No match. Add it as new.' : 'No manufacturer saved yet. Add the first one; only the name is a must.'}</p>`;
+}
+async function pkFind(q) {
+  const d = A.D, n = ++d.n; $('#pkl').innerHTML = '<p class="mut">Searching…</p>';
+  const r = await server('find', { what: d.what, q }); if (A.D !== d || n !== d.n || !$('#pkl')) return;
+  if (r.error) { $('#pkl').innerHTML = `<p class="late">${esc(/Unknown purchase/.test(r.error) ? 'This search is not switched on in the Google script yet.' : r.error)}</p>`; return; }
+  d.list = r.data.list;
+  $('#pkl').innerHTML = d.list.length ? `<div class="box">${d.list.map((x, i) => d.what === 'quote' ? `<button class="li" data-act="pkquote" data-i="${i}"><span class="g"><b>${esc(x.client || 'No client name')}</b><small>${esc(nameOf(x.items.filter(m => !m.more)).join(', '))}</small><small>${esc([x.no, day(x.date), x.order && 'order ' + x.order].filter(Boolean).join(', '))}</small></span><span class="tag ${x.status === 'Won' ? 'g' : ''}">${esc(x.status)}</span></button>` : `<button class="li" data-act="pkprod" data-i="${i}"><span class="g"><b>${esc(x.name)}</b><small>${esc(x.spec.split('\n').slice(0, 4).join(', '))}</small></span><span class="rt">${x.cost ? `<b>${inr(x.cost)}</b><small>your cost</small>` : ''}<span class="act">${d.got && d.got[x.key] ? 'Added' : 'Add'}</span></span></button>`).join('')}</div>${r.data.more ? '<p class="mut" style="margin-top:8px">Showing the first ' + d.list.length + '. Type more to narrow down.</p>' : ''}` : `<p class="mut">${q ? 'Nothing matches.' : d.what === 'quote' ? 'No quotations found.' : 'The product list is empty. Open the Sales app once as admin to fill it.'}</p>`;
+}
+function dQuoteItems(x) { A.D = { k: 'qi', x }; dlg(x.client || x.no, `<p class="mut">${esc([x.no, day(x.date), x.order && 'order ' + x.order].filter(Boolean).join(', '))}</p><div class="box">${x.items.map((m, i) => `<label class="li"><input type="checkbox" class="qi" data-i="${i}"${m.more ? '' : ' checked'}><span class="g"><b>${esc(m.name)}</b><small>${esc(m.spec.split('\n').slice(0, 3).join(', '))}</small></span><span>${num(m.qty)} no.</span></label>`).join('')}</div>`, btn(A.D.direct ? 'x' : 'pickq', 'Back') + btn('qiadd', 'Add ticked products', 'pri')); }
+function addItems(list) {
+  const f = A.F, k = f._t === 'po' ? 'lines' : 'items'; f[k] = f[k].filter(l => String(l.name).trim());
+  list.forEach(m => f[k].push(k === 'lines' ? { iid: '', name: m.name, spec: m.spec, hsn: m.hsn || '', qty: m.qty || 1, rate: '', cost: m.cost || 0 } : { id: uid(), name: m.name, spec: m.spec, hsn: m.hsn || '', qty: m.qty || 1 }));
+}
+function useQuote(x, items) {
+  const f = A.F; addItems(items); f.quoteNo = f.quoteNo && f.quoteNo !== x.no && !f.quoteNo.includes(x.no) ? f.quoteNo + ', ' + x.no : x.no; if (!f.client) f.client = x.client; if (!f.orderNo) f.orderNo = x.order; if (f.kind === 'stock') f.kind = 'client';
+  if (f._t === 'po' && !f.base && A.companies.some(c => c.id === x.coId)) f.coId = x.coId;
+}
+/* Opened from a quotation in the Sales app: purchase/#fq/<quote id> */
+async function fromQuote(id) {
+  const r = await server('find', { what: 'quote', id }), x = r.data && r.data.list[0];
+  if (!x) { toast(r.error || 'This quotation was not found.', true); return location.replace('#orders'); }
+  LS.set(DKEY, ''); A.F = null; if (A.can.rfq) startPo('new', '', ''); else startReq('');
+  useQuote(x, x.items.filter(m => !m.more)); keepDraft(); location.replace(A.can.rfq ? '#pe/new' : '#new');
 }
 
 /* ---------- suppliers and settings ---------- */
@@ -349,7 +404,8 @@ const val = id => { const e = document.getElementById(id); return e ? e.value.tr
 const waNo = p => { let n = String(p || '').replace(/[^0-9+]/g, ''); const plus = n[0] === '+'; n = n.replace(/\D/g, ''); if (!plus) { n = n.replace(/^0+/, ''); if (n.length === 10) n = '91' + n; } return n.length >= 10 ? n : ''; };
 const waUrl = (p, t) => `https://wa.me/${waNo(p)}?text=${encodeURIComponent(t)}`;
 const mailUrl = (to, s, b) => `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(s)}&body=${encodeURIComponent(b)}`;
-const ours = () => { const c = A.companies.find(x => x.def) || A.companies[0]; return c ? c.name : 'TL Pathak Group'; };
+const mainCo = () => A.companies.find(c => c.def && c.gstin) || A.companies.find(c => c.gstin) || A.companies[0];
+const ours = () => { const c = mainCo(); return c ? c.name : 'TL Pathak Group'; };
 /* The client's name is never put in a message to a supplier. */
 function rfqText(r, s, again) {
   return `${s.contact ? 'Dear ' + s.contact : 'Dear Sir'},\n\n${again ? 'We are still waiting for your quotation for our enquiry ' + reqNo(r) + ':' : 'Please send your best quotation for our enquiry ' + reqNo(r) + ':'}\n\n${r.items.map((m, i) => `${i + 1}. ${m.name}, ${num(m.qty)} no.${m.spec ? '\n   ' + m.spec.replace(/\n/g, '\n   ') : ''}`).join('\n')}\n\nPlease include:\n- Rate and GST\n- Delivery days\n- Payment terms and warranty\n- Freight and loading\n- Photos and running video${r.replyBy ? '\n\nKindly reply by ' + day(r.replyBy) + '.' : ''}\n\nThank you,\n${A.me.name}\n${ours()}`;
@@ -371,9 +427,9 @@ function dQuote(r, sid) {
   dlg(sid ? 'Quote from ' + q.name : 'Enter a quote', `${sid ? '' : `<label class="f">Supplier<select class="in" id="qs"><option value="">Choose supplier</option>${A.sups.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>`}<div class="frm">${r.items.map((m, i) => di('qr' + i, esc(r.items.length > 1 ? m.name : 'Rate each, before GST'), g(q.rates && q.rates[m.id], ''), { m: 'decimal', c: 'w', h: r.items.length > 1 ? 'Rate each, before GST. Leave empty if not quoted.' : '' })).join('')}${di('qf', 'Freight', g(q.freight, ''), { m: 'decimal', ph: '0' })}${di('qg', 'GST %', g(q.gst, 18), { m: 'decimal' })}${di('qd', 'Ready in, days', g(q.days, ''), { m: 'numeric' })}${di('qa', 'Advance %', g(q.adv, ''), { m: 'decimal' })}${di('qw', 'Warranty, months', g(q.war, ''), { m: 'numeric' })}${di('qm', 'Specs not met', g(q.miss, ''), { ph: 'Empty means all met' })}${di('qn', 'Note', g(q.note, ''), { c: 'w' })}</div>`, (sid && !q.got ? btn('qdrop', 'Remove supplier', 'lk', `data-id="${r.id}" data-sid="${sid}"`) : '') + saveBtn('qsave', 'Save quote'));
 }
 function dSup(id) {
-  const s = id && A.sups.find(x => x.id === id) || {}, from = A.D && A.D.k === 'rfq' ? A.D.id : ''; A.D = { k: 'sup', id: id || uid(), base: id ? s.rev : 0, from };
+  const s = id && A.sups.find(x => x.id === id) || {}, from = A.D && A.D.k === 'rfq' ? A.D.id : '', pick = !id && A.D && A.D.k === 'pick' && A.F && A.F._t === 'po', typed = pick ? val('pkq') : ''; A.D = { k: 'sup', id: id || uid(), base: id ? s.rev : 0, from, pick };
   if (id && !A.can.rfq) return dlg(s.name, `<div class="kv" style="grid-template-columns:1fr;margin:0">${kv('City', s.city)}${kv('Contact', s.contact)}${kv('Phone', s.phone)}${kv('Email', s.email)}${kv('Makes', s.makes)}</div>`);
-  dlg(id ? s.name : 'New supplier', `<div class="frm">${di('sn', 'Company name', s.name || '', { c: 'w' })}${di('sc', 'Contact person', s.contact || '')}${di('sp', 'WhatsApp number', s.phone || '', { t: 'tel', h: 'For other countries start with + and the code.' })}${di('se', 'Email', s.email || '', { t: 'email', c: 'p1' })}${di('sy', 'City', s.city || '', { c: 'p1' })}${di('sm', 'Machines they make', s.makes || '', { c: 'w', ph: 'Lathe, shaper, drill' })}${di('sg', 'GSTIN', s.gstin || '', { c: 'w' })}${di('sa', 'Address', s.address || '', { c: 'w' })}${di('so', 'Note', s.note || '', { c: 'w' })}</div>`, (id && A.can.admin ? btn('supdel', 'Delete', 'lk', `data-id="${id}"`) : '') + saveBtn('supsave', 'Save supplier'));
+  dlg(id ? s.name : 'New manufacturer or supplier', `<div class="frm">${di('sn', 'Company name', s.name || typed, { c: 'w' })}${di('sc', 'Contact person', s.contact || '')}${di('sp', 'WhatsApp number', s.phone || '', { t: 'tel', h: 'For other countries start with + and the code.' })}${di('se', 'Email', s.email || '', { t: 'email', c: 'p1' })}${di('sy', 'City', s.city || '', { c: 'p1' })}${di('sm', 'Machines they make', s.makes || '', { c: 'w', ph: 'Lathe, shaper, drill' })}${di('sg', 'GSTIN', s.gstin || '', { c: 'w' })}${di('sa', 'Address', s.address || '', { c: 'w' })}${di('so', 'Note', s.note || '', { c: 'w' })}</div>`, (id && A.can.admin ? btn('supdel', 'Delete', 'lk', `data-id="${id}"`) : '') + saveBtn('supsave', 'Save'));
 }
 function dStep(p, s) {
   const n = stepNow(p), left = STEPS.slice(n + 1); s = s || left[0][0];
@@ -400,7 +456,7 @@ const approved = p => p.status === 'running' || p.status === 'closed';
 function dPo(p, sendIt) {
   A.D = { k: 'po', id: p.id };
   const ok = approved(p), d = `data-id="${p.id}"`;
-  dlg(sendIt ? 'Send PO' : 'Purchase order', (ok ? '' : '<div class="ban a" style="margin:0"><div>Not approved yet. It can be sent after approval.</div></div>') + poDoc(p), btn('popdf', 'Share PDF', ok && !p.sentAt ? 'pri' : '', d) + (ok ? (waNo(p.sup.phone) ? btn('powa', 'WhatsApp message', '', d) : '') + (p.sup.email ? btn('pomail', 'Email', '', d) : '') + (p.status === 'running' && !p.sentAt ? btn('posent', 'Mark as sent', '', d) : '') : ''), true);
+  dlg(sendIt ? 'PO approved, now send it' : 'Purchase order', (ok ? '' : '<div class="ban a" style="margin:0"><div>Not approved yet. It can be sent after approval.</div></div>') + poDoc(p), btn('popdf', 'Share PDF', ok && !p.sentAt ? 'pri' : '', d) + (ok ? (waNo(p.sup.phone) ? btn('powa', 'WhatsApp message', '', d) : '') + (p.sup.email ? btn('pomail', 'Email', '', d) : '') + (p.status === 'running' && !p.sentAt ? btn('posent', 'Mark as sent', '', d) : '') : ''), true);
 }
 const poText = p => `${p.sup.contact ? 'Dear ' + p.sup.contact : 'Dear Sir'},\n\nPlease find our purchase order ${p.no}${p.ver ? ' (change ' + p.ver + ')' : ''}.\n\n${p.lines.map((l, i) => `${i + 1}. ${l.name}, ${num(l.qty)} no., Rs ${num(l.rate)} each`).join('\n')}\n\nTotal with GST: Rs ${num(p.t.total)}\nDeliver by: ${day(p.deliverBy)}${p.deliverTo ? '\nDeliver to: ' + p.deliverTo : ''}\n\nKindly confirm this order.\n\n${A.me.name}\n${p.coName}`;
 const loadJs = src => new Promise((ok, no) => { if (window.jspdf) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('x')); document.head.append(s); });
@@ -419,7 +475,7 @@ async function poPdf(p) {
   y = Math.max(y, y1) + 4;
   const head = () => { d.setFillColor('#E4F1FA'); d.rect(L, y - 5, R - L, 8, 'F'); f(9.5, 1); d.text('No.', L + 2, y); d.text('Machine and specifications', L + 12, y); d.text('Qty', 136, y, { align: 'right' }); d.text('Rate (Rs)', 164, y, { align: 'right' }); d.text('Amount (Rs)', R - 2, y, { align: 'right' }); y += 8; };
   need(24); head();
-  p.lines.forEach((l, i) => { need(16); f(10, 1); d.text(String(i + 1), L + 2, y); d.text(num(l.qty), 136, y, { align: 'right' }); d.text(num(l.rate), 164, y, { align: 'right' }); d.text(num(l.qty * l.rate), R - 2, y, { align: 'right' }); para(l.name, L + 12, 100, 5); if (l.spec) { f(9, 0, '#566072'); para(l.spec, L + 12, 100, 4.3); } y += 2; d.setDrawColor('#D9DFE8'); d.setLineWidth(.2); d.line(L, y - 2, R, y - 2); y += 4; });
+  p.lines.forEach((l, i) => { need(16); f(10, 1); d.text(String(i + 1), L + 2, y); d.text(num(l.qty), 136, y, { align: 'right' }); d.text(num(l.rate), 164, y, { align: 'right' }); d.text(num(l.qty * l.rate), R - 2, y, { align: 'right' }); para(l.name, L + 12, 100, 5); if (l.hsn) { f(9, 0, '#566072'); para('HSN ' + l.hsn, L + 12, 100, 4.3); } if (l.spec) { f(9, 0, '#566072'); para(l.spec, L + 12, 100, 4.3); } y += 2; d.setDrawColor('#D9DFE8'); d.setLineWidth(.2); d.line(L, y - 2, R, y - 2); y += 4; });
   need(32); [['Machines', p.t.goods], ['Freight', p.freight], [taxName(p) + ' ' + num(p.gst) + '%', p.t.tax]].forEach(r => { f(10, 0); d.text(r[0], 130, y); d.text(num(r[1]), R - 2, y, { align: 'right' }); y += 5.5; }); f(12.5, 1, '#0E5683'); y += 1; d.text('Total', 130, y); d.text('Rs ' + num(p.t.total), R - 2, y, { align: 'right' }); y += 10;
   const sec = (h, t) => { need(14); f(10.5, 1); d.text(h, L, y); y += 5; f(9.5, 0); para(t, L, R - L, 4.7); y += 3; };
   sec('Delivery', 'By ' + day(p.deliverBy, 1) + (p.deliverTo ? ', to ' + p.deliverTo : '')); sec('Payment', p.pays.map((x, i) => num(x.p) + '%  ' + x.l + ', Rs ' + num(amounts(p)[i])).join('\n')); if (p.warranty) sec('Warranty', p.warranty); if (p.terms) sec('Terms', p.terms);
@@ -451,12 +507,13 @@ let last = '';
 function render() {
   const r = route(), app = $('#app');
   if (A.state !== 'ok') { app.innerHTML = { load: '<div class="mid"><p>Opening Purchase…</p></div>', login: '<div class="mid"><h1>Please sign in</h1><p>Sign in on the app home first. Purchase uses the same login.</p><a class="btn pri" href="../home/">Open the app home</a></div>', off: '<div class="mid"><h1>Purchase is not switched on yet</h1><p>The administrator has to add the Purchase part to the Google script once.</p><a class="btn" href="../home/">Back to apps</a></div>', err: `<div class="mid"><h1>Could not open</h1><p>${esc(A.err)}</p><button class="btn pri" data-act="refresh">Try again</button><a class="btn lk" href="../home/">Back to apps</a></div>` }[A.state]; return; }
-  const key = [r.v, r.a, r.b, r.c].filter(Boolean).join('/'), form = { 'new': 1, re: 1, pe: 1, set: 1 }[r.v];
+  const form = { 'new': 1, re: 1, pe: 1, set: 1, fq: 1 }[r.v];
   if (!form) A.F = null;
   if (r.v === 'new' && (!A.F || A.F._k !== 'new')) startReq('');
   if (r.v === 're' && (!A.F || A.F._k !== 're/' + r.a)) { if (A.reqs.some(x => x.id === r.a)) startReq(r.a); else return go('#orders'); }
   if (r.v === 'pe' && (!A.F || A.F._k !== ['pe', r.a, r.b, r.c].join('/'))) { if (!A.can.rfq || !startPo(r.a, r.b, r.c)) return go('#orders'); }
   if (r.v === 'set') { if (!A.can.admin) return go('#today'); if (!A.F || A.F._t !== 'set') startSet(); }
+  if (r.v === 'fq') { app.innerHTML = '<div class="mid"><p>Bringing in the quotation…</p></div>'; if (!A.fq) { A.fq = true; fromQuote(r.a).finally(() => { A.fq = false; }); } return; }
   if (r.v === 'sup' && !A.can.sup) return go('#today');
   const y = scrollY, sb = document.querySelector('.board'), sx = sb ? sb.scrollLeft : 0;
   if (r.v === 'p' && r.b) A.tab[r.a] = r.b;
@@ -468,15 +525,19 @@ function render() {
 }
 addEventListener('hashchange', () => { shut(); A.q = ''; render(); });
 
-const NEWLINE = { items: () => ({ id: uid(), name: '', qty: 1, spec: '' }), lines: () => ({ iid: '', name: '', spec: '', qty: 1, rate: '' }), pays: () => ({ l: '', p: '', w: 'received' }) };
+const NEWLINE = { items: () => ({ id: uid(), name: '', qty: 1, spec: '' }), lines: () => ({ iid: '', name: '', spec: '', hsn: '', qty: 1, rate: '' }), pays: () => ({ l: '', p: '', w: 'received' }) };
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'srch') { A.q = t.value; $('#res').innerHTML = route().v === 'sup' ? supRows(A.sups.filter(s => [s.name, s.city, s.makes, s.contact, s.phone].join(' ').toLowerCase().includes(A.q.trim().toLowerCase()))) : orderRows(); return; }
+  if (t.id === 'pkq') { if (A.D.what === 'sup') return pkSup(t.value); clearTimeout(A.D.tm); A.D.tm = setTimeout(() => pkFind(t.value), 350); return; }
   if (!A.F) return;
-  if (t.dataset.f) { A.F[t.dataset.f] = t.value; if (t.dataset.f === 'client') { const o = A.orders.find(x => x.client === t.value); if (o) { if (!A.F.orderNo) { A.F.orderNo = o.no; const n = $('[data-f=orderNo]'); if (n) n.value = o.no; } const m = A.F.items[0]; if (m && !m.name && o.machine) { m.name = o.machine; const i = $('[data-l="items.0.name"]'); if (i) i.value = o.machine; } } } }
+  if (t.dataset.f) { A.F[t.dataset.f] = t.value; if (t.dataset.f === 'client') { const o = A.orders.find(x => x.client === t.value); if (o) { ['orderNo', 'quoteNo'].forEach(k => { const v = k === 'orderNo' ? o.no : o.quote; if (!A.F[k] && v) { A.F[k] = v; const n = $('[data-f=' + k + ']'); if (n) n.value = v; } }); const m = A.F.items[0]; if (m && !m.name && o.machine) { m.name = o.machine; const i = $('[data-l="items.0.name"]'); if (i) i.value = o.machine; } } } }
   if (t.dataset.l && t.dataset.l.includes('.')) { const k = t.dataset.l.split('.'); A.F[k[0]][+k[1]][k[2]] = t.value; }
   const tot = $('#ftot'); if (tot && A.F._t === 'po') tot.innerHTML = ftot(A.F);
+  if (t.dataset.f === 'coId' && $('#nogst')) $('#nogst').hidden = !!(A.companies.find(c => c.id === t.value) || {}).gstin;
+  keepDraft();
 });
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.more; if (k && A.F) A.F[k] = e.target.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'note') { const b = document.querySelector('[data-act=note]'); if (b) b.click(); } });
 const clean = s => String(s === null || s === undefined ? '' : s).replace(/[,₹\s]/g, '');
 
@@ -484,7 +545,12 @@ const DO = {
   x: shut, refresh: () => { if (A.state === 'err') { A.state = 'load'; render(); } sync(); },
   flt: d => { A.flt = d.f; go('#orders'); }, mode: d => { A.mode = d.m; LS.set('tlp_purchase_mode', d.m); render(); }, open: d => go(d.h),
   tab: d => { A.tab[d.id] = d.t; const r = route(); if (r.b) { history.replaceState(null, '', '#p/' + d.id); } render(); },
-  kind: d => { A.F.kind = d.k; render(); }, lnadd: d => { A.F[d.l].push(NEWLINE[d.l]()); render(); }, lndel: d => { A.F[d.l].splice(+d.i, 1); render(); },
+  kind: d => { A.F.kind = d.k; render(); }, lnadd: d => { A.F[d.l].push(NEWLINE[d.l]()); render(); }, lndel: d => { A.F[d.l].splice(+d.i, 1); if (d.l === 'pays') A.F._pay = true; keepDraft(); render(); },
+  newpo: () => go('#pe/new'), fresh: () => { LS.set(DKEY, ''); A.F = null; render(); }, discard: d => { LS.set(DKEY, ''); A.F = null; go(d.h); },
+  pickq: () => dPick('quote'), pickp: () => dPick('product'), picks: () => dPick('sup'), pks: d => { A.F.sid = d.id; keepDraft(); shut(); render(); },
+  pkquote: d => dQuoteItems(A.D.list[+d.i]), qiadd: () => { const x = A.D.x, l = [...document.querySelectorAll('.qi:checked')].map(e => x.items[+e.dataset.i]); if (!l.length) return toast('Tick at least one product.', true); useQuote(x, l); keepDraft(); shut(); render(); toast(l.length + (l.length === 1 ? ' product added' : ' products added')); },
+  pkprod: (d, r, p, t) => { const x = A.D.list[+d.i]; addItems([x]); (A.D.got = A.D.got || {})[x.key] = 1; t.querySelector('.act').textContent = 'Added'; keepDraft(); render(); toast(x.name + ' added'); },
+  userate: d => { A.F.lines[+d.i].rate = d.v; keepDraft(); render(); },
   right: d => { const u = A.F.users, l = u[d.u] || ['raise']; u[d.u] = l.includes(d.r) ? l.filter(x => x !== d.r) : l.concat(d.r); render(); },
   note: async d => { const t = val('note'); if (!t) return toast('Type the note first.', true); if (await send('note', { kind: d.k, id: d.id, text: t }, 'Note added')) render(); },
   reqsave: async () => { const f = copy(A.F); f.items.forEach(m => { m.qty = clean(m.qty); }); if (f.sell !== undefined) f.sell = clean(f.sell); if (f.kind === 'stock') { f.client = ''; f.orderNo = ''; } const o = await send('req_save', { req: f, base: f.base }, 'Saved'); if (o) { A.F = null; location.replace('#r/' + o.req.id); } },
@@ -492,12 +558,14 @@ const DO = {
   rfq: (d, r) => dRfq(r), ask: (d, r) => { const s = A.sups.find(x => x.id === d.sid); if (s && !waNo(s.phone) && !s.email) return dSup(d.sid); ask(r, d.sid, s && waNo(s.phone) ? 'wa' : 'mail'); }, askwa: (d, r) => ask(r, d.sid, 'wa'), askmail: (d, r) => ask(r, d.sid, 'mail'),
   quote: (d, r) => dQuote(r, d.sid), qdrop: async d => { if (await send('quote_drop', { id: d.id, sid: d.sid }, 'Removed')) { shut(); render(); } },
   qsave: async () => { const r = A.reqs.find(x => x.id === A.D.id), sid = A.D.sid || val('qs'); if (!sid) return toast('Choose the supplier.', true); const rates = {}; r.items.forEach((m, i) => { rates[m.id] = clean(val('qr' + i)); }); if (await send('quote_save', { id: r.id, quote: { sid, rates, freight: clean(val('qf')), gst: clean(val('qg')), days: clean(val('qd')), adv: clean(val('qa')), war: clean(val('qw')), miss: val('qm'), note: val('qn') } }, 'Quote saved')) { shut(); render(); } },
-  sup: d => dSup(d.id), supsave: async () => { const D0 = A.D, o = await send('sup_save', { base: D0.base, sup: { id: D0.id, name: val('sn'), contact: val('sc'), phone: val('sp'), email: val('se'), city: val('sy'), makes: val('sm'), gstin: val('sg'), address: val('sa'), note: val('so') } }, 'Supplier saved'); if (o) { shut(); render(); const r = D0.from && A.reqs.find(x => x.id === D0.from); if (r) dRfq(r); } },
+  sup: d => dSup(d.id), supsave: async () => { const D0 = A.D, o = await send('sup_save', { base: D0.base, sup: { id: D0.id, name: val('sn'), contact: val('sc'), phone: val('sp'), email: val('se'), city: val('sy'), makes: val('sm'), gstin: val('sg'), address: val('sa'), note: val('so') } }, 'Supplier saved'); if (o) { if (D0.pick && A.F) { A.F.sid = o.sup.id; keepDraft(); } shut(); render(); const r = D0.from && A.reqs.find(x => x.id === D0.from); if (r) dRfq(r); } },
   supdel: d => sure('Delete this supplier?', 'Old orders keep the supplier\'s name.', 'supdel2', 'Delete', `data-id="${d.id}"`), supdel2: async d => { if (await send('sup_delete', { id: d.id }, 'Deleted')) { shut(); render(); } },
   posave: async d => {
-    const f = copy(A.F); if (!f.sid) return toast('Choose the supplier.', true); f.lines.forEach(l => { l.qty = clean(l.qty); l.rate = clean(l.rate); }); f.freight = clean(f.freight) || 0; f.gst = clean(f.gst); f.pays.forEach(y => { y.p = clean(y.p); });
-    let o = await send('po_save', { po: f, base: f.base, submit: d.m === 'submit' || d.m === 'ok' }, d.m === 'submit' ? 'Sent for approval' : 'Saved'); if (!o) return;
-    A.F = null; const id = o.po.id; if (d.m === 'ok') await send('po_decide', { id, ok: true, base: o.po.rev }, 'Approved'); location.replace('#p/' + id);
+    const f = copy(A.F), e = poCheck(f); if (e.length) return formErr(e); formErr([]);
+    f.lines = f.lines.filter(l => String(l.name).trim()); f.lines.forEach(l => { l.qty = clean(l.qty); l.rate = clean(l.rate); }); f.freight = clean(f.freight) || 0; f.gst = clean(f.gst); f.pays.forEach(y => { y.p = clean(y.p); });
+    const o = await send('po_save', { po: f, base: f.base, submit: d.m === 'submit' || d.m === 'ok', approve: d.m === 'ok' }, d.m === 'submit' ? 'Sent for approval' : d.m === 'ok' ? 'PO approved' : 'Saved'); if (!o) return;
+    if (!f.reqId && !f.base) LS.set(DKEY, ''); A.F = null; location.replace('#p/' + o.po.id);
+    if (d.m === 'ok' && o.po.status === 'running') setTimeout(() => dPo(o.po, true), 150);
   },
   submit: async (d, r, p) => { if (await send('po_save', { po: poPayload(p), base: p.rev, submit: true }, 'Sent for approval')) render(); },
   approve: async (d, r, p) => { if (await send('po_decide', { id: p.id, ok: true, base: p.rev }, 'PO approved')) render(); },
@@ -524,7 +592,7 @@ const DO = {
 document.addEventListener('click', e => {
   if (e.target.id === 'dlg') { const b = e.target.getBoundingClientRect(); if (e.clientY < b.top || e.clientY > b.bottom || e.clientX < b.left || e.clientX > b.right) shut(); return; }
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return; if (t.tagName === 'TR' && e.target.closest('a')) return;
-  const d = t.dataset, f = DO[d.act]; if (f) f(d, A.reqs.find(x => x.id === d.id), A.pos.find(x => x.id === d.id));
+  const d = t.dataset, f = DO[d.act]; if (f) f(d, A.reqs.find(x => x.id === d.id), A.pos.find(x => x.id === d.id), t);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && A.state === 'ok' && !A.pos.some(p => p._ck)) sync(true); });
 setInterval(() => { if (!document.hidden && A.state === 'ok' && !A.busy && !A.pos.some(p => p._ck)) sync(true); }, 120000);
