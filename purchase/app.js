@@ -407,7 +407,7 @@ async function poPdf(p) {
   const f = (sz, b, c) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(sz); d.setTextColor(c || '#1F2937'); };
   const need = h => { if (y + h > 280) { d.addPage(); y = 18; } };
   const para = (t, x, w, lh) => { d.splitTextToSize(plain(t), w).forEach(s => { need(lh); d.text(s, x, y); y += lh; }); };
-  if (lg) { const h = 17; d.addImage(lg.d, 'PNG', L, y - 3, h * lg.r, h); }
+  if (lg) { const h = 17; d.addImage(lg.d, 'PNG', L, y - 3, h * lg.r, h, undefined, 'FAST'); }
   f(15, 1, '#0E5683'); d.text('PURCHASE ORDER', R, y + 2, { align: 'right' }); f(10, 0); d.text(plain(p.no), R, y + 8, { align: 'right' }); d.text('Date: ' + day(istDay(p.okAt || p.made), 1) + (p.ver ? '   Change ' + p.ver : ''), R, y + 13, { align: 'right' });
   y += 17; d.setDrawColor('#C4161C'); d.setLineWidth(.8); d.line(L, y, R, y); y += 7;
   const top = y, half = 86; f(9, 0, '#566072'); d.text('From', L, y); y += 5; f(11, 1); para(p.co.name, L, half, 5); f(9.5, 0); para([addr(p.co), p.co.gstin && 'GSTIN: ' + p.co.gstin, [p.co.phone, p.co.email].filter(Boolean).join(', ')].filter(Boolean).join('\n'), L, half, 4.6); const y1 = y;
