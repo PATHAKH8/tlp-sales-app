@@ -13683,7 +13683,7 @@ async function tlpPlDelete() {
 // own line, the same shape "Add to quote" produces from the catalogue screen.
 // ===========================================================================
 
-var QP_PICK_MAX = 12;
+var QP_PICK_MAX = 120;     // rows drawn; the list scrolls, and the hint says when there are more
 
 // What a machine actually has worth printing. The catalogue mixes three things
 // into one spec map: real parameters, "Key Feature N" lines, and a mangled copy
@@ -13766,27 +13766,104 @@ function qpProdSpecText(p) {
     }
     return out.join(' ');
 }
-function qpProdHay(p) {
-    if (p.__qpHay) return p.__qpHay;
-    // Three layers, worth different amounts. The name is what the machine IS.
-    // The spec fields carry the model numbers. The sales write-up repeats the
-    // same company sentence on all 847 machines, so it counts for almost nothing.
-    var nameN = qpProdNorm(p.name);
-    var specN = qpProdNorm([p.category, p.subcategory, p.subCategory, p.brand,
-        p.model, p.sku, qpProdSpecText(p)].filter(Boolean).join(' '));
-    var weakN = qpProdNorm(String(p.rawDescription || p.salesDescription || '').slice(0, 600));
-    var nameT = nameN ? nameN.split(' ') : [];
-    var specT = specN ? specN.split(' ') : [];
-    var glued = [], all = nameT.concat(specT), i;
-    for (i = 0; i < all.length - 1; i++) glued.push(all[i] + all[i + 1]);
-    var h = {
-        nameT: nameT, specT: specT, glued: glued,
-        flat: nameN + ' ' + specN, weak: weakN,
-        name: nameN, model: qpProdNorm(p.model || ''), sku: qpProdNorm(p.sku || '')
-    };
-    try { Object.defineProperty(p, '__qpHay', { value: h, enumerable: false }); } catch (e) { p.__qpHay = h; }
-    return h;
+// --- the one search behind "Find a machine" and "Or find it in the old CRM" ----
+// Letters and numbers are pulled apart first, so "PS25", "ps-25" and "ps 25" are
+// one thing, and so are "25mm" and "25 mm". Then:
+//   - a word is matched whole, by its family (drill / drilling / drills), by its
+//     start (still being typed), inside a longer word, or one letter out (a typo)
+//   - the name counts most, then model / code / category / specifications, then
+//     the words of the description that are particular to that machine
+//   - units and filler words ("mm", "ton", "machine", "for") help the order when
+//     they are there, and are never a reason to leave a machine out
+var QP_NEAR_MAX = 15;
+var QP_SRCH_SOFT = (function () {
+    var o = {};
+    ('mm cm m mtr mtrs meter meters metre metres inch inches in ft feet foot kg kgs ton tons tonne tonnes t '
+        + 'hp kw kva v volt volts amp amps ltr ltrs litre litres liter liters l rpm no nos pc pcs x '
+        + 'machine machines mc for the of with and a an type model make').split(' ').forEach(function (w) { o[w] = 1; });
+    return o;
+})();
+function qpSrchNorm(s) {
+    return String(s === null || s === undefined ? '' : s).toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/([a-z])(\d)/g, '$1 $2').replace(/(\d)([a-z])/g, '$1 $2')
+        .replace(/\s+/g, ' ').trim();
 }
+// drill, drills, drilling, driller -> one family. Rough on purpose: both sides go
+// through it, so it only has to be consistent, not correct English.
+function qpSrchStem(w) {
+    if (w.length < 5 || /\d/.test(w)) return w;
+    var s = w;
+    if (/(sses|shes|ches|xes)$/.test(s)) s = s.slice(0, -2);
+    else if (/s$/.test(s) && !/(ss|us|is)$/.test(s)) s = s.slice(0, -1);
+    if (s.length >= 6 && /ing$/.test(s)) s = s.slice(0, -3);
+    else if (s.length >= 5 && /(er|ed)$/.test(s)) s = s.slice(0, -2);
+    if (s.length >= 4 && s[s.length - 1] === s[s.length - 2] && !/(ll|ss|ff|ee|oo)$/.test(s)) s = s.slice(0, -1);
+    if (s.length >= 5 && /e$/.test(s)) s = s.slice(0, -1);
+    return s.length >= 3 ? s : w;
+}
+function qpSrchUniq(a) {
+    var seen = {}, out = [], i;
+    for (i = 0; i < a.length; i++) if (a[i] && !seen[a[i]]) { seen[a[i]] = 1; out.push(a[i]); }
+    return out;
+}
+function qpSrchGlue(t) {
+    var out = [], i;
+    for (i = 0; i < t.length - 1; i++) if (!/\d/.test(t[i]) && !/\d/.test(t[i + 1])) out.push(t[i] + t[i + 1]);
+    return out;
+}
+function qpSrchHay(f, rare) {
+    var nameN = qpSrchNorm(f.name), specN = qpSrchNorm(f.strong);
+    var nameA = nameN ? nameN.split(' ') : [], specA = specN ? specN.split(' ') : [];
+    var nameT = qpSrchUniq(nameA), specT = qpSrchUniq(specA), descT = rare || [];
+    return {
+        nameT: nameT, nameS: nameT.map(qpSrchStem),
+        specT: specT, specS: specT.map(qpSrchStem),
+        descT: descT, descS: descT.map(qpSrchStem),
+        glueN: qpSrchGlue(nameA), glueS: qpSrchGlue(specA),
+        nameP: ' ' + nameN + ' ', specP: ' ' + specN + ' ',
+        weak: ' ' + qpSrchNorm(String(f.weak || '').slice(0, 600)),
+        name: nameN, nameLen: nameA.length,
+        model: qpSrchNorm(f.model).replace(/ /g, ''), sku: qpSrchNorm(f.sku).replace(/ /g, '')
+    };
+}
+// Read the whole list once. A word that sits in nearly every description is the
+// company's standard sentence and says nothing about the machine; a word found in
+// only a few descriptions (a model number, a size) is worth searching.
+function qpSrchPrep(list, fields) {
+    if (list.__qpPrep === list.length) return;
+    var n = list.length, df = {}, toks = new Array(n), fs = new Array(n), i, k, t;
+    for (i = 0; i < n; i++) {
+        fs[i] = fields(list[i]) || {};
+        t = qpSrchUniq(qpSrchNorm(String(fs[i].weak || '').slice(0, 600)).split(' '));
+        toks[i] = t;
+        for (k = 0; k < t.length; k++) df[t[k]] = (df[t[k]] || 0) + 1;
+    }
+    var cut = Math.max(10, Math.round(n * 0.05));
+    for (i = 0; i < n; i++) {
+        var rare = [];
+        for (k = 0; k < toks[i].length; k++) { t = toks[i][k]; if (t.length >= 2 && df[t] <= cut && (n < 4 || df[t] <= n / 2)) rare.push(t); }
+        var h = qpSrchHay(fs[i], rare);
+        try { Object.defineProperty(list[i], '__qpHay', { value: h, enumerable: false, writable: true, configurable: true }); } catch (e) { try { list[i].__qpHay = h; } catch (e2) {} }
+    }
+    try { Object.defineProperty(list, '__qpPrep', { value: n, enumerable: false, writable: true, configurable: true }); } catch (e) {}
+}
+function qpProdFields(p) {
+    return {
+        name: p.name,
+        strong: [p.category, p.subcategory, p.subCategory, p.brand, p.model, p.sku, qpProdSpecText(p)].filter(Boolean).join(' '),
+        weak: p.rawDescription || p.salesDescription || p.description || '',
+        model: p.model, sku: p.sku
+    };
+}
+function qpCrmFields(p) {
+    return {
+        name: p.name,
+        strong: [p.code, p.category, String(p.specs || '').slice(0, 500)].filter(Boolean).join(' '),
+        weak: p.desc || '', model: p.code, sku: ''
+    };
+}
+function qpProdHay(p) { return p.__qpHay || qpSrchHay(qpProdFields(p), null); }
 // one letter wrong, one missing or one extra - enough to forgive a typo
 function qpProdNear(a, b) {
     if (a === b) return true;
@@ -13800,29 +13877,35 @@ function qpProdNear(a, b) {
     }
     return true;
 }
-function qpProdWordScore(h, w) {
-    var best = 0, nameBest = 0, t, k, num = /^\d+$/.test(w);
-    // the name counts for most, and a typo is only forgiven here - "driving" in a
-    // stacker's write-up must not turn it into a drilling machine
-    for (k = 0; k < h.nameT.length; k++) {
-        t = h.nameT[k];
-        if (t === w) { nameBest = Math.max(nameBest, 14); continue; }
-        if (t.indexOf(w) === 0) { nameBest = Math.max(nameBest, 10); continue; }
-        if (t.indexOf(w) > 0) { nameBest = Math.max(nameBest, 6); continue; }
-        if (qpProdNear(t, w)) nameBest = Math.max(nameBest, 5);
+// last = this is the word still being typed, so its start is enough
+function qpSrchTier(T, S, w, ws, num, one, last, pts) {
+    var best = 0, k, t;
+    for (k = 0; k < T.length; k++) {
+        t = T[k];
+        if (t === w) return pts[0];
+        if (num) { if (last && t.indexOf(w) === 0 && /^\d+$/.test(t)) best = Math.max(best, pts[4]); continue; }
+        if (one && !last) continue;
+        if (ws.length >= 3 && S[k] === ws) { best = Math.max(best, pts[1]); continue; }
+        if (t.indexOf(w) === 0) { best = Math.max(best, pts[2]); continue; }
+        if (w.length >= 3 && t.indexOf(w) > 0) { best = Math.max(best, pts[3]); continue; }
+        if (pts[5] && w.length >= 4 && (qpProdNear(t, w) || (ws.length >= 4 && qpProdNear(S[k], ws)))) best = Math.max(best, pts[5]);
     }
-    best = nameBest;
-    // model numbers and categories: matched as written, not guessed at
-    for (k = 0; k < h.specT.length; k++) {
-        t = h.specT[k];
-        if (t === w) { best = Math.max(best, num ? 11 : 10); continue; }
-        if (t.indexOf(w) === 0) { best = Math.max(best, 7); continue; }
-        if (t.indexOf(w) > 0) best = Math.max(best, 4);
+    return best;
+}
+function qpProdWordScore(h, w, last) {
+    var num = /^\d+$/.test(w), one = w.length === 1, ws = num ? w : qpSrchStem(w), k;
+    //                                         whole family start inside number-start typo
+    var nb = qpSrchTier(h.nameT, h.nameS, w, ws, num, one, last, [14, 12, 10, 6, 4, 5]);
+    var sb = qpSrchTier(h.specT, h.specS, w, ws, num, one, last, [num ? 11 : 10, 8, 7, 4, 2, 0]);
+    var db = Math.max(nb, sb) >= 8 ? 0 : qpSrchTier(h.descT, h.descS, w, ws, num, one, last, [8, 6, 5, 0, 0, 0]);
+    var best = Math.max(nb, sb, db);
+    // "pressbrake" typed for "press brake"
+    if (best < 9 && !num && w.length >= 5) {
+        for (k = 0; k < h.glueN.length; k++) if (h.glueN[k] === w || h.glueN[k].indexOf(w) === 0) { best = 9; nb = Math.max(nb, 9); break; }
+        if (best < 9) for (k = 0; k < h.glueS.length; k++) if (h.glueS[k] === w || h.glueS[k].indexOf(w) === 0) { best = Math.max(best, 7); break; }
     }
-    if (best < 9) { for (k = 0; k < h.glued.length; k++) if (h.glued[k] === w || h.glued[k].indexOf(w) === 0) { best = Math.max(best, 9); break; } }
-    if (!best && w.length >= 3 && h.flat.indexOf(w) >= 0) best = 3;
-    if (!best && w.length >= 4 && h.weak.indexOf(w) >= 0) best = 2;
-    return { s: best, name: nameBest > 0 };
+    if (!best && !num && w.length >= 4 && h.weak.indexOf(' ' + w) >= 0) best = 2;
+    return { s: best, name: nb > 0 };
 }
 
 function qpProdTag(p) {
@@ -13842,44 +13925,58 @@ function qpProdTag(p) {
     return best.length > 62 ? best.slice(0, 60).replace(/[,\s]+$/, '') + '\u2026' : best;
 }
 
-function qpProdMatch(list, q) {
-    var query = qpProdNorm(q);
-    if (!query) return [];
-    var words = query.split(' ');
-    var full = [], part = [], i, j;
+function qpSrchRun(list, fields, q, max) {
+    var raw = String(q || ''), query = qpSrchNorm(raw);
+    var out = []; out.total = 0; out.close = 0;
+    if (!query) return out;
+    qpSrchPrep(list, fields);
+    var words = query.split(' '), typing = !/\s$/.test(raw), qJoin = query.replace(/ /g, '');
+    var soft = words.map(function (w) { return !!QP_SRCH_SOFT[w]; }), i, j;
+    var nHard = soft.filter(function (s) { return !s; }).length;
+    if (!nHard) { soft = soft.map(function () { return false; }); nHard = words.length; }   // only "machine" typed: it is the word
+    var first = soft.indexOf(false);
+    var full = [], part = [];
     for (i = 0; i < list.length; i++) {
-        var p = list[i], h = qpProdHay(p);
-        if (!h.flat) continue;
-        var score = 0, hitWords = 0, firstHit = 0, nameHits = 0;
+        var p = list[i], h = p.__qpHay || qpSrchHay(fields(p), null);
+        if (!h.name && !h.specT.length) continue;
+        var score = 0, hardHits = 0, nameHits = 0, firstHit = false;
         for (j = 0; j < words.length; j++) {
-            var r = qpProdWordScore(h, words[j]);
-            if (r.s) { score += r.s; hitWords++; if (r.name) nameHits++; if (j === 0) firstHit = r.s; }
+            var r = qpProdWordScore(h, words[j], typing && j === words.length - 1);
+            if (!r.s) continue;
+            if (soft[j]) score += r.s * 0.4;
+            else { score += r.s; hardHits++; if (j === first) firstHit = true; }
+            if (r.name) nameHits++;
         }
-        if (!hitWords) continue;
-        // a close match still has to match the first word typed, which is almost
-        // always the machine itself - otherwise "drilling machine" drags in every
-        // machine in the book on the strength of the word "machine"
-        if (hitWords < words.length && !firstHit) continue;
+        if (!hardHits) continue;
+        // a close match still has to carry the first real word typed, which is almost
+        // always the machine itself
+        if (hardHits < nHard && !firstHit) continue;
+        // typed side by side and written side by side: "25 mm", "press brake", "ps 25"
+        for (j = 0; j < words.length - 1; j++) {
+            var pair = ' ' + words[j] + ' ' + words[j + 1];
+            if (h.nameP.indexOf(pair) >= 0) score += 5; else if (h.specP.indexOf(pair) >= 0) score += 3;
+        }
         // a model or part number typed whole beats everything else
-        if (h.model && (h.model === query || h.model.replace(/ /g, '') === query.replace(/ /g, ''))) score += 25;
-        if (h.sku && h.sku.replace(/ /g, '') === query.replace(/ /g, '')) score += 25;
-        if (nameHits && h.nameT.length) score += 9 * (nameHits / h.nameT.length);
-        if (h.name.indexOf(words[0]) === 0) score += 6;
+        if (h.model && h.model === qJoin) score += 25;
+        if (h.sku && h.sku === qJoin) score += 25;
+        if (nameHits && h.nameLen) score += 9 * Math.min(1, nameHits / h.nameLen);
+        if (h.name.indexOf(words[first]) === 0) score += 6;
         if (h.name === query) score += 20;
         if (p.inStock === true || Number(p.stock) > 0 || /in stock/i.test(String(p.stock || ''))) score += 1;
-        var row = { p: p, score: score, exact: hitWords === words.length };
-        if (row.exact) full.push(row); else part.push(row);
+        var row = { p: p, score: score, hits: hardHits, len: h.name.length, nm: h.name };
+        if (hardHits === nHard) full.push(row); else part.push(row);
     }
-    var by = function (a, b) { return b.score - a.score; };
-    full.sort(by); part.sort(by);
+    var tie = function (a, b) { return a.len - b.len || (a.nm < b.nm ? -1 : a.nm > b.nm ? 1 : 0); };
+    full.sort(function (a, b) { return b.score - a.score || tie(a, b); });
+    part.sort(function (a, b) { return b.hits - a.hits || b.score - a.score || tie(a, b); });
     // everything typed was found -> those first. Then the near misses, so a name
     // remembered only roughly still brings its machine up.
-    var out = full.slice(0, QP_PICK_MAX);
-    if (out.length < QP_PICK_MAX) {
-        for (i = 0; i < part.length && out.length < QP_PICK_MAX; i++) { part[i].near = true; out.push(part[i]); }
-    }
-    return out;
+    var res = full.slice(0, max), room = Math.min(full.length >= 3 ? 5 : QP_NEAR_MAX, max - res.length);
+    for (i = 0; i < part.length && i < room; i++) { part[i].near = true; res.push(part[i]); }
+    res.total = full.length; res.close = part.length;
+    return res;
 }
+function qpProdMatch(list, q) { return qpSrchRun(list, qpProdFields, q, QP_PICK_MAX); }
 
 function qpProdSearch(q) {
     var box = document.getElementById('qp-prod-results');
@@ -13924,8 +14021,10 @@ function qpProdSearch(q) {
     }).join('');
     if (hint) {
         var exact = hits.filter(function (x) { return !x.near; }).length;
+        var total = hits.total || exact;
         hint.textContent = exact
-            ? exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to look at it, then add it.'
+            ? (total > exact ? 'Showing the best ' + exact + ' of ' + total + '. Add a size, model or one more word to narrow it down.'
+                : exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to look at it, then add it.')
             : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Tap one to look at it, then add it.';
     }
 }
@@ -14720,35 +14819,8 @@ async function tlpCrmSave() {
 }
 
 // --- the second column in Products ----------------------------------------
-var QP_CRM_MAX = 10;
-function qpCrmMatch(list, q) {
-    var query = qpProdNorm(q);
-    if (!query) return [];
-    var words = query.split(' '), out = [];
-    for (var i = 0; i < list.length; i++) {
-        var p = list[i];
-        var hay = qpProdNorm([p.name, p.code, p.desc, p.specs].filter(Boolean).join(' '));
-        var tokens = hay ? hay.split(' ') : [];
-        var score = 0, hits = 0, firstHit = 0;
-        for (var j = 0; j < words.length; j++) {
-            var w = words[j], best = 0;
-            for (var k = 0; k < tokens.length; k++) {
-                var t = tokens[k];
-                if (t === w) { best = Math.max(best, 12); continue; }
-                if (t.indexOf(w) === 0) { best = Math.max(best, 8); continue; }
-                if (t.indexOf(w) > 0) { best = Math.max(best, 4); continue; }
-                if (qpProdNear(t, w)) best = Math.max(best, 3);
-            }
-            if (best) { score += best; hits++; if (j === 0) firstHit = best; }
-        }
-        if (!hits) continue;
-        if (hits < words.length && !firstHit) continue;
-        if (qpProdNorm(p.name).indexOf(words[0]) === 0) score += 6;
-        out.push({ p: p, score: score, near: hits < words.length });
-    }
-    out.sort(function (a, b) { return b.score - a.score; });
-    return out.slice(0, QP_CRM_MAX);
-}
+var QP_CRM_MAX = 120;
+function qpCrmMatch(list, q) { return qpSrchRun(list, qpCrmFields, q, QP_CRM_MAX); }
 async function qpCrmSearch(q) {
     var box = document.getElementById('qp-crm-results'), hint = document.getElementById('qp-crm-hint');
     if (!box) return;
@@ -14793,7 +14865,13 @@ async function qpCrmSearch(q) {
             + '</span></button>';
     }).join('');
     window.__crmHits = hits.map(function (h) { return h.p; });
-    if (hint) hint.textContent = hits.length + ' found in the old CRM. Tap one to put it on the quotation.';
+    if (hint) {
+        var crmExact = hits.filter(function (x) { return !x.near; }).length, crmTotal = hits.total || crmExact;
+        hint.textContent = crmTotal > crmExact
+            ? 'Showing the best ' + crmExact + ' of ' + crmTotal + ' in the old CRM. Add a size, model or one more word to narrow it down.'
+            : (crmExact ? crmExact + ' found in the old CRM' + (hits.length > crmExact ? ', plus ' + (hits.length - crmExact) + ' close' : '')
+                : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + ' in the old CRM') + '. Tap one to put it on the quotation.';
+    }
 }
 // Everything the file holds comes across: name, price, description,
 // specifications, the old code and the tax details.
