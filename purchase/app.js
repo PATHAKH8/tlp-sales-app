@@ -32,14 +32,18 @@ const localDay = () => istDay(Date.now());
 const dueWord = (d, done) => { if (!d) return ''; if (done) return day(d); const n = gap(A.today, d); return n < 0 ? (-n) + (n === -1 ? ' day late' : ' days late') : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + day(d); };
 
 /* ---------- server ---------- */
-async function server(op, body) {
+async function server(op, body, again) {
   const req = Object.assign({ action: 'purchase', op }, body || {}, { token: LS.get(TOKEN) });
   try {
     let o;
     if (window.PU_LOCAL) { await new Promise(r => setTimeout(r, 120)); o = window.PU_LOCAL(req); }
     else { const r = await fetch(A.api, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) }); o = await r.json(); }
     return o.error ? { error: String(o.error.message || o.error) } : { data: o.data };
-  } catch (e) { return { net: true, error: 'No internet, or the server did not answer. Nothing was saved.' }; }
+  } catch (e) {
+    // Google now and then loses a reply. Reading again is safe; a save is never repeated by itself.
+    if ((op === 'sync' || op === 'photo_get') && !again) { await new Promise(r => setTimeout(r, 1200)); return server(op, body, true); }
+    return { net: true, error: op === 'sync' ? 'No internet, or the server did not answer.' : 'The server\'s reply did not come. Check here if it was saved before you try again.' };
+  }
 }
 function take(d) {
   const put = (list, x) => { const i = list.findIndex(y => y.id === x.id); if (i < 0) list.unshift(x); else list[i] = x; };
@@ -68,7 +72,7 @@ async function sync(quiet) {
 async function send(op, body, msg) {
   if (A.busy > 0) return null;
   busy(1); const r = await server(op, body); busy(-1);
-  if (r.error) { toast(r.error, true); if (/just now/.test(r.error)) sync(true); return null; }
+  if (r.error) { toast(r.error, true); if (r.net || /just now/.test(r.error)) sync(true).then(ok => { if (ok && !A.F) { shut(); render(); } }); return null; }
   take(r.data); if (msg) toast(msg); return r.data;
 }
 let tt; function toast(t, bad) { const e = $('#toast'); e.textContent = t; e.className = 'on' + (bad ? ' e' : ''); clearTimeout(tt); tt = setTimeout(() => { e.className = ''; }, bad ? 6500 : 2600); }
