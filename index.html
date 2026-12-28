@@ -4855,6 +4855,7 @@ async function clickSyncButton() {
             modal.dataset.productId = String(p.id);
         }
         const old = window.qpExtraProducts || [];
+        { const mpEl = document.getElementById('qp-main-pos'); if (mpEl) mpEl.value = ''; }   // a fresh list starts in its own order
         window.qpExtraProducts = list.slice(1).map(x => old.find(o => String(o.id) === String(x.id)) || {
             id: x.id, name: x.name, qty: 1, rate: Math.round(Number(x.price) || 0) || '', hsn: '',
             desc: String(x.rawDescription || x.salesDescription || x.description || '').trim(),
@@ -9593,7 +9594,8 @@ textarea.qp-in{min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace
                     </div>
                     <input type="hidden" id="qp-image-urls">
                 </div>
-                <div id="qp-products" style="margin-top:10px"></div>
+                <input type="hidden" id="qp-main-pos">
+                <div id="qp-products" style="margin-top:10px;position:relative"></div>
                 <details class="qp-more qp-box" id="qp-manual" style="margin-top:10px">
                     <summary>+ Add another product by typing it (not from the catalog)</summary>
                     <div class="qp-grid" style="margin-top:8px">
@@ -9897,10 +9899,15 @@ function qpRead() {
     const linkList = id => qpLines(id).filter(c => /^https?:\/\//i.test(c[1] || '')).map(c => ({ label: c[0] || 'Link', url: c[1] }));
     const mainDesc = lead ? (lead.desc || '') : g('qp-desc'), mainLinks = lead ? (lead.links || []) : linkList('qp-links');
     const mainImages = lead ? (lead.imageUrls || []) : g('qp-image-urls').split('\n').map(x => x.trim()).filter(Boolean);
-    if (machine) items.push({ catalog: true, desc: machine + (cap ? ' — ' + cap : ''), hsn: (lead ? String(lead.hsn || '').trim() : g('qp-hsn')) || '—', qtyText: qtyN + ' ' + (unit || (qtyN > 1 ? 'Sets' : 'Set')), q: qtyN, rate,
+    const mainItem = !machine ? null : ({ catalog: true, desc: machine + (cap ? ' — ' + cap : ''), hsn: (lead ? String(lead.hsn || '').trim() : g('qp-hsn')) || '—', qtyText: qtyN + ' ' + (unit || (qtyN > 1 ? 'Sets' : 'Set')), q: qtyN, rate,
         fullDesc: mainDesc, links: mainLinks, imageUrls: mainImages, main: true });
-    extraList.forEach(x => { const q = parseFloat(x.qty) || 1; items.push({ catalog: true, manual: !!x.manual, desc: x.name, hsn: String(x.hsn || '').trim() || '—', qtyText: q + ' ' + (x.unit || (q > 1 ? 'Sets' : 'Set')), q, rate: parseFloat(x.rate) || 0,
+    const extraItems = extraList.map(x => { const q = parseFloat(x.qty) || 1; return ({ catalog: true, manual: !!x.manual, desc: x.name, hsn: String(x.hsn || '').trim() || '—', qtyText: q + ' ' + (x.unit || (q > 1 ? 'Sets' : 'Set')), q, rate: parseFloat(x.rate) || 0,
         fullDesc: x.desc || '', links: x.links || [], imageUrls: x.imageUrls || [] }); });
+    // the main machine can be dragged to any place among the others; that place is kept in qp-main-pos
+    const mainPos = (mainItem && !lead) ? Math.max(0, Math.min(extraItems.length, parseInt(g('qp-main-pos'), 10) || 0)) : 0;
+    extraItems.slice(0, mainPos).forEach(it => items.push(it));
+    if (mainItem) items.push(mainItem);
+    extraItems.slice(mainPos).forEach(it => items.push(it));
     qpLines('qp-extras').forEach(c => items.push({ desc: c[0] || '', hsn: c[1] || '—', qtyText: c[2] || '1', q: parseFloat(c[2]) || 1, rate: parseFloat(c[3]) || 0 }));
     const sub = items.reduce((s, it) => s + it.q * it.rate, 0);
     const seller = qpSellerFor(g('qp-company'));
@@ -10094,21 +10101,121 @@ function qpRefreshNo() {
 }
 
 window.qpExtraProducts = window.qpExtraProducts || [];
+function qpMainPos() {
+    const n = (window.qpExtraProducts || []).length, el = qpEl('qp-main-pos');
+    return Math.max(0, Math.min(n, parseInt(el && el.value, 10) || 0));
+}
+function qpSetMainPos(k) { const el = qpEl('qp-main-pos'); if (el) el.value = k > 0 ? String(k) : ''; }
+// Every product on the quotation in the order it will print. The main machine is
+// one of the rows; its details stay in the boxes above, only its place changes.
 function qpRenderProducts() {
     const box = qpEl('qp-products'); if (!box) return;
     const list = window.qpExtraProducts, esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    box.innerHTML = list.length ? '<p class="qp-l" style="margin-top:6px">More products in this quote (' + list.length + ')</p>' + list.map((x, i) =>
-        '<div style="display:grid;grid-template-columns:1fr 70px 110px 80px auto;gap:6px;align-items:center;margin-bottom:6px">'
-        + '<span style="font-size:12px;font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.name) + (x.manual ? ' <span style="font-weight:600;color:#64748b">(typed)</span>' : '') + '</span>'
-        + '<input class="qp-in" type="number" min="1" value="' + esc(x.qty) + '" title="Quantity" oninput="qpExtraProducts[' + i + '].qty=this.value;qpUpdateTotals()">'
-        + '<input class="qp-in" type="number" min="0" value="' + esc(x.rate) + '" title="Rate, Rs. ex-GST" oninput="qpExtraProducts[' + i + '].rate=this.value;qpUpdateTotals()">'
-        + '<input class="qp-in" type="text" value="' + esc(x.hsn || '') + '" placeholder="HSN" oninput="qpExtraProducts[' + i + '].hsn=this.value">'
-        + '<button type="button" onclick="qpRemoveProduct(' + i + ')" style="color:#e11d48;font-weight:800;font-size:12px;padding:6px">Remove</button></div>').join('')
+    const mainName = ((qpEl('qp-machine') || {}).value || '').trim();
+    box.dataset.main = mainName;
+    if (!list.length) {
+        box.innerHTML = '<p class="qp-hint">To quote several machines together, keep searching above and press + on each one, or type one below. With two or more you can drag them into the order you want.</p>';
+        return;
+    }
+    const mp = mainName ? qpMainPos() : -1, total = list.length + (mainName ? 1 : 0);
+    const grip = total > 1
+        ? '<span data-qpo-grip class="qpo-grip" title="Drag to change the order">\u283f</span>'
+        : '<span class="qpo-grip" style="visibility:hidden"></span>';
+    const num = k => '<span class="qpo-num">' + k + '</span>';
+    const rows = []; let k = 0;
+    const mainRow = () => '<div data-qpo="m" class="qpo-row qpo-main">' + grip + num(++k)
+        + '<span class="qpo-name">' + esc(mainName)
+        + ' <span style="font-size:9.5px;font-weight:800;color:#1d4ed8;background:#dbeafe;padding:1px 6px;border-radius:5px">main</span></span>'
+        + '<span id="qp-main-row-info" class="qpo-info"></span></div>';
+    list.forEach((x, i) => {
+        if (i === mp) rows.push(mainRow());
+        rows.push('<div data-qpo="' + i + '" class="qpo-row">' + grip + num(++k)
+            + '<span class="qpo-name">' + esc(x.name) + (x.manual ? ' <span style="font-weight:600;color:#64748b">(typed)</span>' : '') + '</span>'
+            + '<input class="qp-in" type="number" min="1" value="' + esc(x.qty) + '" title="Quantity" oninput="qpExtraProducts[' + i + '].qty=this.value;qpUpdateTotals()">'
+            + '<input class="qp-in" type="number" min="0" value="' + esc(x.rate) + '" title="Rate, Rs. ex-GST" oninput="qpExtraProducts[' + i + '].rate=this.value;qpUpdateTotals()">'
+            + '<input class="qp-in" type="text" value="' + esc(x.hsn || '') + '" placeholder="HSN" oninput="qpExtraProducts[' + i + '].hsn=this.value">'
+            + '<button type="button" onclick="qpRemoveProduct(' + i + ')" style="color:#e11d48;font-weight:800;font-size:12px;padding:6px">Remove</button></div>');
+    });
+    if (mp === list.length) rows.push(mainRow());
+    box.innerHTML = '<p class="qp-l" style="margin-top:6px">Products on this quote (' + total + ')'
+        + (total > 1 ? ' <span style="font-weight:600;color:#64748b;text-transform:none;letter-spacing:0">\u2014 drag \u283f to change the order they print in</span>' : '') + '</p>'
+        + rows.join('')
         + '<button type="button" onclick="qpClearProducts()" style="font-size:11px;font-weight:700;color:#475569;text-decoration:underline">Remove all extra products</button>'
-        : '<p class="qp-hint">To quote several machines together, open each machine in the catalog and press "Add to quote", or type one below.</p>';
+        + '<div id="qp-order-line" style="display:none;position:absolute;left:0;right:0;height:3px;border-radius:2px;background:#2563eb;pointer-events:none"></div>';
+    qpMainRowInfo();
+    qpOrderWire(box);
 }
-function qpRemoveProduct(i) { const x = window.qpExtraProducts.splice(i, 1)[0]; if (x && typeof tlpBasketRemove === 'function') tlpBasketRemove(x.id); qpRenderProducts(); qpUpdateTotals(); }
-function qpClearProducts() { window.qpExtraProducts.length = 0; if (typeof tlpBasketClear === 'function') tlpBasketClear(); qpRenderProducts(); qpUpdateTotals(); }
+function qpMainRowInfo() {
+    const el = qpEl('qp-main-row-info'); if (!el) return;
+    const q = parseFloat((qpEl('qp-qty') || {}).value) || 1, r = parseFloat((qpEl('qp-rate') || {}).value) || 0;
+    el.textContent = 'Qty ' + q + ' \u00d7 ' + (r ? 'Rs. ' + r.toLocaleString('en-IN') : 'no rate yet') + ' \u00b7 edit in the boxes above';
+}
+// Drag with a mouse or a finger. Nothing moves while dragging: a blue line shows
+// where the row will land, and the list is redrawn once on letting go.
+function qpOrderWire(box) {
+    if (box.dataset.wired) return;
+    box.dataset.wired = '1';
+    let drag = null;
+    const rowsNow = () => [].slice.call(box.querySelectorAll('[data-qpo]'));
+    const place = y => {
+        const rows = rowsNow(); let at = rows.length;
+        for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { at = i; break; } }
+        const line = qpEl('qp-order-line'), bb = box.getBoundingClientRect();
+        if (line && rows.length) {
+            const edge = at < rows.length ? rows[at].getBoundingClientRect().top - 4 : rows[rows.length - 1].getBoundingClientRect().bottom + 1;
+            line.style.top = (edge - bb.top) + 'px'; line.style.display = 'block';
+        }
+        return at;
+    };
+    const move = ev => {
+        if (!drag) return;
+        ev.preventDefault();
+        drag.at = place(ev.clientY);
+        const sc = box.closest('.overflow-y-auto');
+        if (sc) { const sr = sc.getBoundingClientRect(); if (ev.clientY < sr.top + 70) sc.scrollTop -= 14; else if (ev.clientY > sr.bottom - 130) sc.scrollTop += 14; }
+    };
+    const end = ev => {
+        if (!drag) return;
+        const d = drag; drag = null;
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
+        const line = qpEl('qp-order-line'); if (line) line.style.display = 'none';
+        d.row.style.opacity = ''; d.row.style.outline = '';
+        if (ev.type === 'pointercancel' || d.at === d.from || d.at === d.from + 1) return;
+        qpOrderMove(d.from, d.at);
+    };
+    box.addEventListener('pointerdown', ev => {
+        const g = ev.target && ev.target.closest ? ev.target.closest('[data-qpo-grip]') : null;
+        if (!g || (ev.button !== undefined && ev.button > 0)) return;
+        const row = g.closest('[data-qpo]'), rows = rowsNow();
+        if (!row || rows.length < 2) return;
+        ev.preventDefault();
+        drag = { row, from: rows.indexOf(row), at: rows.indexOf(row) };
+        row.style.opacity = '0.55'; row.style.outline = '2px dashed #93c5fd';
+        document.addEventListener('pointermove', move, { passive: false }); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+    });
+}
+// from / to are places in the printed order; "to" is the gap the row is dropped into
+function qpOrderMove(from, to) {
+    const list = window.qpExtraProducts || [], hasMain = !!((qpEl('qp-machine') || {}).value || '').trim();
+    const order = list.map((x, i) => i);
+    if (hasMain) order.splice(qpMainPos(), 0, 'm');
+    if (from < 0 || from >= order.length) return;
+    const it = order.splice(from, 1)[0];
+    order.splice(to > from ? to - 1 : to, 0, it);
+    const m = order.indexOf('m');
+    window.qpExtraProducts = order.filter(v => v !== 'm').map(i => list[i]);
+    qpSetMainPos(m < 0 ? 0 : m);
+    qpRenderProducts(); qpUpdateTotals();
+    if (typeof qpLivePreview === 'function') { try { qpLivePreview(); } catch (e) {} }
+}
+function qpRemoveProduct(i) {
+    const mp = qpMainPos();                                   // read before the list gets shorter
+    const x = window.qpExtraProducts.splice(i, 1)[0];
+    if (i < mp) qpSetMainPos(mp - 1);
+    if (x && typeof tlpBasketRemove === 'function') tlpBasketRemove(x.id);
+    qpRenderProducts(); qpUpdateTotals();
+}
+function qpClearProducts() { window.qpExtraProducts.length = 0; qpSetMainPos(0); if (typeof tlpBasketClear === 'function') tlpBasketClear(); qpRenderProducts(); qpUpdateTotals(); }
 
 function openQuotePdf() {
     if (typeof tlpCan === 'function' && !tlpCan('quotes')) { showNotification('Your login does not have access to quotations. Ask the administrator.', 'error'); return; }
@@ -13160,6 +13267,7 @@ function tlpPlQuotePicked() {
     set('qp-specs', tlpPlSpecPairs(first));
     set('qp-image-urls', first[7] || '');
 
+    { const mpEl = document.getElementById('qp-main-pos'); if (mpEl) mpEl.value = ''; }   // a fresh list starts in its own order
     window.qpExtraProducts = chosen.slice(1).map(function (m) {
         return { name: m[0] + (m[1] && m[1] !== '\u2014' ? ' \u2014 ' + m[1] : ''), qty: tlpPlNum(m[2]) || 1,
             rate: tlpPlNum(m[4]), unit: 'Nos', hsn: '', manual: true,
@@ -13298,6 +13406,7 @@ function tlpPlQuote() {
     set('qp-terms', terms.join('\n'));
 
     // each optional machine that was ticked, as its own line
+    { const mpEl = document.getElementById('qp-main-pos'); if (mpEl) mpEl.value = ''; }   // a fresh list starts in its own order
     window.qpExtraProducts = (t.machines || []).map(function (m, i) {
         if (m[5] || !taken[i]) return null;
         return { name: m[0] + ' — ' + (m[1] || '') + ' (optional)', qty: tlpPlNum(m[2]) || 1,
@@ -13978,6 +14087,13 @@ function qpSrchRun(list, fields, q, max) {
 }
 function qpProdMatch(list, q) { return qpSrchRun(list, qpProdFields, q, QP_PICK_MAX); }
 
+// ids of the catalogue machines already on this quotation
+function qpOnQuoteIds() {
+    var ids = {}, m = document.getElementById('quotepdf-modal'), name = document.getElementById('qp-machine');
+    if (m && m.dataset.productId && name && String(name.value || '').trim()) ids[String(m.dataset.productId)] = 1;
+    (window.qpExtraProducts || []).forEach(function (x) { if (x && x.id !== undefined && x.id !== null) ids[String(x.id)] = 1; });
+    return ids;
+}
 function qpProdSearch(q) {
     var box = document.getElementById('qp-prod-results');
     var hint = document.getElementById('qp-prod-hint');
@@ -13996,6 +14112,7 @@ function qpProdSearch(q) {
         return;
     }
     box.className = '';
+    var onQuote = qpOnQuoteIds();
     box.innerHTML = hits.map(function (hit) {
         var p = hit.p, near = hit.near;
         var img = '';
@@ -14007,6 +14124,10 @@ function qpProdSearch(q) {
         var tag = (typeof qpProdTag === 'function') ? qpProdTag(p) : '';
         var sub = [p.brand, tag || p.category].filter(Boolean).join(' \u00b7 ');
         var rate = Number(p.price) || 0;
+        var on = !!onQuote[String(p.id)];
+        var quick = '<span role="button" data-qpx-quick="' + qpPickEsc(String(p.id)) + '" title="' + (on ? 'Already on this quotation' : 'Add to the quotation straight away') + '" '
+            + 'style="flex:none;width:30px;height:30px;border-radius:9px;margin-left:6px;display:flex;align-items:center;justify-content:center;font-weight:800;line-height:1;'
+            + (on ? 'background:#16a34a;border:1.5px solid #16a34a;color:#fff;font-size:14px">\u2713' : 'background:#fff;border:1.5px solid #2563eb;color:#2563eb;font-size:19px">+') + '</span>';
         return '<button type="button" data-qp-pick="' + qpPickEsc(String(p.id)) + '" '
             + 'style="display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-bottom:1px solid #f1f5f9;background:#fff">'
             + img
@@ -14017,15 +14138,15 @@ function qpProdSearch(q) {
             + (sub ? '<span style="display:block;font-size:10.5px;color:#64748b">' + qpPickEsc(sub) + '</span>' : '')
             + '</span>'
             + '<span style="flex:none;font-size:12px;font-weight:800;color:' + (rate ? '#0f172a' : '#94a3b8') + ';white-space:nowrap">'
-            + (rate ? '\u20b9 ' + qpPickMoney(rate) : 'no rate') + '</span></button>';
+            + (rate ? '\u20b9 ' + qpPickMoney(rate) : 'no rate') + '</span>' + quick + '</button>';
     }).join('');
     if (hint) {
         var exact = hits.filter(function (x) { return !x.near; }).length;
         var total = hits.total || exact;
         hint.textContent = exact
             ? (total > exact ? 'Showing the best ' + exact + ' of ' + total + '. Add a size, model or one more word to narrow it down.'
-                : exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Tap one to look at it, then add it.')
-            : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Tap one to look at it, then add it.';
+                : exact + ' found' + (hits.length > exact ? ', plus ' + (hits.length - exact) + ' close' : '') + '. Press + to add one straight away, or tap its name to look first.')
+            : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + '. Press + to add one straight away, or tap its name to look first.';
     }
 }
 
@@ -14870,7 +14991,7 @@ async function qpCrmSearch(q) {
         hint.textContent = crmTotal > crmExact
             ? 'Showing the best ' + crmExact + ' of ' + crmTotal + ' in the old CRM. Add a size, model or one more word to narrow it down.'
             : (crmExact ? crmExact + ' found in the old CRM' + (hits.length > crmExact ? ', plus ' + (hits.length - crmExact) + ' close' : '')
-                : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + ' in the old CRM') + '. Tap one to put it on the quotation.';
+                : hits.length + ' close match' + (hits.length === 1 ? '' : 'es') + ' in the old CRM') + '. Tap one to add it; the list stays open for the next.';
     }
 }
 // Everything the file holds comes across: name, price, description,
@@ -14902,8 +15023,11 @@ function qpCrmPick(i) {
         });
         if (typeof qpRenderProducts === 'function') qpRenderProducts();
     }
-    var s = document.getElementById('qp-crm-search'); if (s) s.value = '';
-    var box = document.getElementById('qp-crm-results'); if (box) box.classList.add('hidden');
+    var crmRow = document.querySelector('#qp-crm-results [data-qp-crm="' + Number(i) + '"]');
+    if (crmRow && !crmRow.querySelector('[data-crm-added]')) {
+        crmRow.style.background = '#f0fdf4';
+        crmRow.insertAdjacentHTML('beforeend', '<span data-crm-added style="flex:none;font-size:10px;font-weight:800;color:#fff;background:#16a34a;padding:3px 8px;border-radius:999px">\u2713 added</span>');
+    }
     if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
     window.__crmLast = p;
     qpCrmPromoteShow();
@@ -14949,6 +15073,11 @@ async function qpCrmPromote() {
 document.addEventListener('click', function (ev) {
     var t = ev.target;
     while (t && t !== document.body) {
+        if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qpx-quick')) {
+            ev.preventDefault();
+            qpProdPick(t.getAttribute('data-qpx-quick'));
+            return;
+        }
         if (t.nodeType === 1 && t.hasAttribute && t.hasAttribute('data-qp-pick')) {
             ev.preventDefault();
             if (typeof qpxProdOpen === 'function') qpxProdOpen(t); else qpProdPick(t.getAttribute('data-qp-pick'));
@@ -15018,12 +15147,15 @@ function qpProdPick(id) {
         if (typeof qpRenderProducts === 'function') qpRenderProducts();
         if (typeof showNotification === 'function') showNotification(p.name + ' added \u2014 ' + (window.qpExtraProducts.length + 1) + ' products on this quotation.', 'success');
     }
-    var sbox = document.getElementById('qp-prod-search');
-    if (sbox) { sbox.value = ''; sbox.focus(); }
-    var res = document.getElementById('qp-prod-results');
-    if (res) { res.className = 'hidden'; res.innerHTML = ''; }
-    var hint = document.getElementById('qp-prod-hint');
-    if (hint) hint.textContent = 'Pick one and its name, rate, description, photographs and links come in by themselves. Pick more and they are added as extra lines.';
+    if (typeof qpRenderProducts === 'function') qpRenderProducts();
+    var sbox = document.getElementById('qp-prod-search'), res = document.getElementById('qp-prod-results');
+    if (sbox && res && String(sbox.value || '').trim()) {
+        var keepTop = res.scrollTop;
+        qpProdSearch(sbox.value);                    // redraw, so the machine just added shows its tick
+        res.scrollTop = keepTop;
+        // on a computer the words are selected, so typing the next machine replaces them
+        if (window.innerWidth >= 640) { try { sbox.focus({ preventScroll: true }); sbox.select(); } catch (e) {} }
+    }
     if (typeof qpUpdateTotals === 'function') qpUpdateTotals();
     if (typeof qpLivePreview === 'function') qpLivePreview();
 }
@@ -16271,6 +16403,21 @@ function tlpOpAdd(i) {
 })();
 </script>
 <style>
+/* "Products on this quote": one line per product on a computer */
+.qpo-row { display: grid; grid-template-columns: 22px 20px minmax(0, 1fr) 62px 104px 72px auto; gap: 6px; align-items: center; margin-bottom: 6px; border-radius: 9px; }
+.qpo-main { background: #eff6ff; padding: 3px 0; }
+.qpo-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: #94a3b8; font-size: 17px; line-height: 1; text-align: center; padding: 7px 0; }
+.qpo-num { font-size: 11px; font-weight: 800; color: #64748b; text-align: center; }
+.qpo-name { font-size: 12px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qpo-info { grid-column: 4 / 8; font-size: 11px; color: #475569; padding: 0 6px; }
+/* on a phone the name gets a line of its own, with quantity, rate and HSN under it */
+@media (max-width: 639px) {
+    .qpo-row { grid-template-columns: 26px 18px 58px minmax(0, 1fr) 70px auto; padding: 6px 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; margin-bottom: 0; }
+    .qpo-grip, .qpo-num { grid-row: 1 / 3; align-self: center; }
+    .qpo-grip { font-size: 21px; padding: 12px 0; }
+    .qpo-name { grid-column: 3 / -1; white-space: normal; }
+    .qpo-info { grid-column: 3 / -1; padding: 0; }
+}
 /* on a phone the total takes its own line above the two buttons, so it is never cut short */
 @media (max-width: 639px) {
     #qp-bar { grid-template-columns: 1fr 2fr !important; }
@@ -16365,6 +16512,12 @@ function tlpOpAdd(i) {
             bt.style.color = g > 0 ? '#0f172a' : '#94a3b8';
         }
         check(v);
+        // the "Products on this quote" list carries the main machine as one of its rows
+        try {
+            var pb = el('qp-products');
+            if (pb && (window.qpExtraProducts || []).length && pb.dataset.main !== val('qp-machine') && typeof qpRenderProducts === 'function') qpRenderProducts();
+            else if (typeof qpMainRowInfo === 'function') qpMainRowInfo();
+        } catch (e) {}
         // a section this code shut is opened again if it has gone empty (a new quotation, a cleared name)
         var F = folds(), changed = false;
         if (F) {
@@ -16575,6 +16728,10 @@ function tlpOpAdd(i) {
     /* ---------- 3 + 6. typing and keys ---------- */
     document.addEventListener('input', function (ev) {
         if (ev.target && ev.target.id === 'qp-client-search') { CL.sel = 0; clientRows(ev.target.value); }
+        // the main machine's row in "Products on this quote" follows its boxes
+        var tid = ev.target && ev.target.id;
+        if (tid === 'qp-machine' && (window.qpExtraProducts || []).length && typeof qpRenderProducts === 'function') { try { qpRenderProducts(); } catch (e) {} }
+        else if ((tid === 'qp-qty' || tid === 'qp-rate') && typeof qpMainRowInfo === 'function') { try { qpMainRowInfo(); } catch (e) {} }
     }, false);
     document.addEventListener('keydown', function (ev) {
         var t = ev.target, k = ev.key;
