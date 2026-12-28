@@ -58,3 +58,11 @@ by weight, deck, width, height and balance, in 3D. `despatch/three.min.js` is th
 - The backend side is a separate file, `Despatch.gs`, kept privately with `Code.gs`. It needs one line in `route_()`: `case 'despatch': return despatch_(req);`
 - Until the backend has that file, everything stays in that browser only, as before.
 - Truck and machine figures are typical ones. Nothing in it is client data or a buying rate.
+
+## Purchase (`purchase/`)
+Tile on the app home, shown or hidden per person under Settings > Users & access. Requirement, RFQ, quote comparison, PO with approval,
+progress, payments record, receiving check and supplier list.
+- The backend side is a separate file, `Purchase.gs`, kept privately with `Code.gs`. It needs one line in `route_()`: `case 'purchase': return purchase_(req);`
+- The script decides who sees suppliers, buying rates and client price, and only the admin can approve. The page never receives what a person may not see.
+- Until the backend has that file, the app says it is "not switched on yet".
+- `purchase/jspdf.umd.min.js` makes the PO PDF (jsPDF 4.2.1, MIT). No client, supplier or rate data is in this repo.

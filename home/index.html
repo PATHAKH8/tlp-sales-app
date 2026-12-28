@@ -133,6 +133,7 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  cart: '<path d="M3 4h3l2.4 11h10l2.2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>',
   truck: '<path d="M2 6h12v10H2z"/><path d="M14 10h4l4 3v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.5 4 5.5 4 9s-1.2 6.5-4 9c-2.8-2.5-4-5.5-4-9s1.2-6.5 4-9z"/>'
 };
@@ -145,7 +146,8 @@ const BUILTIN = [
   { id: 'prices', name: 'Price List', desc: 'Buying and selling rates', url: '../prices/', color: '#6D28D9', icon: 'tag', parts: ['prices'] },
   { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] },
   { id: 'website', name: 'Website', desc: 'Product websites and SEO', url: '../website/', color: '#12408F', icon: 'globe', adminOnly: true },
-  { id: 'despatch', name: 'Despatch', desc: 'Which truck fits the load', url: '../despatch/', color: '#1D4E9E', icon: 'truck', tile: true }   // tile: shown or hidden per person, like an added app
+  { id: 'despatch', name: 'Despatch', desc: 'Which truck fits the load', url: '../despatch/', color: '#1D4E9E', icon: 'truck', tile: true },   // tile: shown or hidden per person, like an added app
+  { id: 'purchase', name: 'Purchase', desc: 'RFQ, PO and order tracking', url: '../purchase/', color: '#B45309', icon: 'cart', tile: true }
 ];
 function defaultHome() {
   return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [
