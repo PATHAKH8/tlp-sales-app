@@ -67,3 +67,13 @@ progress, payments record, receiving check and supplier list.
 - The script decides who sees suppliers, buying rates and client price, and only the admin can approve. The page never receives what a person may not see.
 - Until the backend has that file, the app says it is "not switched on yet".
 - `purchase/jspdf.umd.min.js` makes the PO PDF (jsPDF 4.2.1, MIT). No client, supplier or rate data is in this repo.
+
+## Card Scan (`cards/`)
+Tile on the app home, shown or hidden per person under Settings > Users & access, for logins that have the Leads part.
+Photo of a visiting card > details read and checked > saved as a lead in the same Leads list the Sales app uses > WhatsApp thank-you from the salesperson's own phone >
+call and second-message reminders > "Make quote" opens the quotation in the Sales app with the client and machines filled in.
+- The backend side is a separate file, `Cards.gs`, kept privately with `Code.gs`. It needs one line in `route_()`: `case 'cards': return cards_(req);`
+- Cards are read by Google AI (Gemini) when the script has a `GEMINI_API_KEY` script property, otherwise by Google's own text reader. The key never comes to this page.
+- The script decides who sees a card: the admin, people with "see all quotes", the person who scanned it and the person it was given to.
+- Photos taken without network wait on that phone (IndexedDB) and are sent when the network is back. `cards/sw.js` keeps only the app's own files for offline opening.
+- Until the backend has that file, the app says it is "not switched on yet". No client data is in this repo.

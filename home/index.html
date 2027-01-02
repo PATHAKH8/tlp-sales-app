@@ -135,6 +135,7 @@ const IC = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   cart: '<path d="M3 4h3l2.4 11h10l2.2-8H7"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/>',
   truck: '<path d="M2 6h12v10H2z"/><path d="M14 10h4l4 3v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.500 1.600-2.200 3-2.200s2.500.700 3 2.200M14 10h4M14 14h3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.5 4 5.5 4 9s-1.2 6.5-4 9c-2.8-2.5-4-5.5-4-9s1.2-6.5 4-9z"/>'
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.link}</svg>`;
@@ -147,7 +148,8 @@ const BUILTIN = [
   { id: 'billing', name: 'Billing', desc: 'Invoices and e-way bills', url: '../billing/', color: '#D7262E', icon: 'bill', parts: ['billing'] },
   { id: 'website', name: 'Website', desc: 'Product websites and SEO', url: '../website/', color: '#12408F', icon: 'globe', adminOnly: true },
   { id: 'despatch', name: 'Despatch', desc: 'Which truck fits the load', url: '../despatch/', color: '#1D4E9E', icon: 'truck', tile: true },   // tile: shown or hidden per person, like an added app
-  { id: 'purchase', name: 'Purchase', desc: 'RFQ, PO and order tracking', url: '../purchase/', color: '#B45309', icon: 'cart', tile: true }
+  { id: 'purchase', name: 'Purchase', desc: 'RFQ, PO and order tracking', url: '../purchase/', color: '#B45309', icon: 'cart', tile: true },
+  { id: 'cards', name: 'Card Scan', desc: 'Visiting cards to leads and quotes', url: '../cards/', color: '#A21CAF', icon: 'card', tile: true, parts: ['leads'] }
 ];
 function defaultHome() {
   return { v: 1, off: {}, urls: {}, cards: true, hubOpen: false, hubUsers: [], hidden: {}, lock: {}, custom: [

@@ -541,7 +541,7 @@
                         <div id="lead-filters" class="flex flex-wrap gap-2"></div>
                         <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Add a lead</span>
-                            <label class="cursor-pointer rounded-lg px-3 py-2 text-xs font-bold bg-blue-50 border border-blue-200 text-blue-900">Scan visiting card<input type="file" accept="image/*" capture="environment" class="hidden" onchange="tlpScanPicked(this,'card')"></label>
+                            <a href="cards/#/scan" class="cursor-pointer rounded-lg px-3 py-2 text-xs font-bold bg-blue-50 border border-blue-200 text-blue-900">Scan visiting card (Card Scan)</a>
                             <label class="cursor-pointer rounded-lg px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 text-slate-800">Scan handwritten note<input type="file" accept="image/*" capture="environment" class="hidden" onchange="tlpScanPicked(this,'note')"></label>
                             <button type="button" onclick="tlpScanManual('card')" class="rounded-lg px-3 py-2 text-xs font-bold bg-white border border-slate-300 text-slate-800">Type a contact</button>
                             <button type="button" onclick="tlpScanManual('note')" class="rounded-lg px-3 py-2 text-xs font-bold bg-white border border-slate-300 text-slate-800">Type a note</button>
@@ -6195,6 +6195,21 @@ async function clickSyncButton() {
         tlpLoadPrefs(); tlpApplyAccess();
         tlpLoadTeamList();
         setTimeout(tlpApplyAccess, 2500);   // the Quotations buttons are added a moment after sign-in
+    };
+    // Card Scan hand-over: "Make quote" pressed on a card in the Card Scan app (cards/) opens the quotation here, filled in.
+    const tlpEnterBeforeCards = enterApplication;
+    enterApplication = async function (profile) {
+        await tlpEnterBeforeCards(profile);
+        setTimeout(function () {
+            try {
+                const raw = localStorage.getItem('tlp_card_to_quote'); if (!raw) return;
+                localStorage.removeItem('tlp_card_to_quote');
+                const o = JSON.parse(raw);
+                if (!o || !o.lead || Date.now() - (Number(o.at) || 0) > 10 * 60 * 1000) return;
+                const L = {}; ['id', 'name', 'company', 'phone', 'email', 'address', 'gstin', 'items_text', 'requirement'].forEach(function (k) { L[k] = String(o.lead[k] === null || o.lead[k] === undefined ? '' : o.lead[k]).slice(0, 2000); });
+                tlpLeadToQuote(L);
+            } catch (e) {}
+        }, 1500);
     };
     // =====================================================================================================
     // Leads — one place for every enquiry: the Lead Hub (IndiaMART, email, portals) and cards scanned here.
